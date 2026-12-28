@@ -54,8 +54,11 @@
 
   const M = {};
   M.support = E.makeMesh(F.look.finish('boat', F.boat.mesh()));
-  // a person: the skinned body, plus the few loose bits (fingers, the peak of a cap)
-  const human = (b, mat, o) => { E.person(b, mat, o); if (b.fingers && b.fingers.length) E.body({ limbs: b.fingers, balls: [] }, mat, o.hide && o.who === 1); };
+  // The rider picked in the locker surfs; one of the others drives the ski and the last one waits on the boat
+  const cast = () => { const id = kitParts.rider.id, o = F.people.others(id); return { rider: id, driver: o[0], boat: o[1] }; }, tall = id => F.people.get(id).tall;
+  const human = (b, mat, o) => E.person(b, mat, o), stretch = (m, s) => { for (let i = 0; i < 11; i++) if (i % 4 < 3) m[i] *= s; return m; };
+  // long hair: hangs down, streams back with speed and flutters
+  const windy = (V, t) => { const k = Math.min(1.1, V / 11); return [0.10 * k * Math.sin(t * 7.1), -1, -k * (0.9 + 0.16 * Math.sin(t * 11.3) + 0.10 * Math.sin(t * 17.9))]; };
   const barsGeo = F.jetski.bars(); M.bars = E.makeMesh(F.look.finish('ski', barsGeo, 1));
   const sc = F.scenery.meshes(); for (const n in sc) M[n] = E.makeMesh(n === 'boat' ? F.look.finish('boat', sc[n]) : sc[n]);
   { const gl = E.gl, x = gl.getExtension('WEBGL_debug_renderer_info'), who = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); if (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(who)) screens.slow(); }      // drawn by the processor: say so, or it just looks broken
@@ -77,8 +80,8 @@
     const id = kitParts.ski.id; if (skiId !== id) { skiId = id; for (const n of ['hull', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.look.finish('ski', F.jetski.hull(id), 1)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
   }
   useKit(kit);
-  const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, tab(k) { lockSki = k === 'ski'; } });
-  let lockSki = false;
+  const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, tab(k) { lockSki = k === 'ski'; lockWho = k === 'rider'; } });
+  let lockSki = false, lockWho = false;
   // The ski, its handlebars and the sled on its strap. m: where the ski is; afloat: the sled follows the water
   const mSled = new Float32Array(16); let sledPsi = null, sledTh = 0, sledY = 0, sledT = 0;
   function drawSki(k, m, afloat) {
@@ -108,6 +111,11 @@
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), s = Q.scale, wide = w >= 760, t = g.t;
     spin += dt * 0.5; const mast = kitParts.mast.m, cx = 0, cz = -340 * P.W.k, cy = 2.75 + mast * 0.5 + 1.3 * (P.W.H0 - 0.95), d = (wide ? 3.3 : 4.2) * (0.8 + mast * 0.3), off = wide ? 0.62 : 0, up = wide ? 0 : -0.75;
     E.begin({ pos: [cx - off, cy + 0.75 + up * 0.2, cz - d], target: [cx - off, cy - 0.1 + up, cz], roll: 0, fov: 0.85, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
+    if (lockWho) {
+      const id = kitParts.rider.id, H = tall(id), dd = wide ? 4.4 : 5.6, o2 = wide ? 1.15 : 0, u2 = wide ? 0 : -0.95, by = cy - 0.95; E.begin({ pos: [cx + o2, by + 1.15 + u2 * 0.2, cz + dd], target: [cx + o2, by + 0.95 + u2, cz], roll: 0, fov: 0.62, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
+      E.matrix(m1, cx, by, cz, 0.55 * Math.sin(spin * 0.7), 0, 0); human(F.home.stand({ t, hand: [-0.24, 0.86, 0.06] }), stretch(m1, H), { id, suit: kitParts.suit.a });
+      E.finish({ focus: { x: cx, y: by + 0.9, z: cz, r: 2.6 }, wake: null, dots: null }); return;
+    }
     if (lockSki) {
       const b = 1.9, dd = wide ? 6.4 : 8.6, o2 = wide ? 1.75 : 0, u2 = wide ? 0 : -1.5; E.begin({ pos: [cx - o2, cy + b + 0.5 + u2 * 0.2, cz - dd], target: [cx - o2, cy + 0.1 + u2, cz], roll: 0, fov: 0.85, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
       E.matrix(m1, cx + 0.9 * Math.sin(spin), cy - 0.35, cz + 0.9 * Math.cos(spin), spin, 0.04, 0); drawSki({ psi: spin, st: 0.4 * Math.sin(spin * 0.8), rate: 0 }, m1, false);
@@ -256,19 +264,19 @@
   function onSled(g) {
     const L = kitParts.ski.sled, u = lift ? clamp(lift.t / 0.7, 0, 1) : 1, e = u * u * (3 - 2 * u), o = E.at(mSled, [0, 0.155, -0.12 - L.len * 0.47]), p = lift ? lift.p : o;
     const x = p[0] + (o[0] - p[0]) * e, z = p[2] + (o[2] - p[2]) * e, y = p[1] - 0.25 + (o[1] - p[1] + 0.25) * e + 0.35 * Math.sin(Math.PI * e);
-    m2h.set(mSled); m2h[12] = x; m2h[13] = y; m2h[14] = z; human(F.rider.prone({ t: g.t, V: g.ski.V, suit: kitParts.suit.a, half: L.half }), m2h, { suit: kitParts.suit.a });
+    m2h.set(mSled); m2h[12] = x; m2h[13] = y; m2h[14] = z; human(Object.assign(F.rider.prone({ t: g.t, V: g.ski.V, suit: kitParts.suit.a, half: L.half }), { hair: windy(g.ski.V, g.t) }), m2h, { id: kitParts.rider.id, suit: kitParts.suit.a, wet: 1 });
     const b = E.at(mSled, [L.half + 0.10, 0.20, -L.len * 0.66]); E.matrix(m3, b[0], b[1], b[2], sledPsi, sledTh, -1.42); E.draw(M.board, m3); E.draw(M.foil, m3);
   }
   // Everyone and everything on the water, for the game g.
   function figures(g, fell) {
-    const k = g.ski, r = g.rider;
+    const k = g.ski, r = g.rider, who = cast(), DR = { id: who.driver, suit: [0.80, 0.24, 0.17], wet: 0.4 };
     E.matrix(m1, k.x, k.y, k.z, k.psi, k.pit, k.rol); drawSki(k, m1, true);
-    if (k.flip && driver) human(driver.pose().body, null, { who: 1, sub: true, hide: cam.kind === 'first' }); else { const d = F.jetski.driverPose(k, g.t, g.look); human(d, m1, { who: 1, hide: g.mode === 'rescue' && cam.kind === 'first' }); }
+    if (k.flip && driver) human(driver.pose().body, null, { ...DR, sub: true, hide: cam.kind === 'first' }); else { const d = F.jetski.driverPose(k, g.t, g.look); d.hair = windy(k.V, g.t + 3); human(d, m1, { ...DR, hide: g.mode === 'rescue' && cam.kind === 'first' }); }
     if (fell) {
-      const t = fell, b = t.board; E.matrix(m3, b.x, b.y, b.z, b.psi, b.th, b.ph); E.draw(M.board, m3, true); E.draw(M.foil, m3, true); human(t.body, null, { suit: kitParts.suit.a, sub: true, hide: cam.kind === 'first' && g.mode === 'down' });
+      const t = fell, b = t.board; E.matrix(m3, b.x, b.y, b.z, b.psi, b.th, b.ph); E.draw(M.board, m3, true); E.draw(M.foil, m3, true); human(t.body, null, { id: who.rider, wet: 1, suit: kitParts.suit.a, sub: true, hide: cam.kind === 'first' && g.mode === 'down' });
     } else if (g.mode === 'rescue') { onSled(g); } else {
       E.draw(M.board, m3); E.draw(M.foil, m3, true);
-      human(his, m2h, { suit: kitParts.suit.a, sub: true, hide: cam.kind === 'first' });
+      his.hair = windy(g.on ? k.V : r.V, g.t); human(his, m2h, { id: who.rider, wet: 1, suit: kitParts.suit.a, sub: true, hide: cam.kind === 'first' });
       if (g.on) {                                                    // rope: a sagging line of short tubes
         const a = g.rope.a, b = g.rope.b, sag = Math.sqrt(Math.max(0, P.ROPE - g.rope.d)) * 0.55 + 0.04; let o = a;
         for (let i = 1; i <= 10; i++) { const u = i / 10, x = a[0] + (b[0] - a[0]) * u, z = a[2] + (b[2] - a[2]) * u; let y = a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u); y = Math.max(y, P.height(x, z, g.t) + 0.02); const n = [x, y, z]; const w = cam.kind === 'first' ? 0.007 : 0.013; E.put(o, n, w, w, i > 9 ? [1, 0.36, 0.24] : [1, 0.86, 0.35]); o = n; }
@@ -277,21 +285,23 @@
     }
     const b = g.boat; if (b && Math.hypot(b.x - r.x, b.z - r.z) < 700) {
       const o = F.boat.place(b, g.t); E.matrix(mb, o.x, o.y, o.z, o.psi, o.th, o.ph); E.draw(M.support, mb);
-      if (Math.hypot(b.x - r.x, b.z - r.z) < 160) for (const c of F.boat.crew(g.t)) { const p = E.at(mb, c.at); E.matrix(m2, p[0], p[1], p[2], o.psi + c.turn, o.th, o.ph); human(c.body, m2, { who: 2, suit: c.suit || [0.2, 0.45, 0.6] }); }
+      if (Math.hypot(b.x - r.x, b.z - r.z) < 160) for (const c of F.boat.crew(g.t)) { const p = E.at(mb, c.at); E.matrix(m2, p[0], p[1], p[2], o.psi + c.turn, o.th, o.ph); human(c.body, stretch(m2, tall(who.boat)), { id: who.boat, suit: c.suit || [0.2, 0.55, 0.62] }); }
     }
     for (const o of F.scenery.place(g, g.t, cam.pos)) { E.matrix(m2, o.x, o.y, o.z, o.psi || 0, o.th || 0, o.ph || 0, o.s || 1); if (o.mirror) { m2[0] *= -1; m2[1] *= -1; m2[2] *= -1; } E.draw(M[o.mesh], m2); }
   }
   // How he stands, crouches or hangs off the rope right now. Returns where his eyes are.
+  const sway = {};
   function pose(g) {
     const r = g.rider;
       E.matrix(m3, r.x, r.y, r.z, r.psi, r.th, r.ph);
-      const deck = kitParts.board.thick + 0.007, hand = E.inv(m3, g.rope.b); hand[1] -= deck;
+      const deck = kitParts.board.thick + 0.007, s = tall(kitParts.rider.id), hand = E.inv(m3, g.rope.b); hand[1] -= deck; for (let i = 0; i < 3; i++) hand[i] /= s;
       const calm = r.load, xw = r.xw;                                // a pump shows in his body: down into the board, then a spring up
       if (g.mode === 'ride' && g.pumpT >= 0) { const u = Math.min(1, g.pumpT / 0.6); r.load += 1.1 * Math.sin(2 * Math.PI * u) * (u < 0.5 ? 1 : 0.8); r.xw -= 0.35 * Math.sin(Math.PI * u); }
       const th = r.th, ph = r.ph; if (r.air) { r.th = r.ph = 0; }      // in the air his body turns with the board
-      his = F.rider.pose(r, { goofy: opt.stance === 'goofy', tuck: r.air ? r.air.u : 0, towing: g.on ? 1 : clamp(1 - g.rideT / 0.35, 0, 1), handle: hand, t: g.t, suit: kitParts.suit.a }); r.load = calm; r.xw = xw; r.th = th; r.ph = ph;
-      E.matrix(m2h, m3[12] + m3[4] * deck, m3[13] + m3[5] * deck, m3[14] + m3[6] * deck, r.psi, r.th, r.ph);
-      const o = [m2h[12], m2h[13], m2h[14]], way = v => { const a = E.at(m2h, v); return [a[0] - o[0], a[1] - o[1], a[2] - o[2]]; };
+      const dt = clamp(g.t - (sway.t ?? g.t), 0, 1); sway.t = g.t;
+      his = F.rider.pose(r, { loose: g.mode === 'ride' ? F.rider.loosen(sway, r, dt) : (sway.ph = undefined), goofy: opt.stance === 'goofy', tuck: r.air ? r.air.u : 0, towing: g.on ? 1 : clamp(1 - g.rideT / 0.35, 0, 1), handle: hand, t: g.t, suit: kitParts.suit.a }); r.load = calm; r.xw = xw; r.th = th; r.ph = ph;
+      E.matrix(m2h, m3[12] + m3[4] * deck, m3[13] + m3[5] * deck, m3[14] + m3[6] * deck, r.psi, r.th, r.ph, s);
+      const o = [m2h[12], m2h[13], m2h[14]], way = v => { const a = E.at(m2h, v); return [(a[0] - o[0]) / s, (a[1] - o[1]) / s, (a[2] - o[2]) / s]; };
       return { p: E.at(m2h, his.eye.p), f: way(his.eye.f), u: way(his.eye.u) };
   }
   // Move the camera, working out his pose on the way. Returns the ragdoll's pose after a fall.

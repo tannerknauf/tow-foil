@@ -45,14 +45,15 @@
     const waist = [P[0] + 0.005, 1.08, 0.012], chest = [P[0] * 0.4 + 0.004, 1.3 + br, 0.014], nk = [sway * 0.5, 1.475 + br, 0.0];
     const shL = [nk[0] + 0.185, 1.425 + br, -0.005], shR = [nk[0] - 0.185, 1.41 + br, -0.005];
     const haR = o.hand || [-0.56, 1.12, 0.05], wrR = add(haR, [0.05, -0.01, -0.01]), elR = joint(shR, wrR, 0.29, 0.26, [-0.35, -1, -0.45]);
+    const hR = add(wrR, (d => d.map(v => v * 0.075 / len(d)))([0, 1, 2].map(i => wrR[i] - elR[i])));
     const wrL = [P[0] + 0.205, 0.985, 0.035], haL = [P[0] + 0.15, 0.95, 0.085], elL = joint(shL, wrL, 0.29, 0.26, [1, -0.1, -0.5]);
     // head, turning slowly to look around
     const hc = [nk[0] + 0.004, 1.64 + br, 0.012], f = [sin(look), -0.03, cos(look)], e = [cos(look), 0, -sin(look)];
     const at = (z, y, x) => add(add(add(hc, f, z), [0, 1, 0], y), e, x || 0);
     const foot = (a, x) => limb(add(a, [0, -0.047, -0.03]), add(a, [x, -0.055, 0.165]), 0.037, 0.03, SKIN);
-    const j = { P: [P[0], 0.945, 0], nk: [nk[0], 1.462 + br, -0.015], hc: [hc[0], 1.632 + br, hc[2]], hu: [0, 1, 0.02], look: f, Lh: [1, -0.16, 0], Lc: [1, 0.06, 0], hipL, knL, anL, toeL: add(anL, [0.09, -0.052, 0.17]), hipR, knR, anR, toeR: add(anR, [-0.07, -0.052, 0.18]), shL, elL, wrL, haL, shR, elR, wrR, haR: add(haR, [-0.05, 0.02, 0.02]) };
+    const j = { P: [P[0], 0.945, 0], nk: [nk[0], 1.462 + br, -0.015], hc: [hc[0], 1.632 + br, hc[2]], hu: [0, 1, 0.02], look: f, Lh: [1, -0.16, 0], Lc: [1, 0.06, 0], hipL, knL, anL, toeL: add(anL, [0.09, -0.052, 0.17]), hipR, knR, anR, toeR: add(anR, [-0.07, -0.052, 0.18]), shL, elL, wrL, haL, shR, elR, wrR, haR: hR };
     return {
-      j, fingers: [],
+      j, grip: 0.12, fingers: [],
       limbs: [
         limb(hipL, knL, 0.09, 0.06, INK), limb(knL, anL, 0.058, 0.038, INK2), limb(hipR, knR, 0.09, 0.06, INK), limb(knR, anR, 0.058, 0.038, INK2), foot(anL, 0.08), foot(anR, -0.05),
         limb(add(P, [0.055, 0, -0.01]), add(P, [-0.055, 0.012, -0.01]), 0.104, 0.104, INK), limb(P, waist, 0.112, 0.1, INK),

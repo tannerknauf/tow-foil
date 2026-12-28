@@ -30,6 +30,8 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `mod/ocean.js` `mod/waveglsl.js` | How the water looks, and its shape for the graphics card |
 | `mod/spots.js` `mod/land.js` `mod/sky.js` | The three places |
 | `mod/hud.js` `mod/radar.js` `mod/screens.js` `mod/locker.js` | Bars, map, menus, locker |
+| `mod/people.js` `mod/rider-*.js` `mod/rider.js` | The riders (Grayson, Tanner, Caitlin), and how they stand and move |
+| `blender/` | Builds the `mod/rider-*.js` files in Blender. The game does not need it to run |
 | `mod/camera.js` `mod/input.js` `mod/touch.js` | Views, keys and trackpad, phones |
 
 ## Things that trip people up
