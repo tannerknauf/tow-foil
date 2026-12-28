@@ -1,7 +1,7 @@
 // The locker: pick board, front wing, mast, tail and colours, and see what each swap costs. The 3D kit is drawn by the engine behind this panel.
 // create(root, {current, change, close}) -> {open(), close(), isOpen}. All parts and figures come from Foil.gear.
 (function (root) {
-  const GROUPS = [['rider', 'Rider'], ['board', 'Board'], ['wing', 'Front wing'], ['mast', 'Mast'], ['tail', 'Tail'], ['ski', 'Jet ski'], ['paint', 'Colors']];
+  const GROUPS = [['board', 'Board'], ['wing', 'Front wing'], ['mast', 'Mast'], ['tail', 'Tail'], ['ski', 'Jet ski'], ['paint', 'Colors']];
   const PAINT = [['colour', 'Board'], ['suit', 'Wetsuit']];
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   const STATS = ['lift', 'speed', 'turn', 'pump', 'glide', 'steady', 'height'], SKI = ['pull', 'top', 'bite', 'rope', 'plow', 'bed'];
@@ -47,7 +47,6 @@
 .lok-panel[hidden],.lok-panel [hidden]{display:none!important}
 .lok-panel:not(.lok-skis) .lok-forski,.lok-skis .lok-stat:not(.lok-forski){display:none}
 .lok-hue .lok-stats{display:none}
-.lok-who{flex:none}.lok-who img{display:block;width:100%;max-width:150px;aspect-ratio:1;object-fit:cover;border-radius:3px;margin:2px 0 6px}
 .lok-panel *{box-sizing:border-box;margin:0}
 .lok-panel button{font:inherit;font-stretch:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;min-height:44px;min-width:44px;touch-action:manipulation}
 .lok-panel button:focus-visible{outline:2px solid #fff;outline-offset:3px;position:relative;z-index:2}
@@ -64,7 +63,7 @@
 .lok-panel .lok-std[aria-disabled=true]{opacity:.55;cursor:default;text-decoration:none}
 .lok-panel .lok-done{padding:0 24px;border-radius:3px;background:var(--hot,#ff5c2b);text-shadow:none;font-weight:700;font-stretch:112%;font-size:18px}
 .lok-panel .lok-done:hover{background:#ff7548}
-.lok-segs{display:flex;flex-wrap:wrap;gap:0 14px;flex:none}
+.lok-segs{display:flex;flex-wrap:wrap;gap:0 20px;flex:none}
 .lok-panel .lok-seg{position:relative;min-width:0;opacity:.74;font-weight:500;font-size:17px;white-space:nowrap}
 .lok-seg:hover{opacity:1}
 .lok-panel .lok-seg[aria-selected=true]{opacity:1;font-weight:700}
@@ -132,9 +131,7 @@
     cb = cb || {};
     const G = root.Foil.gear, doc = host.ownerDocument || document, win = doc.defaultView || window;
     const two = s => { const m = /^(\S+) (\S+)$/.exec(s); return m && !/^\d/.test(s) ? `<span>${esc(m[1])}</span> <span>${esc(m[2])}</span>` : `<span>${esc(s)}</span>`; };
-    const page = ([k, name]) => k === 'rider'
-      ? `<div class="lok-page" id="lok-p-rider" role="tabpanel" aria-label="${name}"><div class="lok-opts lok-who" role="radiogroup" aria-label="${name}" data-group="rider">` + G.RIDERS.map(o => `<button type="button" class="lok-opt" role="radio" data-id="${o.id}" aria-label="${o.name}"><img src="mod/rider-${o.id}.jpg" alt="" draggable="false"><b>${o.name}</b><span class="lok-tag"></span></button>`).join('') + `</div></div>`
-      : k === 'paint'
+    const page = ([k, name]) => k === 'paint'
       ? `<div class="lok-page lok-hues" id="lok-p-paint" role="tabpanel" aria-label="${name}">` + PAINT.map(([c, n]) => `<div class="lok-paint"><p>${n}<b data-name="${c}"></b></p><div class="lok-sws" role="radiogroup" aria-label="${n} colour" data-group="${c}">` +
         G.COLOURS.map(o => `<button type="button" class="lok-sw" role="radio" data-id="${o.id}" aria-label="${esc(o.name)}" title="${esc(o.name)}"><i style="background:${c === 'suit' ? rgb(o.a) : `linear-gradient(120deg,${rgb(o.a)} 62%,${rgb(o.b)} 62%)`}"></i></button>`).join('') + '</div></div>').join('') + '</div>'
       : `<div class="lok-page" id="lok-p-${k}" role="tabpanel" aria-label="${name}"><div class="lok-opts" role="radiogroup" aria-label="${name}" data-group="${k}">` +
@@ -166,7 +163,7 @@
       for (const g of $$('[data-group]')) for (const b of g.children) { const on = b.dataset.id === sel[g.dataset.group]; const cur = b.dataset.id === current[g.dataset.group]; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; b.classList.toggle('lok-cur', cur); b.setAttribute('aria-label', b.dataset.name0 + (cur ? ', current' : '')); }
       for (const n of $$('[data-note]')) { const o = p[n.dataset.note]; if (n.dataset.id0 !== o.id) { n.dataset.id0 = o.id; n.innerHTML = `<span class="lok-pro">${esc(o.good)}</span><span class="lok-con">${esc(o.bad)}</span>`; } }
       for (const n of $$('[data-name]')) n.textContent = p[n.dataset.name].name + (sel[n.dataset.name] === current[n.dataset.name] ? ' (current)' : '');
-      el.classList.toggle('lok-skis', tab === 'ski'); el.classList.toggle('lok-hue', tab === 'paint' || tab === 'rider');
+      el.classList.toggle('lok-skis', tab === 'ski'); el.classList.toggle('lok-hue', tab === 'paint');
       for (const row of $$('[data-stat]')) {
         const s = now[row.dataset.stat], o = was[row.dataset.stat], diff = Math.abs(o.v - s.v) > 0.004, bar = row.querySelector('.lok-bar'), mark = row.querySelector('.lok-was');
         const fig = v => v.num === undefined ? Math.round(v.v * 100) : v.num, d = Math.round((fig(s) - fig(o)) * 10) / 10, [name, em, u] = row.children;
@@ -182,7 +179,7 @@
       { // what is being compared with what
         const kinds = tab === 'ski' ? ['ski'] : ['board', 'wing', 'mast', 'tail'], changed = kinds.filter(k => sel[k] !== current[k]), old = G.parts(current), WORD = { board: 'board', wing: 'wing', mast: 'mast', tail: 'tail', ski: 'jet ski' };
         const one = changed.length === 1 ? changed[0] : '';
-        $('.lok-vs').innerHTML = tab === 'paint' || tab === 'rider' ? '' : !changed.length ? `<span class="vs-say">Your current ${WORD[tab]}: <b>${esc(old[tab].name)}</b></span><span>Pick another to compare</span>`
+        $('.lok-vs').innerHTML = tab === 'paint' ? '' : !changed.length ? `<span class="vs-say">Your current ${WORD[tab]}: <b>${esc(old[tab].name)}</b></span><span>Pick another to compare</span>`
           : `<span class="vs-say">${one ? `<b>${esc(p[one].name)}</b> against your current <b>${esc(old[one].name)}</b>` : 'This kit against your <b>current kit</b>'}</span>` + `<span><i class="k-now"></i>Current</span><span><i class="k-up"></i>Better</span><span><i class="k-dn"></i>Worse</span>`;
       }
       std.setAttribute('aria-disabled', String(same(sel, std0())));

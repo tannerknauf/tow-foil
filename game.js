@@ -12,7 +12,7 @@
 
   const screens = F.screens.create(ui, {
     start: play, restart, rescue, home() { goHome(); },
-    locker() { openLocker(); }, settings() { openSettings(); }, spot(id) { toSpot(id); },
+    locker() { openPage(locker); }, riders() { openPage(riders); }, settings() { openSettings(); }, spot(id) { toSpot(id); },
     spots: F.spots.IDS.map(id => { const s = P.SPOTS[id], L = F.spots.LOOKS[id], ft = a => Math.round(a * (s.H0 + s.H1) * 3.281); return { id, name: L.name, note: L.note, size: `${ft(s.low)} to ${ft(s.high)} ft` }; }),
   });
   const audio = F.audio.create(); audio.setMuted(muted);
@@ -73,15 +73,17 @@
 
   /* ---- locker: the kit changes both the models and the numbers the physics flies on ---- */
   let kit; try { kit = F.gear.clean(JSON.parse(store.get('kit', 'null'))); } catch (e) { kit = F.gear.clean(null); }
-  let skiId = null, kitParts, inLocker = false, spin = 0;
+  let skiId = null, kitParts, inLocker = null, spin = 0;
   function useKit(sel) {
     kit = F.gear.clean(sel); kitParts = F.gear.use(kit); store.set('kit', JSON.stringify(kit));
     for (const n of ['board', 'foil']) { if (M[n]) E.dropMesh(M[n]); M[n] = E.makeMesh(F.look.finish(n, F.board[n](kitParts), 1)); }
     const id = kitParts.ski.id; if (skiId !== id) { skiId = id; for (const n of ['hull', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.look.finish('ski', F.jetski.hull(id), 1)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
   }
   useKit(kit);
-  const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, tab(k) { lockSki = k === 'ski'; lockWho = k === 'rider'; } });
-  let lockSki = false, lockWho = false;
+  const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, tab(k) { lockSki = k === 'ski'; } });
+  let lockSki = false;
+  const riders = F.riders.create(ui, { current: () => kit.rider, pick(id) { useKit({ ...kit, rider: id }); }, role: id => { const c = cast(); return id === c.rider ? 'Riding' : id === c.driver ? 'Drives the jet ski' : 'On the boat'; }, close: closeLocker });
+  M.deck = E.makeMesh(F.riders.deck());
   // The ski, its handlebars and the sled on its strap. m: where the ski is; afloat: the sled follows the water
   const mSled = new Float32Array(16); let sledPsi = null, sledTh = 0, sledY = 0, sledT = 0;
   function drawSki(k, m, afloat) {
@@ -96,26 +98,36 @@
     const l = P.height(h[0] - s + c * 0.5, h[2] - c - s * 0.5, g.t), r = P.height(h[0] - s - c * 0.5, h[2] - c + s * 0.5, g.t);
     E.matrix(mSled, h[0], nose, h[2], sledPsi, sledTh, clamp(0.8 * Math.atan(l - r) + 0.25 * turn, -0.35, 0.35)); E.draw(M.sled, mSled);
   }
-  function openLocker() {
-    if (inLocker) return; inLocker = true; spin = 0.6; input.unlock(); screens.setBlocked(true); document.body.classList.add('locker');
-    hud.setVisible(false); radar.setVisible(false); locker.open();
+  // page: the locker or the riders page
+  function openPage(page) {
+    if (inLocker) return; inLocker = page; spin = 0.6; input.unlock(); screens.setBlocked(true); document.body.classList.add('locker');
+    hud.setVisible(false); radar.setVisible(false); page.open();
   }
   function closeLocker() {                                           // a new kit starts a new tow
-    if (!inLocker) return; inLocker = false; document.body.classList.remove('locker'); locker.close(); screens.setBlocked(false);
+    if (!inLocker) return; const page = inLocker; inLocker = null; document.body.classList.remove('locker'); page.close(); screens.setBlocked(false);
     hud.destroy(); hud = F.hud.create(ui);
     showBars(); if (playing) fresh();
     canvas.focus({ preventScroll: true });
   }
+  // Everyone on the dock, side by side, turned so the sun is on their faces. A narrow screen looks at the picked one, with the others either side.
+  let ridX = null;
+  function drawRiders(dt) {
+    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), s = Q.scale, t = g.t, as = w / h, slim = w <= 700, ids = F.gear.RIDERS.map(r => r.id), n = ids.length, gap = 1.12, X = i => (i - (n - 1) / 2) * gap;
+    const cz = -340 * P.W.k, by = 2.3 + 1.3 * (P.W.H0 - 0.95), fov = 0.5, want = slim ? X(ids.indexOf(riders.id)) : 0; ridX = ridX === null || !slim ? want : ridX + (want - ridX) * Math.min(1, dt * 7);
+    const d = Math.max(1.32, (slim ? 0.62 : 1.85) / as) / Math.tan(fov / 2), cy = by + 0.76;
+    const L = F.spots.now.sun, a = Math.atan2(L[0], L[2]) + 0.6, fx = Math.sin(a), fz = Math.cos(a), spot = (x, y, z) => [x * fz + z * fx, y, cz - x * fx + z * fz];      // spot: across the dock, up, towards the camera
+    E.begin({ pos: spot(ridX, cy + 0.42, d), target: spot(ridX, cy, 0), roll: 0, fov, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
+    E.matrix(m3, 0, by, cz, a, 0, 0); E.draw(M.deck, m3);
+    ids.forEach((id, i) => { const q = spot(X(i), by, id === riders.id ? 0.22 : 0); E.matrix(m1, q[0], q[1], q[2], a + riders.turn(id), 0, 0); human(F.home.stand({ t: t + i * 5.3, hand: [-0.375, 0.9, 0.05] }), stretch(m1, tall(id)), { id, suit: kitParts.suit.a }); });
+    E.finish({ focus: { x: 0, y: by + 0.9, z: cz, r: 3.2 }, wake: null, dots: null });
+    const xs = ids.map((id, i) => slim ? w * (i + 0.5) / n : E.project(spot(X(i), by, 0))[0] * w); riders.place(xs, xs[1] - xs[0]);
+  }
   // The kit turning in the air over the sea, on the side the panel leaves free.
   function drawLocker(dt) {
+    if (inLocker === riders) return drawRiders(dt);
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), s = Q.scale, wide = w >= 760, t = g.t;
     spin += dt * 0.5; const mast = kitParts.mast.m, cx = 0, cz = -340 * P.W.k, cy = 2.75 + mast * 0.5 + 1.3 * (P.W.H0 - 0.95), d = (wide ? 3.3 : 4.2) * (0.8 + mast * 0.3), off = wide ? 0.62 : 0, up = wide ? 0 : -0.75;
     E.begin({ pos: [cx - off, cy + 0.75 + up * 0.2, cz - d], target: [cx - off, cy - 0.1 + up, cz], roll: 0, fov: 0.85, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
-    if (lockWho) {
-      const id = kitParts.rider.id, H = tall(id), dd = wide ? 4.4 : 5.6, o2 = wide ? 1.15 : 0, u2 = wide ? 0 : -0.95, by = cy - 0.95; E.begin({ pos: [cx + o2, by + 1.15 + u2 * 0.2, cz + dd], target: [cx + o2, by + 0.95 + u2, cz], roll: 0, fov: 0.62, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
-      E.matrix(m1, cx, by, cz, 0.55 * Math.sin(spin * 0.7), 0, 0); human(F.home.stand({ t, hand: [-0.24, 0.86, 0.06] }), stretch(m1, H), { id, suit: kitParts.suit.a });
-      E.finish({ focus: { x: cx, y: by + 0.9, z: cz, r: 2.6 }, wake: null, dots: null }); return;
-    }
     if (lockSki) {
       const b = 1.9, dd = wide ? 6.4 : 8.6, o2 = wide ? 1.75 : 0, u2 = wide ? 0 : -1.5; E.begin({ pos: [cx - o2, cy + b + 0.5 + u2 * 0.2, cz - dd], target: [cx - o2, cy + 0.1 + u2, cz], roll: 0, fov: 0.85, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
       E.matrix(m1, cx + 0.9 * Math.sin(spin), cy - 0.35, cz + 0.9 * Math.cos(spin), spin, 0.04, 0); drawSki({ psi: spin, st: 0.4 * Math.sin(spin * 0.8), rate: 0 }, m1, false);
@@ -335,7 +347,7 @@
     let dt = clamp(ms / 1000, 0, 0.05); { const air = playing && g.rider.air; tempo += ((air ? 0.8 : 1) - tempo) * Math.min(1, dt * 6); if (playing) dt *= tempo; }   // time stretches a little in the air
     try { if (inLocker) { g.t += dt; drawLocker(dt); } else if (!playing) { g.t += dt; drawHome(dt); touch.update('down', false); } else { update(dt); draw(dt); } } catch (e) { if (!err) { err = e; console.error(e); screens.showError('Something broke: ' + e.message); } }
   }
-  window.TowFoil = { keys(c, on) { dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })); }, setOpt, opt, settings, goHome, rescue, homeStart, get lift() { return lift; }, get tumble() { return tumble; }, drawHome, setMode, openLocker, closeLocker, useKit, drawLocker, get g() { return g; }, set bot(b) { bot = !!b; auto = F.auto.create(b === true ? { side: 1 } : b || {}); }, play, restart, Q, cam, stepOnly(d) { update(d); aim(d, canvas.clientWidth / canvas.clientHeight); }, step(sec) { for (let i = 0; i < sec * 60; i++) { update(1 / 60); aim(1 / 60, canvas.clientWidth / canvas.clientHeight); } draw(1 / 60); }, freeze(b) { paused = b; },
+  window.TowFoil = { keys(c, on) { dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })); }, setOpt, opt, settings, goHome, rescue, homeStart, get lift() { return lift; }, get tumble() { return tumble; }, drawHome, setMode, openLocker() { openPage(locker); }, openRiders() { openPage(riders); }, closeLocker, useKit, drawLocker, get g() { return g; }, set bot(b) { bot = !!b; auto = F.auto.create(b === true ? { side: 1 } : b || {}); }, play, restart, Q, cam, stepOnly(d) { update(d); aim(d, canvas.clientWidth / canvas.clientHeight); }, step(sec) { for (let i = 0; i < sec * 60; i++) { update(1 / 60); aim(1 / 60, canvas.clientWidth / canvas.clientHeight); } draw(1 / 60); }, freeze(b) { paused = b; },
     pose(zp, d, s, hdg, view) {                                      // test hook: put the rider on the wave and look from a chosen side
       const r = g.rider, sd = Math.sign(hdg) || 1; g.t = zp / P.W.C + P.W.P / P.W.C; r.z = zp + P.W.P + s; r.x = sd * (d + Math.max(0, zp) * P.W.PEEL / P.W.C);
       r.psi = hdg; const V = 8.8; r.vx = V * Math.sin(hdg); r.vz = V * Math.cos(hdg); r.vy = 0; const w = P.water(r.x, r.z, g.t); r.y = w.h + 0.42; r.th = Math.atan(w.hx * Math.sin(hdg) + w.hz * Math.cos(hdg)); r.ph = -0.15 * sd; r.stand = 1; r.wet = 0;
