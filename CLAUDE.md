@@ -22,7 +22,7 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 
 | File | What it does |
 | --- | --- |
-| `physics.js` | Waves, foil, jet ski, rope, jumps, falls, pick-ups. No drawing |
+| `physics.js` | Waves, foil, jet ski and its tricks, rope, jumps, falls, pick-ups. No drawing |
 | `gear.js` | Boards, wings, masts, tails and skis, and what each one changes |
 | `game.js` | Ties it all together, one frame at a time |
 | `engine.js` | Draws the 3D picture |

@@ -92,7 +92,7 @@
     if (!afloat) { E.matrix(mSled, h[0], h[1] - 0.06, h[2], k.psi, 0.02, 0); E.draw(M.sled, mSled); return; }
     const dt = Math.min(0.1, Math.max(0, g.t - sledT)); sledT = g.t; const turn = Math.atan2(Math.sin(k.psi - (sledPsi ?? k.psi)), Math.cos(k.psi - (sledPsi ?? k.psi)));
     if (sledPsi === null || Math.abs(turn) > 0.9 || Math.abs(h[1] - sledY) > 6) { sledPsi = k.psi; sledY = h[1] - 0.04; sledTh = 0; } else sledPsi += turn * Math.min(1, dt * (2.2 + 0.5 * k.V));      // it swings out behind in a turn
-    if (k.flip) { E.matrix(mSled, h[0], h[1] - 0.05, h[2], k.psi, k.pit, k.rol); E.draw(M.sled, mSled); sledPsi = null; return; }
+    if (k.flip || k.fly) { E.matrix(mSled, h[0], h[1] - 0.05, h[2], k.psi, k.pit, k.rol); E.draw(M.sled, mSled); sledPsi = null; return; }
     const s = Math.sin(sledPsi), c = Math.cos(sledPsi), plane = Math.min(1, k.V / 7), tail = P.height(h[0] - s * L, h[2] - c * L, g.t) + 0.02 + 0.13 * plane, nose = Math.max(h[1] - 0.06, P.height(h[0], h[2], g.t) + 0.16 * plane);
     const th = Math.atan2(nose - tail, L) + 0.02 * Math.sin(g.t * 11) * Math.min(1, k.V / 9); sledTh += (th - sledTh) * Math.min(1, dt * 14); sledY = nose;
     const l = P.height(h[0] - s + c * 0.5, h[2] - c - s * 0.5, g.t), r = P.height(h[0] - s - c * 0.5, h[2] - c + s * 0.5, g.t);
@@ -217,8 +217,8 @@
       acc -= DT;
       if (playing && !bot) {
         ctl.gas = clamp(input.gas + (input.touchGas || 0), -1, 1); ctl.steer = clamp(input.steer + (input.touchSteer || 0), -1, 1);
-        ctl.fwd = input.fwd; ctl.lean = input.lean; ctl.sx = input.dot.x; ctl.sy = input.dot.y; ctl.release = releaseReq; if (releaseReq && g.mode === 'rescue' && !g.canDrop && g.phase === 'carry') late = 1.6; ctl.pump = pumpReq;
-      } else { ctl.sx = ctl.sy = undefined; auto(g, ctl, DT); }
+        ctl.fwd = input.fwd; ctl.lean = input.lean; ctl.sx = input.dot.x; ctl.sy = input.dot.y; ctl.release = releaseReq; ctl.tricks = true; if (releaseReq && g.mode === 'rescue' && !g.canDrop && g.phase === 'carry') late = 1.6; ctl.pump = pumpReq;
+      } else { ctl.sx = ctl.sy = undefined; ctl.tricks = false; auto(g, ctl, DT); }
       const still = g.pumpT < 0; P.stepGame(g, DT, ctl); if (g.mode === 'ride') { g.far = (g.rideT < 0.05 ? 0 : g.far || 0) + g.rider.V * DT; g.fast = g.rideT < 0.05 ? g.rider.V : Math.max(g.fast || 0, g.rider.V); } releaseReq = pumpReq = false; if (still && g.pumpT >= 0) audio.event('pump');
     }
     if (!!g.rider.air !== flying) { flying = !!g.rider.air; if (flying) audio.event('jump'); else if (g.rider.land) { audio.event('land'); kick = 0.12; kickT = 0; } }
@@ -235,7 +235,7 @@
     { const k = g.ski, near = Math.hypot(k.x - g.rider.x, k.z - g.rider.z) < 60 || g.on || g.mode === 'rescue';
       if (k.slam > 0.15 && near) { dots.burst(k.x, P.height(k.x, k.z, g.t), k.z, 0.8 + 1.6 * k.slam, k.vx * 0.6, 0.3, k.vz * 0.6); if (g.on || g.mode === 'rescue') { kick = 0.05 + 0.13 * k.slam; kickT = 0; audio.event('land'); } k.slam = 0; }
       if (g.skiHit) { const h = g.skiHit; g.skiHit = null; dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, h === 'punch' ? 2.2 : 3.4, k.vx * 0.4, 1.2, k.vz * 0.4); kick = h === 'punch' ? 0.16 : 0.30; kickT = 0; audio.event('splash'); }
-      if (k.flip && !driver) { driver = F.tumble.create({ goofy: false }); driver.start({ x: k.x, y: k.y + 0.6, z: k.z, psi: k.psi, th: 0, ph: 0.3 * k.flip.dir, vx: k.vx * 0.8 + 1.5 * k.flip.dir, vy: 2.4, vz: k.vz * 0.9, stand: 1 }, 'Tipped over sideways'); }
+      if (k.flip && !driver) { if (k.flip.why && near) { dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, 3.2, k.vx * 0.4, 1.2, k.vz * 0.4); kick = 0.26; kickT = 0; audio.event('splash'); } driver = F.tumble.create({ goofy: false }); driver.start({ x: k.x, y: k.y + 0.6, z: k.z, psi: k.psi, th: 0, ph: 0.3 * k.flip.dir, vx: k.vx * 0.8 + 1.5 * k.flip.dir, vy: 2.4, vz: k.vz * 0.9, stand: 1 }, 'Tipped over sideways'); }
       if (driver) { driver.look = [k.x, k.z]; { const h = driver.pose().head, x = k.x - h[0], z = k.z - h[2], d = Math.hypot(x, z); if (d > 1.7) { const m = Math.min(1, dt * (0.6 + 1.5 * Math.max(0, d - 1.7))) * (d - 1.7) / d; driver.tug(x * m, z * m); } } driver.step(dt, g.t, P.height, P.foam); for (const e of driver.events) dots.burst(e.x, e.y, e.z, e.power, 0, 1, 0); driver.events.length = 0; if (!k.flip || k.flip.up > 1.05) driver = null; } }
     if (g.spill) { tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.shown = true; tumble.start({ x: g.spill.x, y: g.ski.y + 0.4, z: g.spill.z, psi: g.ski.psi, th: 0, ph: 0.4, vx: g.ski.vx, vy: 2, vz: g.ski.vz, stand: 0.6 }, 'Dragged through whitewater'); tumT = 0; lift = null; g.spill = null; audio.event('splash'); }
     if (g.mode === 'rescue') {
@@ -281,7 +281,7 @@
   }
   // Everyone and everything on the water, for the game g.
   function figures(g, fell) {
-    const k = g.ski, r = g.rider, who = cast(), DR = { id: who.driver, suit: [0.80, 0.24, 0.17], wet: 0.4 };
+    const k = P.seen(g.ski), r = g.rider, who = cast(), DR = { id: who.driver, suit: [0.80, 0.24, 0.17], wet: 0.4 };
     E.matrix(m1, k.x, k.y, k.z, k.psi, k.pit, k.rol); drawSki(k, m1, true);
     if (k.flip && driver) human(driver.pose().body, null, { ...DR, sub: true, hide: cam.kind === 'first' }); else { const d = F.jetski.driverPose(k, g.t, g.look); d.hair = windy(k.V, g.t + 3); human(d, m1, { ...DR, hide: g.mode === 'rescue' && cam.kind === 'first' }); }
     if (fell) {
@@ -290,7 +290,7 @@
       E.draw(M.board, m3); E.draw(M.foil, m3, true);
       his.hair = windy(g.on ? k.V : r.V, g.t); human(his, m2h, { id: who.rider, wet: 1, suit: kitParts.suit.a, sub: true, hide: cam.kind === 'first' });
       if (g.on) {                                                    // rope: a sagging line of short tubes
-        const a = g.rope.a, b = g.rope.b, sag = Math.sqrt(Math.max(0, P.ROPE - g.rope.d)) * 0.55 + 0.04; let o = a;
+        const a = k.fly ? E.at(m1, [0, 0.75, -(kitParts.ski.phys.TAIL || 1.3)]) : g.rope.a, b = g.rope.b, sag = Math.sqrt(Math.max(0, P.ROPE - g.rope.d)) * 0.55 + 0.04; let o = a;
         for (let i = 1; i <= 10; i++) { const u = i / 10, x = a[0] + (b[0] - a[0]) * u, z = a[2] + (b[2] - a[2]) * u; let y = a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u); y = Math.max(y, P.height(x, z, g.t) + 0.02); const n = [x, y, z]; const w = cam.kind === 'first' ? 0.007 : 0.013; E.put(o, n, w, w, i > 9 ? [1, 0.36, 0.24] : [1, 0.86, 0.35]); o = n; }
         const hx = -Math.cos(r.psi) * 0.2, hz = Math.sin(r.psi) * 0.2; E.put([b[0] + hx, b[1], b[2] + hz], [b[0] - hx, b[1], b[2] - hz], 0.0165, 0.0165, [0.1, 0.16, 0.2]);
       }
@@ -322,7 +322,7 @@
     const k = g.ski, r = g.rider; let fell = null, eye;
     if (g.mode === 'rescue' && tumble) fell = tumble.pose();
     if (g.mode === 'down' && tumble) { fell = tumble.pose(); eye = fell.eye; }
-    else if (g.mode === 'rescue') { E.matrix(m1, k.x, k.y, k.z, k.psi, k.pit, k.rol); if (k.flip && driver) { const q = driver.pose().eye; eye = { p: q.p, f: q.f, u: [0, 1, 0] }; } else eye = { p: E.at(m1, [0, 1.62, 0.16]), f: [0, 0, 1], u: [0, 1, 0] }; }      // you are the driver now
+    else if (g.mode === 'rescue') { const q = P.seen(k); E.matrix(m1, q.x, q.y, q.z, q.psi, q.pit, q.rol); if (k.flip && driver) { const q = driver.pose().eye; eye = { p: q.p, f: q.f, u: [0, 1, 0] }; } else eye = { p: E.at(m1, [0, 1.62, 0.16]), f: [0, 0, 1], u: [0, 1, 0] }; }      // you are the driver now
     else eye = pose(g);
     cam.finish(g, dt, eye);
     return fell;
