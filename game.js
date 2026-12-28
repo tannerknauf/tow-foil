@@ -59,7 +59,6 @@
   const human = (b, mat, o) => E.person(b, mat, { ...o, fit: kit.fits[o.id] }), stretch = (m, s) => { for (let i = 0; i < 11; i++) if (i % 4 < 3) m[i] *= s; return m; };
   // long hair: hangs down, streams back with speed and flutters
   const windy = (V, t) => { const k = Math.min(1.1, V / 11); return [0.10 * k * Math.sin(t * 7.1), -1, -k * (0.9 + 0.16 * Math.sin(t * 11.3) + 0.10 * Math.sin(t * 17.9))]; };
-  const barsGeo = F.jetski.bars(); M.bars = E.makeMesh(F.look.finish('ski', barsGeo, 1));
   const sc = F.scenery.meshes(); for (const n in sc) M[n] = E.makeMesh(n === 'boat' ? F.look.finish('boat', sc[n]) : sc[n]);
   { const gl = E.gl, x = gl.getExtension('WEBGL_debug_renderer_info'), who = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); if (/swiftshader|llvmpipe|softpipe|basic render|software/i.test(who)) screens.slow(); }      // drawn by the processor: say so, or it just looks broken
   E.setGrid(Q.gridN); E.setDetail(Q.tier);
@@ -77,7 +76,7 @@
   function useKit(sel) {
     kit = F.gear.clean(sel); kitParts = F.gear.use(kit); store.set('kit', JSON.stringify(kit));
     for (const n of ['board', 'foil']) { if (M[n]) E.dropMesh(M[n]); M[n] = E.makeMesh(F.look.finish(n, F.board[n](kitParts), 1)); }
-    const id = kitParts.ski.id; if (skiId !== id) { skiId = id; for (const n of ['hull', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.look.finish('ski', F.jetski.hull(id), 1)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
+    const id = kitParts.ski.id, skin = kitParts.skin; if (skiId !== id + skin.id) { skiId = id + skin.id; for (const n of ['hull', 'bars', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.jetski.hull(id, skin)); M.bars = E.makeMesh(F.jetski.bars(skin)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
   }
   useKit(kit);
   const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, tab(k) { lockSki = k === 'ski'; } });
@@ -87,8 +86,8 @@
   // The ski, its handlebars and the sled on its strap. m: where the ski is; afloat: the sled follows the water
   const mSled = new Float32Array(16); let sledPsi = null, sledTh = 0, sledY = 0, sledT = 0;
   function drawSki(k, m, afloat) {
-    E.draw(M.hull, m); const pv = barsGeo.pivot || [0, 0.8, 0.3], q = E.at(m, pv); E.matrix(m2, q[0], q[1], q[2], k.psi + F.jetski.barsAngle(k), k.pit || 0, k.rol || 0); E.draw(M.bars, m2);
-    const back = -1.62 - (kitParts.ski.phys.TAIL || 1.3) + 1.3, h = E.at(m, [0, 0.10, back]), L = kitParts.ski.sled.len;
+    E.draw(M.hull, m); const q = E.at(m, F.jetski.PIVOT); E.matrix(m2, q[0], q[1], q[2], k.psi + F.jetski.barsAngle(k), k.pit || 0, k.rol || 0); E.draw(M.bars, m2);
+    const back = -1.80 - (kitParts.ski.phys.TAIL || 1.3) + 1.3, h = E.at(m, [0, 0.10, back]), L = kitParts.ski.sled.len;
     if (!afloat) { E.matrix(mSled, h[0], h[1] - 0.06, h[2], k.psi, 0.02, 0); E.draw(M.sled, mSled); return; }
     const dt = Math.min(0.1, Math.max(0, g.t - sledT)); sledT = g.t; const turn = Math.atan2(Math.sin(k.psi - (sledPsi ?? k.psi)), Math.cos(k.psi - (sledPsi ?? k.psi)));
     if (sledPsi === null || Math.abs(turn) > 0.9 || Math.abs(h[1] - sledY) > 6) { sledPsi = k.psi; sledY = h[1] - 0.04; sledTh = 0; } else sledPsi += turn * Math.min(1, dt * (2.2 + 0.5 * k.V));      // it swings out behind in a turn
@@ -322,7 +321,7 @@
     const k = g.ski, r = g.rider; let fell = null, eye;
     if (g.mode === 'rescue' && tumble) fell = tumble.pose();
     if (g.mode === 'down' && tumble) { fell = tumble.pose(); eye = fell.eye; }
-    else if (g.mode === 'rescue') { const q = P.seen(k); E.matrix(m1, q.x, q.y, q.z, q.psi, q.pit, q.rol); if (k.flip && driver) { const q = driver.pose().eye; eye = { p: q.p, f: q.f, u: [0, 1, 0] }; } else eye = { p: E.at(m1, [0, 1.62, 0.16]), f: [0, 0, 1], u: [0, 1, 0] }; }      // you are the driver now
+    else if (g.mode === 'rescue') { const q = P.seen(k); E.matrix(m1, q.x, q.y, q.z, q.psi, q.pit, q.rol); if (k.flip && driver) { const q = driver.pose().eye; eye = { p: q.p, f: q.f, u: [0, 1, 0] }; } else eye = { p: E.at(m1, [0, 1.40, 0.14]), f: [0, 0, 1], u: [0, 1, 0] }; }      // you are the driver now
     else eye = pose(g);
     cam.finish(g, dt, eye);
     return fell;
