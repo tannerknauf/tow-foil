@@ -124,7 +124,7 @@
     const r = H(x - cp * beam, z + sp * beam, t), l = H(x + cp * beam, z - sp * beam, t);
     put(mesh, x, (f + b + r + l) / 4, z, psi, atan((f - b) / (2 * len)) + 0.04 * sin(t * 1.7 + sway), atan((l - r) / (2 * beam)) + 0.05 * sin(t * 1.3 + sway * 2), s);
   }
-  const nearBoat = (x, z) => hypot(wrap(x - BOAT.x, W.XP), wrap(z - BOAT.z, W.P)) < 18;
+  const nearBoat = (x, z) => hypot(x - BOAT.x, z - BOAT.z) < 18;
   const onStart = (x, z) => x > -22 && x < 52 && z > -242 && z < -138;
 
   // 1, or less for something standing between the camera and him: it shrinks away rather than hide him.
@@ -134,9 +134,7 @@
     return 0.02 + 0.98 * step(1.0, 2.3, hypot(x - eye[0] - u * ex, z - eye[2] - u * ez));
   }
   function boats(px, pz, t) {
-    const bx = BOAT.x + W.XP * floor((px - BOAT.x) / W.XP), bz = BOAT.z + W.P * floor((pz - BOAT.z) / W.P);
-    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-      const x = bx + i * W.XP, z = bz + j * W.P, d = hypot(x - px, z - pz);
+    { const x = BOAT.x, z = BOAT.z, d = hypot(x - px, z - pz);
       if (d < BOAT.reach) float('boat', x, z, PI + 0.22 * sin(t * 0.11 + x), t, 2.4, 0.9, 1 - step(BOAT.reach - 40, BOAT.reach, d) * 0.98, x);   // bow to the swell
     }
   }

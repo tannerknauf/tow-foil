@@ -10,10 +10,14 @@ The people who own this game do not code. Do the technical work for them and exp
 - Never add passwords, keys, analytics or anything that sends data out.
 
 ## How the owner likes the game
-- No points, combos or scores. No instruction text at the top of the screen. No red triangles on the map.
+- Points, multipliers and streaks are part of the game (this replaces the old no-scores rule). No instruction text at the top of the screen. No red triangles on the map.
+- One break only, with a real beach behind it. Never a second line of breaking waves further out.
+- If the jet ski flips over, the run ends and he starts again at the boat.
+- The picture must stay sharp. Never lower the quality to gain speed.
 - Difficulty affects the foiler, not the jet ski. The game opens on Medium.
 - The arrow keys only ever drive the ski. The ski never drives itself.
 - Every board, wing, mast, tail and ski is good at something and pays for it somewhere else.
+- The campaign earns shells, and shells buy gear. In Free Play everything is unlocked.
 - No step offs: he gets into waves on the rope.
 - Real physics and real-looking water. Don't add things nobody asked for.
 
@@ -28,6 +32,11 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `engine.js` | Draws the 3D picture |
 | `auto.js` | A test driver that plays by itself. Only for testing |
 | `mod/ocean.js` `mod/waveglsl.js` | How the water looks, and its shape for the graphics card |
+| `mod/shore.js` | The beach and the sea floor |
+| `mod/tricks.js` | Names each trick and scores it, for the foil and for the ski |
+| `mod/campaign.js` `mod/tutorial.js` | Missions, shells, prices, saved progress, and the lessons |
+| `mod/lobby.js` `mod/scoreboard.js` | Campaign and Free Play boxes, trick book, and the score on screen |
+| `mod/quality.js` | Keeps the picture sharp and smooth |
 | `mod/spots.js` `mod/land.js` `mod/sky.js` | The three places |
 | `mod/hud.js` `mod/radar.js` `mod/screens.js` `mod/locker.js` `mod/riders.js` | Bars, map, menus, locker, and the page where you pick a rider |
 | `mod/people.js` `mod/rider-*.js` `mod/rider.js` | The riders (Grayson, Tanner, Caitlin), and how they stand and move |

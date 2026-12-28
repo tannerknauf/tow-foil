@@ -2,7 +2,7 @@
 
 A 3D tow-in foil surfing game that runs in a web browser. You drive the jet ski, tow a foiler onto a wave, then become the foiler.
 
-**Play it:** open the website link shown under "About" on the right of this page.
+**Play it:** [tannerknauf.github.io/tow-foil](https://tannerknauf.github.io/tow-foil/)
 
 **Controls:** arrow keys drive the ski. Space lets go of the rope, then pumps. One finger on the trackpad balances the foil. V changes the camera, P pauses.
 
