@@ -36,8 +36,8 @@ float dens(vec3 p, bool fine) {
   float c = cover(p.xz), tall = clamp(0.30 + 1.6 * (c - ${f(L.cover - 0.07)}) / 0.22, 0.25, 1.0); h /= tall; if (h > 1.0) return 0.0;
   float n = textureLod(uCloud, p / vec3(${f(L.puff)}, ${f(L.puff * 0.72)}, ${f(L.puff)}), 0.0).r, shape = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.45, 1.0, h));
   float d = n * (0.35 + 0.65 * shape) * smoothstep(0.0, 0.05, shape) - (1.0 - c); if (d <= 0.0) return 0.0;
-  if (fine) { vec4 w = vec4(textureLod(uCloud, p / 980.0, 0.0).g, textureLod(uCloud, p / 310.0, 0.0).g, 0.0, 0.0); d -= (0.27 * (1.0 - w.x) + 0.16 * (1.0 - w.y)) * (1.0 - 0.5 * clamp(d * 5.0, 0.0, 1.0)); }
-  return clamp(d * 4.2, 0.0, 1.0);
+  if (fine) { vec4 w = vec4(textureLod(uCloud, p / 980.0, 0.0).g, textureLod(uCloud, p / 310.0, 0.0).g, textureLod(uCloud, p / 118.0 + 0.3, 0.0).g, 0.0); d -= (0.29 * (1.0 - w.x) + 0.18 * (1.0 - w.y) + 0.09 * (1.0 - w.z)) * (1.0 - 0.5 * clamp(d * 5.0, 0.0, 1.0)); }
+  return clamp(d * 6.5, 0.0, 1.0);
 }
 void main() {
   float el = q.y * q.y * 1.5707963, az = (q.x - 0.5) * 6.2831853; vec3 d = vec3(sin(az) * cos(el), sin(el), cos(az) * cos(el)), s = normalize(uSun);
