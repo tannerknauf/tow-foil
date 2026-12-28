@@ -73,7 +73,7 @@
 
     const earn = c => { c = round(c); s.shells += c; s.earned += c; return c; };
     function price(k, id) { return id === G.DEFAULT[k] ? 0 : typeof PRICES[k] === 'number' ? PRICES[k] : PRICES[k][id] || 0; }
-    function owns(k, id) { return id === G.DEFAULT[k] || (s.own[k] || []).includes(id); }
+    function owns(k, id) { return k === 'rider' || k === 'fits' || id === G.DEFAULT[k] || (s.own[k] || []).includes(id); }
     function buy(k, id) { const p = price(k, id); if (owns(k, id) || s.shells < p) return false; s.shells -= p; (s.own[k] = s.own[k] || []).push(id); save(); return true; }
     function kit() { const k = G.clean(s.kit); for (const n in k) if (!owns(n, k[n])) k[n] = G.DEFAULT[n]; return k; }
     function wear(sel) { s.kit = G.clean(sel); s.kit = kit(); save(); return s.kit; }

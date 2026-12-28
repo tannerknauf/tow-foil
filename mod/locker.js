@@ -160,7 +160,7 @@
     const wants = () => !shop ? [] : (tab === 'paint' ? ['colour', 'suit'] : [tab]).filter(k => !shop.owns(k, sel[k])), cost = () => wants().reduce((a, k) => a + shop.price(k, sel[k]), 0);
     const tabs = $$('.lok-seg');
     let open = false, tab = 'board', sel = G.clean(null), current = sel;   // current = what he was riding when the locker opened
-    const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]);
+    const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]), std0 = () => ({ ...G.DEFAULT, rider: sel.rider, fits: sel.fits });      // standard kit, same person
 
     function render() {
       const p = G.parts(sel), now = G.stats(sel), was = G.stats(current);
@@ -190,7 +190,7 @@
         $('.lok-vs').innerHTML = tab === 'paint' ? '' : !changed.length ? `<span class="vs-say">Your current ${WORD[tab]}: <b>${esc(old[tab].name)}</b></span><span>Pick another to compare</span>`
           : `<span class="vs-say">${one ? `<b>${esc(p[one].name)}</b> against your current <b>${esc(old[one].name)}</b>` : 'This kit against your <b>current kit</b>'}</span>` + `<span><i class="k-now"></i>Current</span><span><i class="k-up"></i>Better</span><span><i class="k-dn"></i>Worse</span>`;
       }
-      std.setAttribute('aria-disabled', String(same(sel, G.DEFAULT)));
+      std.setAttribute('aria-disabled', String(same(sel, std0())));
       el.classList.toggle('lok-shop', !!shop);
       for (const g of $$('[data-group]')) for (const b of g.children) { const sale = !!shop && !shop.owns(g.dataset.group, b.dataset.id), c = sale ? shop.price(g.dataset.group, b.dataset.id) : 0; b.classList.toggle('lok-sale', sale); const t = b.querySelector('.lok-tag'); if (t) t.dataset.price = fmt(c); if (sale) b.setAttribute('aria-label', b.dataset.name0 + ', ' + fmt(c) + ' shells'); }
       if (shop) { const c = cost(), can = c <= shop.shells; $('.lok-purse').innerHTML = `<b>${fmt(shop.shells)} shells</b>Earn more on waves`; buy.hidden = !c; buy.textContent = can ? `Buy for ${fmt(c)}` : `Costs ${fmt(c)}, you need ${fmt(c - shop.shells)} more`; buy.setAttribute('aria-disabled', String(!can)); } else buy.hidden = true;
@@ -207,7 +207,7 @@
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b === done) finish();
-      else if (b === std) pick(G.DEFAULT);
+      else if (b === std) pick(std0());
       else if (b === buy) { if (shop && cost() <= shop.shells) { for (const k of wants()) { shop.buy(k, sel[k]); current = { ...current, [k]: sel[k] }; } if (cb.bought) cb.bought(); render(); done.focus({ preventScroll: true }); } }
       else if (b.dataset.best) pick({ ...sel, ...G.optimal(b.dataset.best, cb.level ? cb.level() : 'medium') });
       else if (b.dataset.tab) show(b.dataset.tab);

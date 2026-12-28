@@ -1,4 +1,4 @@
-// The support boat every run starts beside: a 9 m rigid inflatable with a centre console, a shade top and two crew.
+// The support boat every run starts beside: a 9 m rigid inflatable with a centre console, a shade top and someone aboard.
 // mesh() -> {p,c}; crew(t, suit) -> [{body, at:[x,y,z], turn}]; place(b, t) -> {x,y,z,psi,th,ph}. Local frame: +z bow, +y up, +x port, origin on the waterline.
 (function (root) {
   const P = typeof module !== 'undefined' ? require('../physics.js') : root.Phys, F = typeof module !== 'undefined' ? { scenery: require('./scenery.js'), home: require('./home.js') } : root.Foil;
@@ -49,7 +49,6 @@
   function crew(t) {
     const wave = 0.16 * sin(t * 5.2) * (0.5 + 0.5 * sin(t * 0.7) > 0.35 ? 1 : 0.15);
     return [
-      { body: F.home.stand({ t: t + 9, suit: [0.106, 0.45, 0.55], hand: [-0.12, 1.14, 0.42] }), at: [0, DECK, -0.92], turn: 0 },
       { body: F.home.stand({ t, suit: [1, 0.81, 0.2], hand: [-0.42 + wave, 1.86 - 0.3 * Math.abs(wave), 0.12] }), at: [-0.5, DECK, -2.85], turn: -1.15 },
     ];
   }

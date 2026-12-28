@@ -38,7 +38,10 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `mod/lobby.js` `mod/scoreboard.js` | Campaign and Free Play boxes, trick book, and the score on screen |
 | `mod/quality.js` | Keeps the picture sharp and smooth |
 | `mod/spots.js` `mod/land.js` `mod/sky.js` | The three places |
-| `mod/hud.js` `mod/radar.js` `mod/screens.js` `mod/locker.js` | Bars, map, menus, locker |
+| `mod/hud.js` `mod/radar.js` `mod/screens.js` `mod/locker.js` `mod/riders.js` | Bars, map, menus, locker, and the page where you pick a rider |
+| `mod/people.js` `mod/rider-*.js` `mod/rider.js` | The riders (Grayson, Tanner, Caitlin), and how they stand and move |
+| `mod/emotes.js` | The emotes on the Riders page. Add one by adding a line to `MOVES` and to `LIST` |
+| `blender/` | Builds the `mod/rider-*.js` files in Blender. The game does not need it to run. `people.py` is how each person looks, `head.py` eyes and hair, `clothes.py` the outfits (names for the buttons are in `gear.js`) |
 | `mod/camera.js` `mod/input.js` `mod/touch.js` | Views, keys and trackpad, phones |
 
 ## Things that trip people up
