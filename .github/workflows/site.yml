@@ -1,0 +1,41 @@
+# Approved changes go to the real website. Each open pull request gets its own link to play, which goes away when it closes.
+name: Website
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: website
+  cancel-in-progress: false
+jobs:
+  site:
+    name: Put it online
+    # only for branches in this repository, never for copies made by strangers
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUM: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # once a pull request is closed its own branch may be gone, so work from the main one
+          ref: ${{ github.event.action == 'closed' && github.event.pull_request.base.ref || github.ref }}
+      - name: The real game
+        if: github.event_name == 'push'
+        run: .github/publish.sh live
+      - name: A version to try
+        if: github.event_name == 'pull_request' && github.event.action != 'closed'
+        run: |
+          .github/publish.sh preview "$NUM"
+          url=$(gh api "repos/$REPO/pages" --jq .html_url)
+          gh pr comment "$NUM" --repo "$REPO" --edit-last --create-if-none --body "**[Play this version](${url%/}/preview/$NUM/)** (give it a minute or two, and reload if it looks old)"
+      - name: Tidy up
+        if: github.event_name == 'pull_request' && github.event.action == 'closed'
+        run: .github/publish.sh remove "$NUM"
