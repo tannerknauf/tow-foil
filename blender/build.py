@@ -3,6 +3,7 @@
 # The bodies start from Blender's own Human Base Meshes bundle: https://www.blender.org/download/demo-files/ (Asset bundles).
 # Blender axes here: x his left, z up, he faces -y. The game wants x left, y up, z forward.
 import bpy, sys, os, math, json, base64, random
+import sys; sys.dont_write_bytecode = True
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
