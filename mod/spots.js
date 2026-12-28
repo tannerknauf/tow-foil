@@ -7,7 +7,7 @@
       name: 'N\u0101 Pali', where: 'Kaua\u02bbi, Hawaii', note: 'Right-hander under tall blue cliffs',
       sun: [0.80, 0.52, -0.16], sunC: [3.05, 2.72, 2.20], deep: [0.0030, 0.0400, 0.0780], turq: [0.010, 0.235, 0.265], glow: [0.090, 0.520, 0.470],
       haze: 1.0, air: 15000, cover: 0.47, base: 850, top: 2300, puff: 5000, veil: 0.12, chop: 0.95,
-      low: [0.022, 0.070, 0.040], high: [0.055, 0.115, 0.060], rock: [0.115, 0.095, 0.090], rock2: [0.045, 0.052, 0.062], sand: [0.46, 0.37, 0.25], steep: [0.62, 0.86], strata: 0.35, blue: 1.0, landAir: 8200 },
+      low: [0.022, 0.070, 0.040], high: [0.055, 0.115, 0.060], rock: [0.150, 0.105, 0.080], rock2: [0.050, 0.046, 0.046], sand: [0.46, 0.37, 0.25], steep: [0.62, 0.86], strata: 0.35, blue: 0.70, landAir: 14000 },
     nazare: {
       name: 'Nazar\u00e9', where: 'Portugal', note: 'Giant shifting peaks, left or right',
       sun: [0.62, 0.42, -0.30], sunC: [2.75, 2.35, 1.80], deep: [0.0048, 0.0310, 0.0370], turq: [0.022, 0.150, 0.125], glow: [0.140, 0.400, 0.290],
