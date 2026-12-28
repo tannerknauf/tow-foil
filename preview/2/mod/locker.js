@@ -152,7 +152,7 @@
     for (const b of $$('[data-id]')) b.dataset.name0 = b.getAttribute('aria-label');
     const std = $('.lok-std'), done = $('.lok-done'), tabs = $$('.lok-seg');
     let open = false, tab = 'board', sel = G.clean(null), current = sel;   // current = what he was riding when the locker opened
-    const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]), std0 = () => ({ ...G.DEFAULT, rider: sel.rider });      // standard kit, same person
+    const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]), std0 = () => ({ ...G.DEFAULT, rider: sel.rider, fits: sel.fits });      // standard kit, same person
 
     function render() {
       const p = G.parts(sel), now = G.stats(sel), was = G.stats(current);

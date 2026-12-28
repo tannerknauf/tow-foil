@@ -1,7 +1,7 @@
 // The riders: Grayson, Tanner and Caitlin. Their bodies are modelled in Blender (see blender/) and arrive from mod/rider-<id>.js.
 // bones(id, j, mat, o) turns a pose (where the joints are) into one matrix per bone; glsl says what skin, neoprene, hair and cloth look like.
 (function (root) {
-  const { max, min, abs, sin, cos, acos } = Math, BONES = 22, who = {};
+  const { max, min, abs, sin, cos, acos } = Math, BONES = 23, who = {};
   const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]);
   const unit = (a, d) => { const l = len(a); return l > 1e-6 ? [a[0] / l, a[1] / l, a[2] / l] : d || [0, 1, 0]; }, mix = (a, b, k) => add(a, sub(b, a), k), X = v => [-v[0], v[1], v[2]];
@@ -9,7 +9,7 @@
 
   // a frame: origin, along (y), and a second direction that settles the twist (z)
   function frame(o, d, s) { const y = unit(d), z = unit(sub(s, [y[0] * dot(s, y), y[1] * dot(s, y), y[2] * dot(s, y)]), abs(y[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1]); return { o, x: cross(y, z), y, z }; }
-  // Bones: 0 pelvis, 1 belly, 2 chest, 3 neck, 4 head, 5-7 left arm, 8-10 right arm, 11-13 left leg, 14-16 right leg, 17-18 left fingers, 19-20 right fingers, 21 long hair
+  // Bones: 0 pelvis, 1 belly, 2 chest, 3 neck, 4 head, 5-7 left arm, 8-10 right arm, 11-13 left leg, 14-16 right leg, 17-18 left fingers, 19-20 right fingers, 21 long hair, 22 eyelids
   function resting(R) {
     const f = [], up = sub(R.nk, R.P), L = len(up), at = y => add(R.P, unit(up), (y - R.P[1]) * L / (R.nk[1] - R.P[1])), c = (a, b, s) => f.push({ ...frame(a, sub(b, a), s), l: len(sub(b, a)) });
     const f1 = (R.s1[1] - R.P[1]) / (R.nk[1] - R.P[1]), f2 = (R.s2[1] - R.P[1]) / (R.nk[1] - R.P[1]);
@@ -45,6 +45,7 @@
       const down = [-hu[0], -hu[1], -hu[2]], to = unit(mix(down, unit(o && o.hair || [0, -1, 0]), 0.6)), a = acos(min(1, max(-1, dot(down, to)))), d = unit(mix(down, to, min(1, 0.62 / max(a, 1e-3))));
       M[21] = carry(S.hair, frame(add(turn(M[4], S.hair.o), M[4][3]), d, j.look), 1);
     }
+    M[22] = mul(M[4], about(R.eye, [1, 0, 0], 1.18 * (o && o.blink || 0)));      // both lids turn about the line through the eyes
     const out = new Float32Array(BONES * 16);
     for (let b = 0; b < BONES; b++) for (let c = 0; c < 4; c++) {
       const v = M[b][c]; for (let n = 0; n < 3; n++) out[b * 16 + c * 4 + n] = mat ? mat[n] * v[0] + mat[4 + n] * v[1] + mat[8 + n] * v[2] + (c === 3 ? mat[12 + n] : 0) : v[n];
@@ -55,35 +56,55 @@
   // his left becomes his right: the same skeleton in a mirror
   function mirror(j) { const o = {}; for (const k in j) o[/L$/.test(k) ? k.slice(0, -1) + 'R' : /R$/.test(k) ? k.slice(0, -1) + 'L' : k] = X(j[k]); for (const k of ['Lh', 'Lc']) if (j[k]) o[k] = [j[k][0], -j[k][1], -j[k][2]]; return o; }
 
-  // Models arrive as text: 28 bytes a point (place, normal, 4 bones, 4 weights, paint and crevice, surface and kind), then the triangles
+  // Models arrive as text: 28 bytes a point (place, normal, 4 bones, 4 weights, paint and crevice, surface and kind), then the triangles, numbered from the start of their group
   const bytes = s => { const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < b.length; i++) b[i] = t.charCodeAt(i); return b; };
-  function load(meta, v, i) { who[meta.id] = { ...meta, take() { const g = { v: bytes(v), i: new Uint16Array(bytes(i).buffer) }; v = i = null; return g; } }; }
+  function load(meta, v, i) { who[meta.id] = { ...meta, take() { const g = { v: bytes(v), i: new Uint32Array(new Uint16Array(bytes(i).buffer)) }; for (const n in meta.groups) { const [a, k, b] = meta.groups[n]; for (let e = a; e < a + k; e++) g.i[e] += b; } v = i = null; return g; } }; }
+  // the stretches of triangles to draw for an outfit: [first, how many], neighbours joined
+  function wears(id, fit) { const w = who[id], out = []; for (const [a, k] of (w.fits[fit] || w.fits.classic).map(n => w.groups[n]).filter(Boolean).sort((a, b) => a[0] - b[0])) { const l = out[out.length - 1]; if (l && l[0] + l[1] === a) l[1] += k; else out.push([a, k]); } return out; }
   // the two who are not riding: one drives the ski, the other looks after the boat
   const others = id => Object.keys(who).filter(k => k !== id);
 
   const glsl = `
 in vec3 P, N, Q; in vec4 vC, vK; uniform float uHide, uWet; uniform vec3 uSuit, uEl, uKn, uNk; uniform sampler2D uFoam;
 float ln(float d, float w) { float a = fwidth(d) + 1e-5; return 1.0 - smoothstep(w, w + a, abs(d)); }
-// q: place on the resting body in metres
+float vn(float x) { float i = floor(x), f = fract(x); return mix(fract(sin(i * 127.1) * 43758.5453), fract(sin((i + 1.0) * 127.1) * 43758.5453), f * f * (3.0 - 2.0 * f)); }
+int kind; float cover;
+// q: place on the resting body in metres. cover: how much of the pixel this piece fills (loose hair ends)
 void person(vec3 q, inout vec3 n, out vec3 c, out vec3 m, inout float occ) {
-  int kind = int(vK.w * 255.0 + 0.5); float ax = abs(q.x), y = q.y;
-  if (uHide > 0.5 && (kind > 3 || (y > uNk.y - 0.02 && ax < 0.13))) discard;                                       // his own head is not in his way
+  kind = int(vK.w * 255.0 + 0.5); cover = 1.0; float ax = abs(q.x), y = q.y;
+  if (uHide > 0.5 && ((kind > 3 && kind < 8) || (y > uNk.y - 0.05 && ax < 0.15) || ((kind == 8 || kind == 9) && (!gl_FrontFacing || (y > uNk.y - 0.30 && ax < 0.235))))) discard;                       // his own head is not in his way
   c = vC.rgb * vC.rgb; m = vK.rgb; occ = vC.a; vec4 f0 = texture(uFoam, vec2(q.x + q.z * 0.7, y) * 3.1), f1 = texture(uFoam, vec2(q.z - q.x * 0.6, y) * 11.0);
-  if (kind == 0) { c *= (0.95 + 0.10 * f1.b) * vec3(1.10, 1.0, 0.94); m.x = mix(m.x, 0.36, uWet * (0.5 + 0.5 * f0.b)); }
+  vec3 a = vec3(ax, q.yz); float el = length(a - uEl), kn = length(a - uKn), bendy = exp(-pow(el / 0.075, 2.0)) + exp(-pow(kn / 0.095, 2.0)) + 0.6 * exp(-pow((y - uKn.y - 0.44) / 0.06, 2.0)), cr = sin((y + 0.35 * q.z + 0.03 * f0.b) * 230.0) * bendy * smoothstep(0.35, 0.65, f0.b);
+  if (kind == 0) { c *= (0.95 + 0.10 * f1.b) * vec3(1.06, 1.0, 0.96); m.x = mix(m.x, m.x * 0.82, uWet * (0.5 + 0.5 * f0.b)); }
   else if (kind == 1) {                                                                                            // neoprene: matte, creased where it bends, glued seams
-    vec3 a = vec3(ax, q.yz); float el = length(a - uEl), kn = length(a - uKn), bendy = exp(-pow(el / 0.075, 2.0)) + exp(-pow(kn / 0.095, 2.0)) + 0.6 * exp(-pow((y - uKn.y - 0.44) / 0.06, 2.0));
-    float cr = sin((y + 0.35 * q.z + 0.03 * f0.b) * 230.0) * bendy * smoothstep(0.35, 0.65, f0.b); n = normalize(n + vec3(0.0, cr * 0.16, 0.0) + (f1.bab - 0.5) * 0.08);
-    c *= 0.8 + 0.5 * f0.b; float side = smoothstep(0.004, 0.0, abs(q.z + 0.004) - 0.022) * step(y, uKn.y + 0.40) * step(0.17, ax); c = mix(c, vec3(0.040, 0.045, 0.050), side);
+    n = normalize(n + vec3(0.0, cr * 0.16, 0.0) + (f1.bab - 0.5) * 0.08);
+    c *= 0.92 + 0.2 * f0.b; float side = smoothstep(0.004, 0.0, abs(q.z + 0.004) - 0.022) * step(y, uKn.y + 0.40) * step(0.17, ax); c = mix(c, vec3(0.040, 0.045, 0.050), side);
     float seam = max(ln(y - uKn.y - 0.13, 0.0012), ln(y - uKn.y + 0.13, 0.0012)); c = mix(c, vec3(0.045), seam * step(y, uKn.y + 0.3)); if (y > uEl.y && el > 0.120 && el < 0.136 && ax > 0.19) c = uSuit * uSuit * 0.8;
     m.x = mix(m.x + 0.08 * f1.a, 0.60, uWet * 0.8);
   } else if (kind == 2) {                                                                                          // tow vest: soft foam under woven cloth
     c = uSuit * uSuit * 0.85 * (0.86 + 0.28 * f0.b); n = normalize(n + (f1.bab - 0.5) * 0.14); if (ax < 0.0055 && q.z > 0.0) { c = vec3(0.03); m = vec3(0.35, 0.6, 0.0); }
     if (q.z > 0.06 && q.x > 0.045 && q.x < 0.105 && abs(y - uNk.y + 0.125) < 0.010) c = vec3(0.72); m.x = mix(m.x, 0.50, uWet);
-  } else if (kind == 4) { float st = texture(uFoam, vec2(atan(q.x, q.z + 0.03) * 5.0, y * 2.0)).b; c *= (1.05 + 0.6 * st) * mix(1.0, 0.90, uWet); n = normalize(n + vec3(st - 0.5, 0.0, f1.a - 0.5) * 0.40); vec3 v = normalize(uCam - P); n = normalize(n + v * max(0.0, 0.45 - dot(n, v)) * 1.3 + vec3(0.0, 0.45, 0.0)); n.y = max(n.y, 0.25); n = normalize(n); m.x = mix(0.78, 0.60, uWet); occ = mix(occ, 1.0, 0.65);      // strands have no back: turn them to the eye
-    c = (c + vec3(0.030, 0.021, 0.012)) * vec3(1.20, 0.98, 0.98); }      // blue sky on fair hair goes green: keep it warm in the shade
-  else if (kind == 5) { float tw = sin((q.x + y) * 1900.0), vis = 1.0 - smoothstep(0.0006, 0.002, length(fwidth(q))); c *= (0.86 + 0.26 * f0.b) * (1.0 + 0.08 * tw * vis); }      // washed cotton twill
+  } else if (kind == 4) {                                                                                          // hair: fine strands cut out of a wide strip, thinning towards the tips
+    float s = vK.x, u = vK.y, v = vK.z, far = 1.0 - smoothstep(0.35, 1.3, fwidth(u) * 34.0), fine = mix(0.5, vn(u * 34.0 + s * 310.0), far), keep = 0.55 * vn(u * 12.0 + s * 970.0) + 0.45 * fine, d = keep - pow(v, 2.6) * 0.95 - pow(abs(u * 2.0 - 1.0), 4.0) * 0.55 - 0.02;
+    cover = clamp(d / max(fwidth(d) * 1.3, 0.03) + 0.5, 0.0, 1.0); if (cover < 0.06) discard;
+    c *= 0.62 + 0.76 * fine; n = normalize(n + vec3(0.0, 0.25, 0.0)); m = vec3(mix(0.62, 0.50, uWet), 0.0, 0.0); occ = mix(occ, 1.0, 0.45);
+  } else if (kind == 5) { float tw = sin((q.x + y) * 1900.0), vis = 1.0 - smoothstep(0.0006, 0.002, length(fwidth(q))); c *= (0.86 + 0.26 * f0.b) * (1.0 + 0.08 * tw * vis); }      // washed cotton twill
+  else if (kind == 8) {                                                                                            // cloth: jersey, denim (about 0.1), ripstop (about 0.2)
+    float vis = 1.0 - smoothstep(0.0006, 0.002, length(fwidth(q))), g = vK.y; n = normalize(n + (f0.bab - 0.5) * 0.16 + (f1.bab - 0.5) * 0.10 + vec3(0.0, cr * 0.20, 0.0)); c *= 0.93 + 0.14 * f0.b;
+    if (g > 0.05 && g < 0.15) c = mix(c, vec3(0.36, 0.42, 0.50), 0.16 * f1.b) * (1.0 + 0.22 * sin((q.x + q.z + y) * 2300.0) * vis); else if (g > 0.15 && g < 0.25) c *= 1.0 + 0.10 * vis * step(0.86, max(fract(q.x * 170.0), fract(y * 170.0))); m = vec3(mix(vK.x, 0.62, uWet * 0.6), 0.0, 0.0); c *= mix(1.0, 0.78, uWet);
+  } else if (kind == 9) { n = normalize(n + (f0.bab - 0.5) * 0.12 + (f1.bab - 0.5) * 0.13 + vec3(0.0, cr * 0.24, 0.0)); c *= 0.90 + 0.2 * f0.b; m = vec3(vK.x + 0.08 + 0.14 * f1.a, 0.0, 0.05); }      // leather
+  else if (kind == 10) { n = normalize(n + (f1.bab - 0.5) * 0.05); c *= 0.85 + 0.30 * f1.b; m.x += 0.12 * f0.b; }                                    // armour plate, metal
+  else if (kind == 11) { float own = step(0.10, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))); c = mix(uSuit * uSuit * c * 0.9, c, own) * (0.90 + 0.2 * f0.b); if (vK.y > 0.9) m = vec3(0.4, 0.0, 0.0); }      // painted in the colour picked in the locker
+}
+// what plain lighting leaves out: light soaking through skin, the sheen along hair, lit strips
+vec3 glowing(vec3 o, vec3 c, vec3 n, vec3 P, float occ) {
+  float s = dot(n, uSun);
+  if (kind == 0) { vec3 k = vec3(0.30, 0.50, 0.20), own = c / max(dot(c, k), 1e-3); o = mix(o, dot(o, k) * own, 0.60); return o + c * uSunC * occ * (0.055 + 0.10 * smoothstep(-0.5, 0.6, s) * vec3(1.25, 0.62, 0.45)); }
+  if (kind == 4) { vec3 X = dFdx(P), Y = dFdy(P); float ux = dFdx(vK.y), uy = dFdy(vK.y); vec3 T = X * uy - Y * ux; float l = length(T); vec3 k = vec3(0.30, 0.50, 0.20); o = mix(o, dot(o, k) * c / max(dot(c, k), 1e-3), 0.55) + c * uSunC * 0.05 * occ;
+    if (l > 1e-9) { T /= l; vec3 h = normalize(uSun + normalize(uCam - P)); float th = dot(T, h), sh = sqrt(max(0.0, 1.0 - th * th)); o += uSunC * (c * 0.9 + 0.02) * (pow(sh, 60.0) * 0.28 + pow(sh, 14.0) * 0.12) * smoothstep(-0.25, 0.5, s) * occ; } return o; }
+  if (kind == 11 && vK.y > 0.9) return o + uSuit * uSuit * 1.6; return o;
 }
 `;
-  const API = { add: load, get: id => who[id] || who[Object.keys(who)[0]], others, bones, mirror, BONES, glsl };
+  const API = { add: load, get: id => who[id] || who[Object.keys(who)[0]], others, wears, bones, mirror, BONES, glsl };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).people = API;
 })(typeof window !== 'undefined' ? window : globalThis);
