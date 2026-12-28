@@ -56,7 +56,9 @@
   M.support = E.makeMesh(F.look.finish('boat', F.boat.mesh()));
   // The rider picked in the locker surfs; one of the others drives the ski and the last one waits on the boat
   const cast = () => { const id = kitParts.rider.id, o = F.people.others(id); return { rider: id, driver: o[0], boat: o[1] }; }, tall = id => F.people.get(id).tall;
-  const human = (b, mat, o) => E.person(b, mat, { ...o, fit: kit.fits[o.id] }), stretch = (m, s) => { for (let i = 0; i < 11; i++) if (i % 4 < 3) m[i] *= s; return m; };
+  // your own head is only left out once the first person camera has glided up to it
+  const near = (b, mat) => { const h = mat ? E.at(mat, b.j.head) : b.j.head, c = cam.pos; return Math.hypot(h[0] - c[0], h[1] - c[1], h[2] - c[2]) < 0.9; };
+  const human = (b, mat, o) => E.person(b, mat, { ...o, hide: o.hide && near(b, mat), fit: kit.fits[o.id] }), stretch = (m, s) => { for (let i = 0; i < 11; i++) if (i % 4 < 3) m[i] *= s; return m; };
   // long hair: hangs down, streams back with speed and flutters
   const windy = (V, t) => { const k = Math.min(1.1, V / 11); return [0.10 * k * Math.sin(t * 7.1), -1, -k * (0.9 + 0.16 * Math.sin(t * 11.3) + 0.10 * Math.sin(t * 17.9))]; };
   const barsGeo = F.jetski.bars(); M.bars = E.makeMesh(F.look.finish('ski', barsGeo, 1));
