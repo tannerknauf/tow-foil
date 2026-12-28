@@ -159,13 +159,13 @@
     // lumps thrown about in the whitewater, and now and then a hollow wave spits its trapped air out of the tube.
     const spit = [0, 0, 0, 0];
     function fromWaves(px, pz, t, dt) {
-      const k = W.k, s0 = Phys.parts(px, pz, t).s, X0 = round(px / W.XP) * W.XP, rk = sqrt(k), far = LIP_R * k, near = WHITE_R * k;
+      const k = W.k, s0 = Phys.parts(px, pz, t).s, X0 = 0, rk = sqrt(k), far = LIP_R * k, near = WHITE_R * k;
       for (let w = 0; w < 2; w++) {
         const zc = pz - s0 + (w ? (s0 > 0 ? W.L : -W.L) : 0), dz = zc - pz, id = Phys.waveId(zc, t), xc = X0 + Phys.OFF[id];
         for (let e = 0; e < 2; e++) {
           const sd = e ? 1 : -1, V = (W.both || sd < 0 ? W.PEEL : W.PEEL2) * Phys.FAST[id], slot = 7 + (w * 2 + e) * 5, f = Phys.parts(xc + sd, zc, t);
           if (f.zp < W.B0 || f.zp > 305 * k) continue;
-          const edge = min(max(f.zp - W.B0, 0), 315 * k) / W.C * V, dx = xc + sd * edge - px, dist = sqrt(dx * dx + dz * dz), room = n < soft ? 1 : 0;
+          const edge = min(max(f.zp - W.B0, 0), 445 * k) / W.C * V, dx = xc + sd * edge - px, dist = sqrt(dx * dx + dz * dz), room = n < soft ? 1 : 0;
           const at = d => Phys.parts(xc + sd * max(0, edge + d), zc, t);
           if (dist < far) {
             const m = at(-0.4 * V), H = m.H, T = m.T, amt = m.br * min(1, (far - dist) / (60 * k)) * room, L = Phys.reach(m), out = L / T, g = sqrt(H);
@@ -207,7 +207,7 @@
       if (r.air && !flew) { flew = true; burst(r.x, Phys.height(r.x, r.z, t), r.z, 0.9, r.vx * 0.55, 0.6, r.vz * 0.55); }
       else if (!r.air && flew) { flew = false; if (r.land) burst(r.x, Phys.height(r.x, r.z, t), r.z, 1.5, r.vx * 0.6, 0, r.vz * 0.6); }
       if (r.air) { vent = 1; if (rnd() < dt * 26) mist(r.x, r.y, r.z, r.vx * 0.8, r.vy * 0.4, r.vz * 0.8, 0.05); }     // drips off the foil
-      else if (g.mode === 'rescue') fell = true;
+      else if (g.mode === 'rescue' || g.mode === 'solo') fell = true;
       else if (g.mode !== 'down') { fromRider(r, t, dt); fell = false; }
       else if (!fell) { fell = true; burst(r.x, Phys.height(r.x, r.z, t), r.z, min(0.7 + r.V * 0.24, 3.6), r.vx * 0.4, 0, r.vz * 0.4); }
       fromWaves(r.x, r.z, t, dt);

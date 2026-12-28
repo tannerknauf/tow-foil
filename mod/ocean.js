@@ -43,14 +43,17 @@ vec3 shadeWater(vec3 P, vec3 N, vec3 cam, float t, vec3 sun, WaveP wp, float s, 
 
   // ---- light coming up out of the water: deep blue below, green where it is thin enough for the sun to get through
   float lift = clamp(P.y / (0.9 + 0.80 * Hs), 0.0, 1.0), thinTop = smoothstep(0.30, 1.0, P.y / Hs) * smoothstep(0.9, 2.6, Hs) * steep * clean * ocBand(-4.0, -0.2, 1.4, 6.0, sw);
-  float zw = wp.zp + s, reef = ocBand(${v(-170 * k)}, ${v(20 * k)}, ${v(230 * k)}, ${v(330 * k)}, zw);
+  float dep = P.z > ${v(W.B0)} || abs(P.x) > 700.0 ? max(P.y - groundY(P.xz), 0.0) : ${v(W.D)}, side = P.x > 0.0 ? ${v(W.both ? W.C / W.PEEL : 3.2)} : ${v(W.C / W.PEEL)};                    // dep: water over the sand
+  float zw = P.z - ${v(W.B0)} - abs(P.x) * side, reef = ocBand(${v(-70 * k)}, ${v(15 * k)}, ${v(150 * k)}, ${v(300 * k)}, zw) * (1.0 - smoothstep(${v(250 * k)}, ${v(420 * k)}, abs(P.x))), inn = exp(-0.34 * dep);      // the reef lies along the line the waves break on
   float toSun = max(dot(v, sun), 0.0), sideSun = 0.55 + 0.45 * max(0.0, 1.0 - abs(N.y));
   vec3 amb = skyAmb(1.0), day = amb * 0.9 + uSunC * (0.18 + 0.52 * sun.y) * mix(0.35, 1.0, sh);
-  float shallow = 0.05 + 0.10 * reef + 0.13 * lift * lift * steep + 0.030 * (A.z * 0.6 + B.z * 0.4 * nearB) + 0.05 * (gust - 0.5);
+  float shallow = 0.05 + 0.10 * reef + 0.30 * inn + 0.13 * lift * lift * steep + 0.030 * (A.z * 0.6 + B.z * 0.4 * nearB) + 0.05 * (gust - 0.5);
   vec3 body = (OC_DEEP * 1.05 + OC_TURQ * max(shallow, 0.0)) * day;
   body += OC_TURQ * uSunC * thinTop * (0.16 + 0.55 * toSun * toSun) * sideSun * mix(0.4, 1.0, sh);
   body += OC_GLOW * uSunC * pow(thinTop, 3.0) * (0.12 + 0.50 * toSun * toSun) * mix(0.4, 1.0, sh);
   body *= 1.0 - 0.30 * steep * clean * ocBand(4.0, 11.0, 15.0, 30.0, sw);                                              // darker in the hollow in front of the wave
+
+  if (dep < 3.0) body = mix(body, ${V(L.sand)} * vec3(0.55, 0.72, 0.68) * exp(-dep * vec3(0.9, 0.18, 0.22)) * day * (0.85 + 0.12 * (A.z * 0.5 + B.z * 0.5)), exp(-1.15 * dep) * (1.0 - lipv.z));      // the bottom shows through
 
   // ---- the thrown lip: a sheet of water with daylight on the other side
   if (lipv.z > 0.5) {

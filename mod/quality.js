@@ -7,100 +7,59 @@
     { gridN: 220, particleMax: 1600 },
     { gridN: 300, particleMax: 2600 },
   ];
-  // Cheapest to richest: [tier, render scale]. Scales are capped to the screen, duplicates dropped.
-  const LADDER = [[0, 0.38], [0, 0.5], [0, 0.75], [1, 0.75], [1, 1], [2, 1], [2, 1.25], [2, 1.5], [3, 1.5]];
-  const WIN = 45, EVERY = 15, GAP = 120, WARM = 1000, SETTLE = 12, F60 = 1000 / 60;
-  const UP_FIRST = 4000, UP_WAIT = 8000, RETRY = 120000, TRIAL = 4000, MAX_FAILS = 2, MAX_CAPS = 3;
+  // Cheapest to richest: [tier, render scale]. Scales are capped to the screen, duplicates dropped. The first is only for computers with no graphics card.
+  const LADDER = [[0, 0.6], [0, 0.75], [1, 0.85], [1, 1], [2, 1], [2, 1.25], [2, 1.5], [3, 1.5]], WORK = [0.62, 0.8, 1, 1.15], DECENT = 2, FAST = 3;
+  const WIN = 45, EVERY = 15, WARM = 1200, SMOOTH = 14.5, OK30 = 30, CLIMB = 13.5;      // ms
 
-  // opts: {dpr, start (ladder position 0..1)}
+  // Sharpness is only ever changed after timing how long one picture really takes to draw. A slow moment with any other cause (a busy
+  // computer, the page loading, another tab) leaves it alone. When `probe` is true, draw the same frame again, time it, and call report(ms).
+  // opts: {dpr, software: no graphics card}
   function create(opts) {
     opts = opts || {};
-    const HOPELESS = 45, dpr = opts.dpr || root.devicePixelRatio || 1, cap = Math.max(0.5, Math.min(dpr, 1.5));   // with smoothed edges, 1.5 looks the same as 2 here and is 44% fewer pixels
+    const dpr = opts.dpr || root.devicePixelRatio || 1, cap = Math.max(1, Math.min(dpr, 1.5));      // with smoothed edges, 1.5 looks the same as 2 here and is 44% fewer pixels
     const L = [];
-    for (const [tier, s] of LADDER) {
-      const scale = Math.min(s, cap), p = L[L.length - 1];
-      if (!p || p.tier !== tier || p.scale !== scale) L.push({ tier, scale, fails: 0, retry: 0, out: false });
-    }
+    for (const [tier, s] of LADDER) { const scale = Math.min(s, cap), p = L[L.length - 1]; if (!p || p.tier !== tier || p.scale !== scale) L.push({ tier, scale, work: scale * scale * WORK[tier], fails: 0, retry: 0 }); }
     const buf = new Float64Array(WIN), srt = new Float64Array(WIN);
-    const startF = opts.start >= 0 && opts.start <= 1 ? opts.start : 0.5;
-    let lv = Math.round(startF * (L.length - 1));
-    let n = 0, w = 0, tick = 0, settle = 0, clock = 0, bad = 0, goodSince = -1, gaps = 0, wait = UP_FIRST;
-    let target = F60, tol = 0.3, climbed = -1e9, caps = 0, falls = 0;
-    let run = null; // an unbroken descent {from, med, late, hit levels}: shows when lower quality does not help
+    let lv = 5, top = L.length - 1, n = 0, w = 0, tick = 0, clock = 0, why = 'start', next = WARM, hold = 5000, smooth = 0, fixed = false;
+    if (lv > top) lv = top;
+    const q = { scale: 1, tier: 0, gridN: 0, particleMax: 0, changed: false, median: 1000 / 60, late: 0, cost: 0, probe: false, frame, set, report };
+    apply(); return q;
 
-    const q = { scale: 1, tier: 0, gridN: 0, particleMax: 0, changed: false, median: F60, late: 0, frame, set };
-    let fixed = false;
-    apply();
-    return q;
-
-    // 'auto' watches the frame rate; 'fast' and 'high' stay put
-    function set(m) { fixed = m !== 'auto'; if (fixed) go(m === 'fast' ? Math.min(1, L.length - 1) : L.length - 1); else reset(); }
-    function apply() {
-      q.tier = L[lv].tier; q.scale = L[lv].scale;
-      q.gridN = TIERS[q.tier].gridN; q.particleMax = TIERS[q.tier].particleMax;
+    // 'auto' watches the frame rate. 'fast' does too, but goes no higher than plain full sharpness. 'high' stays at the top
+    function set(m) { fixed = m === 'high'; top = m === 'fast' ? Math.min(FAST, L.length - 1) : L.length - 1; for (const l of L) l.fails = l.retry = 0; why = 'start'; next = clock + 400; go(fixed ? top : Math.min(m === 'fast' ? FAST : 5, top)); }
+    function apply() { q.tier = L[lv].tier; q.scale = L[lv].scale; q.gridN = TIERS[q.tier].gridN; q.particleMax = TIERS[q.tier].particleMax; }
+    function go(to) { if (to === lv && n) return; lv = to; apply(); n = w = tick = smooth = 0; q.changed = q.fresh = true; }
+    function guess(c, i) { return c * (0.2 + 0.8 * L[i].work / L[lv].work); }                       // how long the picture would take at another level
+    // The sharpest level that keeps 60 a second. If even a decent picture cannot, 30 a second and sharp beats 60 and blurry.
+    function best(c) {
+      let b = 0; for (let i = 0; i <= top; i++) if (guess(c, i) <= SMOOTH && !(L[i].fails > 1) && clock >= L[i].retry) b = i;
+      const d = Math.min(DECENT, top); if (b >= d) return b;
+      return guess(c, d) <= OK30 ? d : opts.software && guess(c, 1) > 60 ? 0 : 1;
     }
-    function reset() { n = w = tick = bad = 0; goodSince = -1; settle = SETTLE; }
-    function go(to) { lv = to; apply(); reset(); q.changed = true; }
+
+    function report(c) {
+      q.probe = false; q.cost = c; const was = why; why = ''; if (fixed || !(c > 0)) return;
+      if (was === 'start') { next = clock + 2500; return go(best(c)); }
+      if (was === 'slow') {
+        if (c > SMOOTH - 1.5 && lv > 0) { const b = Math.min(best(c), lv - 1); if (b >= 1 || opts.software) { if (b < lv) { L[lv].fails++; L[lv].retry = clock + 45000; } next = clock + 2500; hold = 5000; return go(b); } }
+        next = clock + hold; hold = Math.min(40000, hold * 2); return;      // drawing is quick enough: something else is slowing the page, so the picture stays as it is
+      }
+      if (was === 'climb') { if (guess(c, lv + 1) <= CLIMB) { next = clock + 2500; go(lv + 1); } else { smooth = 0; next = clock + 20000; } }
+    }
 
     function frame(ms) {
-      if (fixed) { const c = q.changed; q.changed = false; q.fresh = c; return c; }
-      q.changed = false;
-      if (!(ms > 0) || ms === Infinity) return false;
-      const gap = ms > GAP;
-      clock += gap && ms >= 1000 ? GAP : ms;
-      if (clock < WARM) return false;
-      // One long gap is a tab switch or a hitch; six in a row under a second each is a very slow machine.
-      if (gap) { gaps = ms < 1000 ? gaps + 1 : 0; if (gaps < 6) { settle = Math.max(settle, 3); return false; } }
-      else gaps = 0;
-      if (settle > 0) { settle--; return false; }
-      buf[w] = ms; w = (w + 1) % WIN; if (n < WIN) n++;
-      // Hopeless frame rates need no full window.
-      if (gaps >= 6 ? n < 6 : ++tick < EVERY || n < WIN) return false;
-      tick = 0; judge();
-      return q.changed;
-    }
-
-    function judge() {
-      srt.fill(Infinity); let late = 0;
-      for (let i = 0; i < n; i++) { srt[i] = buf[i]; if (buf[i] > target * 1.5) late++; }
-      srt.sort();
-      const med = q.median = srt[n >> 1]; late = q.late = late / n;
-      // A capped display (battery saver) that sped up again: aim for 60 once more.
-      if (target > F60 && med < target * 0.85) { target = F60; reset(); return; }
-
-      const slow = med > target * 1.11;
-      if (slow || late > tol) {
-        goodSince = -1;
-        const severe = med > target * 1.6;
-        if (!severe && ++bad < (slow ? 2 : 3)) return;
-        if (!run) { run = { from: lv, med, late, hit: [] }; wait = falls++ ? wait * 1.5 : UP_WAIT; }
-        if (lv > 0) {
-          // Too slow straight after a climb: that level is out for good, and the one below is known to work.
-          // Too slow after running well: something else was busy, so allow one more try later.
-          const trial = clock - climbed < TRIAL;
-          L[lv].fails++; if (trial) L[lv].out = true; L[lv].retry = clock + RETRY; run.hit.push(lv);
-          go(med > 70 ? 0 : Math.max(0, lv - (severe && !trial ? 2 : 1)));      // under 14 frames a second: straight to the lightest, no working down
-        } else if (caps < MAX_CAPS && run.from > 0 && med < HOPELESS) {      // slower than about 22 a second is never a capped screen, so the quality stays down
-          // All the way down and no better: a capped display or a busy processor, not the graphics load.
-          // Accept that rate and give the quality back.
-          const flat = slow && med > run.med * 0.92 && srt[n * 0.8 | 0] < med * 1.15;
-          const spiky = !slow && late > run.late * 0.75;
-          if (!flat && !spiky) return;
-          caps++;
-          if (flat) target = med; else tol = Math.min(0.75, Math.max(late, run.late) + 0.25);
-          const to = run.from;
-          for (const i of run.hit) { L[i].fails--; L[i].retry = 0; }
-          run = null;
-          go(to);
-        }
-        return;
-      }
-      bad = 0;
-      if (med > target * 1.06 || late > Math.max(0.08, tol - 0.25)) { goodSince = -1; return; } // in between: stay put
-      run = null;
-      if (goodSince < 0) goodSince = clock;
-      const up = L[lv + 1];
-      if (up && !up.out && up.fails < MAX_FAILS && clock >= up.retry && clock - goodSince >= (med < target * 0.7 ? wait / 2 : wait)) { climbed = clock; go(lv + 1); }
+      const c = q.changed; q.changed = false;
+      if (fixed || !(ms > 0) || ms > 1500) return c;
+      clock += ms; if (clock < next && why === 'start') return c;
+      if (why) { q.probe = true; return c; }
+      buf[w] = ms; w = (w + 1) % WIN; if (n < WIN) n++; smooth += ms;
+      if (++tick < EVERY || n < WIN && !(n >= 12 && ms > 60)) return c; tick = 0;
+      srt.fill(Infinity); let late = 0; for (let i = 0; i < n; i++) { srt[i] = buf[i]; if (buf[i] > 25) late++; } srt.sort();
+      const med = q.median = srt[n >> 1]; q.late = late / n;
+      if (med > 20 || q.late > 0.35) { smooth = 0; if (clock >= next) why = 'slow'; }
+      else if (med < 18 && q.late < 0.1) { if (smooth > 6000 && clock >= next && lv < top && L[lv + 1].fails < 2 && clock >= L[lv + 1].retry) why = 'climb'; }
+      else smooth = 0;
+      return c;
     }
   }
 
