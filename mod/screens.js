@@ -10,7 +10,7 @@
     'Launched off a bump': ['Launched off a bump', 'Ease off as he comes over a crest, so he stays low.'],
     'Dragged through whitewater': ['Dragged through whitewater', 'Steer around the broken white part and tow him over smooth water.'],
     'Breached the foil': [0, '', 'The wing came out of the water and let go. Lean forward sooner, or be past the jump mark on the speed line before you pull up.'],
-    'The whitewater rolled the ski': ['The whitewater rolled the ski', 'Go round the end of the whitewater, or over the shoulder before it breaks. Only small whitewater can be crossed, straight on and with speed.', ''],
+    'The whitewater rolled the ski': ['The whitewater rolled the ski', 'A flipped ski ends the run. Go round the end of the whitewater, or hit small whitewater straight on and with speed.', ''],
     'The lip landed on you': [0, '', 'Inside a barrel, stay in tight against the face. The edge of the falling water is no place to be.'],
     'Clipped by the lip': [0, '', 'Not enough room for your head. Only big, hollow waves have a barrel you can fit in, and you have to be low on the face.'],
     'The barrel shut on you': [0, '', 'You were too deep. Keep your speed along the wave and stay just behind the falling lip.'],
@@ -31,6 +31,7 @@
     'Let go with no wave': [0, '', 'Keep towing until the wave is under him and Wave push is green.'],
     'Touched down and stuck': [0, '', 'The board dropped onto the water and dragged. Slide back a touch as soon as it starts to sink.'],
     'Caught by the whitewater': [0, '', 'Turn along the wave sooner, away from the white part.'],
+    'Ran out of water at the beach': ['Rode it to the beach', '', 'All the way to the sand. Turn off the wave earlier to stay in deep water.'],
     'Rode it all the way': [0, '', 'That was the whole wave. Try a faster wing from the locker, or go again.'],
     'Ran out of speed': [0, 'Keep the rope tight.', 'Stay on the steep face. If the wave line drops below its mark, pump with Space and turn back to the wave.'],
   };
@@ -74,7 +75,8 @@
 .scr-card{position:absolute;left:clamp(18px,4vw,60px);bottom:clamp(20px,5.5cqh,52px);width:min(620px,calc(100% - 36px));animation:scr-rise .28s cubic-bezier(.2,.8,.3,1)}
 .scr-card h2{font-size:clamp(28px,4.4cqw,52px);line-height:1;font-weight:700;font-stretch:120%;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
 .scr-card p{margin-top:12px;font-size:clamp(16px,1.6cqw,19px);max-width:33em;text-wrap:pretty}
-.scr-card dl{display:flex;flex-wrap:wrap;gap:4px 30px;margin-top:14px}.scr-card dl div{display:flex;flex-direction:column-reverse}.scr-card dd{font-size:clamp(22px,2.5cqw,30px);line-height:1.1;font-weight:700;font-stretch:112%;font-variant-numeric:tabular-nums}.scr-card dt{font-size:15px;font-weight:500}.scr-card dl[hidden]{display:none}
+.scr-card dl{display:flex;flex-wrap:wrap;gap:4px clamp(16px,2.2cqw,30px);margin-top:14px}.scr-card dl div{display:flex;flex-direction:column-reverse}.scr-card dd{font-size:clamp(22px,2.5cqw,30px);line-height:1.1;font-weight:700;font-stretch:112%;font-variant-numeric:tabular-nums}.scr-card dt{font-size:15px;font-weight:500}.scr-card dl[hidden]{display:none}
+.scr-card ul{list-style:none;padding:0;margin-top:14px;font-size:17px;line-height:25px;font-weight:600}.scr-card li span{color:#ffd9a0;margin-left:10px;white-space:nowrap;font-weight:700}.scr-card li.x{color:#a6f0b8}
 .scr-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px 26px;margin-top:18px}
 .scr-act .scr-go{order:-1;padding:0 24px;height:52px;font-size:19px;white-space:nowrap}
 .scr-act .scr-go kbd{margin-left:14px;font:inherit;font-size:14px;font-weight:600;font-stretch:88%;opacity:.85}
@@ -107,8 +109,8 @@
 <section id="start-screen" aria-label="Home" hidden><div class="scr-spots" role="radiogroup" aria-label="Surf spot"></div><button type="button" class="scr-go scr-start" id="start">Ready<kbd class="scr-keys">Space</kbd></button></section>
 <div class="scr-cue" id="cue" role="status" hidden></div>
 <div aria-live="polite"><section class="scr-card" id="down-card" hidden>
- <h2 id="down-why"></h2><dl id="down-ride" hidden></dl><p id="down-tip"></p>
- <div class="scr-act"><button type="button" class="scr-kit" id="down-locker">Locker</button><button type="button" class="scr-kit" id="restart">Start over</button><button type="button" class="scr-go" id="pickup">Pick him up<kbd class="scr-keys">Space</kbd></button></div>
+ <h2 id="down-why"></h2><dl id="down-ride" hidden></dl><ul id="down-got" hidden></ul><p id="down-tip"></p>
+ <div class="scr-act"><button type="button" class="scr-kit" id="down-locker">Locker</button><button type="button" class="scr-kit" id="restart">Start over</button><button type="button" class="scr-kit" id="down-home" hidden>Missions</button><button type="button" class="scr-go" id="pickup">Pick him up<kbd class="scr-keys">Space</kbd></button></div>
 </section></div>
 <section class="scr-card scr-err" id="error-card" role="alert" hidden>
  <h2>The game stopped</h2><p id="error-msg"></p>
@@ -139,10 +141,12 @@
     const hideStart = () => { start.hidden = true; kits[0].hidden = true; home.hidden = false; };
     const body = doc.body, hideDown = () => { down.hidden = true; body.classList.remove('is-down'); };
     // facts: [[number, what it is]] about the ride just finished
-    function showDown(why, wasRide, tip, facts) {
+    // o: {head, got: [html lines], only: one button with these words and nothing else to choose, home: show the way back to the missions}
+    function showDown(why, wasRide, tip, facts, o) {
+      o = o || {}; const got = $('down-got'); got.hidden = !(o.got && o.got.length); got.innerHTML = got.hidden ? '' : o.got.map(h => `<li>${h}</li>`).join(''); $('pickup').firstChild.textContent = o.only || 'Pick him up'; $('restart').hidden = !!o.only; kits[1].hidden = !!o.bare; $('down-home').hidden = !o.home;
       const R = $('down-ride'); R.hidden = !(facts && facts.length); R.innerHTML = R.hidden ? '' : facts.map(f => `<div><dt>${f[1]}</dt><dd>${f[0]}</dd></div>`).join('');
       const d = describe(why, wasRide, tip);
-      $('down-why').textContent = d.head; $('down-tip').textContent = d.tip;
+      $('down-why').textContent = o.head || d.head; $('down-tip').textContent = d.tip;
       if (down.hidden) downAt = win.performance.now();
       down.hidden = false; body.classList.add('is-down');
     }
@@ -161,7 +165,7 @@
 
     for (const b of kits) b.addEventListener('click', () => { if (!blocked) call('locker'); });
     $('start').addEventListener('click', begin);
-    $('restart').addEventListener('click', again); $('pickup').addEventListener('click', pick);
+    $('restart').addEventListener('click', again); $('down-home').addEventListener('click', () => { if (!down.hidden) { hideDown(); call('home'); } }); $('pickup').addEventListener('click', pick);
     $('reload').addEventListener('click', () => win.location.reload());
     gear.addEventListener('click', e => { if (!blocked) { if (e.detail) gear.blur(); call('settings'); } });
     home.addEventListener('click', () => { if (!blocked) { home.blur(); call('home'); } });
@@ -171,7 +175,7 @@
       const space = e.code === 'Space' || e.key === ' ', enter = e.key === 'Enter';
       if (!(space || enter) || e.ctrlKey || e.metaKey || e.altKey) return;
       const f = doc.activeElement;
-      if (f === gear || f === home || f === $('reload') || f === $('restart') || kits.includes(f)) { e.stopImmediatePropagation(); return; }   // the focused button handles it
+      if (f === gear || f === home || f === $('reload') || f === $('restart') || f === $('down-home') || kits.includes(f) || f && f.dataset && f.dataset.own !== undefined) { e.stopImmediatePropagation(); return; }   // the focused button handles it
       if (start.hidden && down.hidden) return;                                                          // in play: the game's key
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.repeat) return;

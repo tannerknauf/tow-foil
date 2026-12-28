@@ -58,8 +58,8 @@
   ];
 
   function look(g, push, m) {                       // everything the rules need, with safe fallbacks
-    const r = g.rider, k = g.ski, p = P.parts(r.x, r.z, g.t), X = P.W.XP, K = P.W.k;
-    const xm = r.x - X * Math.floor((r.x + X / 2) / X), sgn = xm >= 0 ? 1 : -1;   // which side of the peak he is on
+    const r = g.rider, k = g.ski, p = P.parts(r.x, r.z, g.t), K = P.W.k;
+    const xm = r.x, sgn = xm >= 0 ? 1 : -1;   // which side of the peak he is on
     const who = g.mode === 'tow' ? k : r;           // left and right as the player sees them: +x is left when heading out along +z
     const left = sgn * Math.cos(who.psi) >= 0;
     let soon = 0;                                   // whitewater he will meet if nothing changes
@@ -105,7 +105,7 @@
     }
 
     function update(g, push, dt) {
-      if (!g || !g.rider || !g.ski || g.mode === 'down' || g.mode === 'rescue') { drop(); mode = 'down'; return null; }
+      if (!g || !g.rider || !g.ski || g.mode === 'down' || g.mode === 'rescue' || g.mode === 'solo') { drop(); mode = 'down'; return null; }
       dt = Math.min(Math.max(fin(dt, 0), 0), 0.1); clock += dt; age += dt;
       if (g.mode !== mode) { if (mode === 'down' || g.mode === 'tow') reset(); drop(); mode = g.mode; }
       const v = fin(g.ski.V, 0); if (v0 !== null && dt > 0) m.acc += ((v - v0) / dt - m.acc) * Math.min(1, dt / 0.25); v0 = v;
