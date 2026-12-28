@@ -65,7 +65,7 @@ vec3 shadeWater(vec3 P, vec3 N, vec3 cam, float t, vec3 sun, WaveP wp, float s, 
   // ---- reflection
   vec3 r = reflect(v, n); r.y = sqrt(r.y * r.y + 0.0030); r = normalize(r);
   float F = 0.02 + 0.98 * pow(1.0 - max(nv, 0.05 + 3.2 * sqrt(rough) * 0.5), 5.0) * (1.0 - 2.2 * sqrt(rough));
-  vec3 refl = skyLook(r, clamp(1.8 + 1.5 * log2(1.0 + 900.0 * rough), 1.8, 6.0));
+  vec3 refl = skyLook(r, clamp(1.8 + 1.5 * log2(1.0 + 900.0 * rough) + 3.0 * smoothstep(5.0, 30.0, dist), 1.8, 7.0));      // softer further out, or the ripples chop a cloud's sharp edge into a hatch
   // water in front of a wave mirrors the wave, not the sky behind it
   if (s > 0.0 && r.z < 0.0) { float up = (Hs * 0.92 - P.y) / max(s + 0.3, 0.3), a = r.y / max(-r.z, 0.02); refl = mix(refl, (OC_DEEP * 1.6 + OC_TURQ * (0.10 + 0.40 * smoothstep(0.4, 1.0, a / max(up, 0.02)) * steep)) * day, 0.90 * (1.0 - smoothstep(0.55 * up, 1.25 * up + 0.10, a)) * smoothstep(0.6, 1.8, Hs) * (1.0 - smoothstep(0.45, 0.90, P.y / Hs)) * (1.0 - smoothstep(${v(22 * k)}, ${v(42 * k)}, s))); }
   refl *= 1.0 - 0.80 * lipv.y;
@@ -87,19 +87,21 @@ vec3 shadeWater(vec3 P, vec3 N, vec3 cam, float t, vec3 sun, WaveP wp, float s, 
     float lace = 0.62 * L0.r + 0.38 * L1.r, th = 1.02 - 1.02 * fm, web = smoothstep(th, th + 0.20 + 0.25 * smoothstep(40.0, 200.0, dist), lace);
     float boil = 0.50 * K0.b + 0.26 * K1.b + 0.24 * mix(K2.r, 0.5, smoothstep(12.0, 60.0, dist)), solid = smoothstep(0.16, 0.42, fm - 0.62 * (0.52 - boil) - (0.16 + 0.50 * smoothstep(1.5, -5.0, s) + 0.10 * wp.old) * smoothstep(0.42, 0.72, 0.65 * big + 0.35 * K1.a) * wp.c);
     white = mix(solid, web * (0.55 + 0.45 * fm), old); lumpy = mix(boil, 0.5 + 0.3 * (lace - 0.5), old);
-    // round heaps of foam: tops catch the light, the creases between them stay soft and pale
-    vec2 e = vec2(0.014, 0.0), q0 = fp * z1 * 0.72 - vec2(0.0, roll), q1 = fp * z1 * 1.7 + vec2(0.31, -roll * 2.0); float h0 = texture(uFoam, q0).g, h1 = texture(uFoam, q1).g;
-    vec2 b0 = vec2(texture(uFoam, q0 + e).g - h0, texture(uFoam, q0 + e.yx).g - h0) * 2.6 + vec2(texture(uFoam, q1 + e).g - h1, texture(uFoam, q1 + e.yx).g - h1) * 0.9; lumpy = mix(0.68 * h0 + 0.32 * h1, lumpy, old);
-    vec3 tz = normalize(cross(vec3(1.0, 0.0, 0.0), N)); fn = normalize(N - (vec3(1.0, 0.0, 0.0) * b0.x - tz * b0.y) * 1.9 * (1.0 - old) * (1.0 - 0.6 * smoothstep(60.0, 260.0, dist)));
-    // close up it is all bubbles: big ones sat among little ones, with fine froth between. They ride with the front, then lie on the sea, thin out and pop
-    float nb = 1.0 - smoothstep(14.0, 46.0, dist);
+    // torn heaps of foam: tops catch the light, one heap throws its shadow on the next, and water shows through the deepest folds
+    vec3 tz = normalize(cross(vec3(1.0, 0.0, 0.0), N)); vec2 wr = (vec2(K1.b, K1.a) - 0.5) * 0.07, e = vec2(0.010, 0.0), ld = vec2(sun.x, dot(sun, tz)) * 0.045;
+    vec2 q0 = fp * z1 * vec2(0.80, 0.62) - vec2(0.0, roll) + wr, q1 = fp * z1 * vec2(2.3, 1.9) + vec2(0.31, -roll * 2.0) - wr; float h0 = texture(uFoam, q0).g, h1 = texture(uFoam, q1).g, far = smoothstep(60.0, 260.0, dist);
+    vec2 b0 = vec2(texture(uFoam, q0 + e).g - h0, texture(uFoam, q0 + e.yx).g - h0) * 2.2 + vec2(texture(uFoam, q1 + e).g - h1, texture(uFoam, q1 + e.yx).g - h1) * 1.1;
+    float hh = 0.60 * h0 + 0.40 * h1, dark = 0.60 * (texture(uFoam, q0 + ld).g - h0) + 0.40 * (texture(uFoam, q1 + ld).g - h1), fresh = 1.0 - old; lumpy = mix(hh, lumpy, old);
+    fn = normalize(N - (vec3(1.0, 0.0, 0.0) * b0.x + tz * b0.y) * 1.7 * fresh * (1.0 - 0.6 * far));
+    froth = 1.0 - 0.42 * fresh * smoothstep(0.0, 0.26, dark) * (1.0 - 0.5 * far);
+    white *= 1.0 - 0.62 * fresh * smoothstep(0.44, 0.24, hh + 0.35 * (K2.r - 0.5)) * (1.0 - 0.6 * smoothstep(0.75, 1.0, fm));
+    // close up: fine froth, with small bubbles in it that thin out and pop
+    float nb = 1.0 - smoothstep(7.0, 30.0, dist);
     if (nb > 0.01) {
-      vec2 u0 = (s > 0.0 ? fp - vec2(0.0, roll / z1) : xz) * 0.52 + 0.02 * vec2(sin(xz.y * 0.7), sin(xz.x * 0.9)), u1 = R1 * u0 * 2.7 + 0.37; vec4 B0 = texture(uBub, u0), B1 = texture(uBub, u1); vec2 d = vec2(0.006, 0.0);
-      vec2 bb = vec2(texture(uBub, u0 + d).r - B0.r, texture(uBub, u0 + d.yx).r - B0.r) * 0.55 + vec2(texture(uBub, u1 + d).r - B1.r, texture(uBub, u1 + d.yx).r - B1.r) * 0.30;
-      fn = normalize(fn - (vec3(1.0, 0.0, 0.0) * bb.x - tz * bb.y) * nb);
-      froth = mix(1.0, 0.58 + 0.28 * B0.r + 0.20 * B1.r + 0.30 * max(B0.g, 0.7 * B1.g) + 0.16 * B1.a, nb);
-      float pop = 0.5 + 0.5 * sin(t * ${v(Math.round(P * 0.55) / P * 6.28318)} + 40.0 * L0.b), raft = smoothstep(0.34, 0.80, fm * 0.9 + 0.55 * (lace - 0.5) + 0.35 * (B0.r - 0.4) + 0.22 * (B1.r - 0.4) - 0.10 * pop);      // loose rafts of bubbles round the edges of the lace
-      white = max(white, nb * raft * (0.35 + 0.65 * max(B0.g, B1.g)) * step(0.02, B0.r + B1.r) * 0.92);
+      vec2 u0 = (s > 0.0 ? fp - vec2(0.0, roll / z1) : xz) * 0.9; vec4 B0 = texture(uBub, u0), fz = texture(uFoam, R1 * u0 * 1.7);
+      froth *= mix(1.0, 0.80 + 0.22 * fz.g + 0.10 * B0.a + 0.10 * B0.g, nb);
+      float pop = 0.5 + 0.5 * sin(t * ${v(Math.round(P * 0.55) / P * 6.28318)} + 40.0 * L0.b), raft = smoothstep(0.42, 0.86, fm * 0.9 + 0.60 * (lace - 0.5) + 0.40 * (fz.g - 0.5) - 0.10 * pop);      // loose rafts of froth round the edges of the lace
+      white = max(white, nb * raft * (0.30 + 0.45 * fz.g + 0.25 * B0.g) * 0.85);
     }
   }
   // the crest feathers just before it throws
