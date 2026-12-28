@@ -269,9 +269,9 @@
   }
 
   /* ---------- jet ski ---------- */
-  const S = { M: 400, THRUST: 7600, TURN: 1, TAIL: 1.3, PLOW: 1, DRAG: 1, JERK: 0.5, REST: 1.4, WAKE: 0, REACH: 3.4, FLIP: 4.6, POP: 0.6, TIE: 0.75, MID: 0.45 };       // DRAG: how hard the hull is to push, JERK: how much the rope snatches at his hands, REST: how fast they recover, WAKE: how much its wake bounces him, REACH: how near he must be to grab the sled
+  const S = { M: 400, THRUST: 7600, TURN: 1, TAIL: 1.3, PLOW: 1, DRAG: 1, JERK: 0.5, REST: 1.4, WAKE: 0, REACH: 3.4, FLIP: 4.6, POP: 0.6, TIE: 0.75, MID: 0.45, CARVE: 11.5 };       // DRAG: how hard the hull is to push, JERK: how much the rope snatches at his hands, REST: how fast they recover, WAKE: how much its wake bounces him, REACH: how near he must be to grab the sled
         // TURN: how sharply it steers, TAIL: how far back the rope is tied, PLOW: how well it holds its own in whitewater
-        // FLIP: how fast he can throw it round in the air (rad/s), POP: the extra spring he gets out of it, TIE: height of the rope, MID: its middle, where it turns about
+        // FLIP: how fast he can throw it round in the air (rad/s), POP: the extra spring he gets out of it, TIE: height of the rope, MID: its middle, where it turns about, CARVE: how well it still turns when it is going fast
   const SKI0 = Object.freeze({ ...S });
   const setSki = o => { Object.assign(S, SKI0, o); GRAB.near = S.REACH; GRAB.V = 5 * S.REACH / 3.4; };
   // The hull floats on four places: bow, stern and both sides. Whatever the water does under each of them pitches, rolls and throws it.
@@ -304,7 +304,7 @@
     // The hull planes: however steep the face, it rides up the surface instead of going in. Whatever climb it has at the top is what it takes off with.
     { const top = floor2(k.x, k.z, t), deep = top - 0.16 - k.y; if (deep > 0) { k.y += deep; k.vy = max(k.vy, min(rise, cap)); k.skim = 0.12; } else k.skim = max(0, (k.skim || 0) - dt); }
     // it steers with its jet: off the gas it barely turns, and in the air not at all
-    const bite = max(S.TURN * (0.3 + 0.7 * min(1, abs(k.thr) * 2.2)) * clamp(V / 2.5, 0, 1) * jet, 0.55 * sand), want = k.st * bite * min(1.7, 11.5 / max(V, 1));
+    const bite = max(S.TURN * (0.3 + 0.7 * min(1, abs(k.thr) * 2.2)) * clamp(V / 2.5, 0, 1) * jet, 0.55 * sand), want = k.st * bite * min(1.7, S.CARVE / max(V, 1));
     k.rate += (want - k.rate) * min(1, dt / 0.13) * (0.06 + 0.94 * max(jet, sand)); k.psi -= k.rate * dt;
     // squat on the way up to planing, lean into turns, and the driver's own balance in the air
     const Ip = M * 0.78, Ir = M * 0.16, trim = 0.13 * exp(-(((V - 3.2) / 2) ** 2)) * (0.3 + max(0, k.thr)) + 0.03 + 0.05 * max(0, k.thr), lean = clamp(k.rate * V * 0.058, -0.58, 0.58);        // he throws his weight into the turn

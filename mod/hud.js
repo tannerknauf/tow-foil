@@ -130,7 +130,7 @@
       const now = performance.now(), dt = clamp((now - last) / 1000, 0, 0.1); last = now;
       const fresh = g !== game, k = fresh ? 1 : 1 - exp(-dt / 0.11);       // a new game snaps straight to its values
       game = g;
-      const r = g.rider, ride = g.mode === 'ride' || (g.mode === 'down' && !!g.wasRide), m = ride ? 'ride' : g.mode === 'solo' ? 'solo' : 'tow'; cells.speed.b.hi = m === 'solo' ? 19 : 12 * P.W.SPEED;
+      const r = g.rider, ride = g.mode === 'ride' || (g.mode === 'down' && !!g.wasRide), m = ride ? 'ride' : g.mode === 'solo' ? 'solo' : 'tow'; cells.speed.b.hi = m === 'solo' ? 1.05 * Math.sqrt(P.SKI.THRUST / P.SKI.DRAG / 24) : 12 * P.W.SPEED;
       const words = fresh || m !== mode || now - textAt >= 100;
       if (words) textAt = now;
       if (m !== mode) { mode = m; panel.className = 'hud-panel hud-' + m; }
