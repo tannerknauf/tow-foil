@@ -71,6 +71,6 @@
         { p: at(0.052, 0.086, 0.03), r: 0.05, c: HAIR }, { p: at(0.046, 0.09, -0.035), r: 0.046, c: HAIR }, { p: knL, r: 0.061, c: INK2 }, { p: knR, r: 0.061, c: INK2 }],
     };
   }
-  const API = { dock, stand, SPOT };
+  const API = { dock, stand, joint, SPOT };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).home = API;
 })(typeof window !== 'undefined' ? window : globalThis);
