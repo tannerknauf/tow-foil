@@ -69,9 +69,9 @@
     sky = prog(FULL, `${SKY}${F.sky.scene}`, 'sky');
     pano = prog(`out vec2 q; void main(){ q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(q*2.0-1.0,0.0,1.0);} `, F.sky.pano, 'sky picture');
 
-    mesh = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec3 aM;
-      uniform mat4 uM, uVP; out vec3 P,N,C,M,Q; void main(){ vec4 w=uM*vec4(aP,1.0); P=w.xyz; Q=aP; N=mat3(uM)*aN; C=aC; M=aM; gl_Position=uVP*w; }`,
-      `${WAVE}${SKY}${LIGHT}${F.look.mesh} in vec3 P,N,C,M,Q; out vec4 o; void main(){ vec3 c=C*C, m=M, n=normalize(N); float occ=1.0; detail(Q,n,c,m,occ); o=wet(lit(c,n,P,m,occ),P); }`, 'mesh');
+    mesh = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec3 aM;
+      uniform mat4 uM, uVP; out vec3 P,N,M,Q; out vec4 C; void main(){ vec4 w=uM*vec4(aP,1.0); P=w.xyz; Q=aP; N=mat3(uM)*aN; C=aC; M=aM; gl_Position=uVP*w; }`,
+      `${WAVE}${SKY}${LIGHT}${F.look.mesh} in vec3 P,N,M,Q; in vec4 C; out vec4 o; void main(){ vec3 c=C.rgb*C.rgb, m=M, n=normalize(N); float occ=C.a; detail(Q,n,c,m,occ); o=wet(lit(c,n,P,m,occ),P); }`, 'mesh');
 
     limb = prog(`layout(location=0) in vec4 aS; layout(location=1) in vec4 iA; layout(location=2) in vec4 iB; layout(location=3) in vec3 iC;
       uniform mat4 uVP; out vec3 P,N,C; void main(){
@@ -240,7 +240,14 @@
       }
       return out;
     }
+    // a model that comes with its own smooth shading and shared corners (the jet ski)
+    function readyMesh(m) {
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = buf(m.v); attr(0, 3, 13, 0); attr(1, 3, 13, 3); attr(2, 4, 13, 6); attr(3, 3, 13, 10); const e = buf(m.i, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null);
+      return { vao, n: m.i.length, b, e, kind: m.kind || 0, tint: m.tint };
+    }
+    const show = m => { gl.bindVertexArray(m.vao); if (m.e) gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n); };
     function makeMesh(m) {
+      if (m.ready) return readyMesh(m);
       const n = m.p.length / 3, d = new Float32Array(n * 12), a = m.p, mt = m.m, fn = new Float32Array(n), at = new Map(), soft = m.crease === undefined ? 0.766 : m.crease;
       for (let i = 0; i < n; i += 3) {
         const p = i * 3, ux = a[p + 3] - a[p], uy = a[p + 4] - a[p + 1], uz = a[p + 5] - a[p + 2], vx = a[p + 6] - a[p], vy = a[p + 7] - a[p + 1], vz = a[p + 8] - a[p + 2];
@@ -438,14 +445,14 @@
       for (let i = 0; i < 3; i++) { LP[i * 4] = X[i] / R; LP[i * 4 + 1] = Y[i] / R; LP[i * 4 + 2] = -l[i] / D; LP[i * 4 + 3] = 0; } LP[12] = -cx / R; LP[13] = -cy / R; LP[14] = cz / D; LP[15] = 1;
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, shF); gl.viewport(0, 0, SHN, SHN); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
       gl.useProgram(meshS.p); gl.uniformMatrix4fv(meshS.u.uLP, false, LP);
-      for (let i = 0; i < list.length; i += 2) { const q = list[i + 1]; if (list[i].noShadow || Math.hypot(q[12] - f.x, q[14] - f.z) > R + 6) continue; gl.uniformMatrix4fv(meshS.u.uM, false, q); gl.bindVertexArray(list[i].vao); gl.drawArrays(gl.TRIANGLES, 0, list[i].n); }
+      for (let i = 0; i < list.length; i += 2) { const q = list[i + 1]; if (list[i].noShadow || Math.hypot(q[12] - f.x, q[14] - f.z) > R + 6) continue; gl.uniformMatrix4fv(meshS.u.uM, false, q); show(list[i]); }
       if (crowd.length) { gl.useProgram(skinS.p); gl.uniformMatrix4fv(skinS.u.uLP, false, LP); for (const c of crowd) { if (Math.hypot(c.B[12] - f.x, c.B[14] - f.z) > R + 60) continue; gl.bindVertexArray(c.G.vao); gl.uniformMatrix4fv(skinS.u.uB, false, c.B); parts(c); } }
       if (nl) { gl.useProgram(limbS.p); gl.uniformMatrix4fv(limbS.u.uLP, false, LP); gl.bindVertexArray(lvao); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.length / 4, nl); }
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.activeTexture(gl.TEXTURE0);
     }
     function meshes(items, ghost) {
       gl.useProgram(mesh.p); common(mesh.u); gl.uniform1f(mesh.u.uGhost, ghost);
-      for (let i = 0; i < items.length; i += 2) { if (mesh.u.uKind) gl.uniform1i(mesh.u.uKind, items[i].kind || 0); if (mesh.u.uTint) gl.uniform3fv(mesh.u.uTint, items[i].tint || [1, 1, 1]); gl.uniformMatrix4fv(mesh.u.uM, false, items[i + 1]); gl.bindVertexArray(items[i].vao); gl.drawArrays(gl.TRIANGLES, 0, items[i].n); }
+      for (let i = 0; i < items.length; i += 2) { if (mesh.u.uKind) gl.uniform1i(mesh.u.uKind, items[i].kind || 0); if (mesh.u.uTint) gl.uniform3fv(mesh.u.uTint, items[i].tint || [1, 1, 1]); gl.uniformMatrix4fv(mesh.u.uM, false, items[i + 1]); show(items[i]); }
       if (crowd.length) { gl.useProgram(skin.p); common(skin.u); gl.uniform1f(skin.u.uGhost, ghost); if (!ghost) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); }      /* soft hair ends */ for (const c of crowd) { if (ghost && !c.sub) continue; const u = skin.u, r = c.G.rest; gl.bindVertexArray(c.G.vao); gl.uniformMatrix4fv(u.uB, false, c.B); gl.uniform1f(u.uWet, c.wet); gl.uniform3fv(u.uSuit, c.suit); gl.uniform3fv(u.uEl, r.el); gl.uniform3fv(u.uKn, r.kn); gl.uniform3fv(u.uNk, r.nk); gl.uniform1f(u.uHide, c.hide ? 1 : 0); parts(c); } if (!ghost) { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); } }
       if (nl) { gl.useProgram(limb.p); common(limb.u); gl.uniform1f(limb.u.uGhost, ghost); gl.bindVertexArray(lvao); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.length / 4, nl); }
     }
@@ -482,7 +489,7 @@
       quad3(post, scene.out, null, u => { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, glow[0].t); gl.uniform1i(u.uG, 3); gl.uniform1f(u.uRush, rush); gl.uniform1f(u.uT, rawT % 10); gl.uniform2f(u.uAs, W / H, 1); });
       gl.activeTexture(gl.TEXTURE0); gl.depthMask(true);
     }
-    const dropMesh = m => { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.b); };
+    const dropMesh = m => { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.b); if (m.e) gl.deleteBuffer(m.e); };
     setSpot();
     // Where a point in the world lands on the page: [x, y] from 0 to 1, or null if it is behind the camera
     function project(p) { const w = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15]; return w < 0.5 ? null : [0.5 + 0.5 * (VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12]) / w, 0.5 - 0.5 * (VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13]) / w, w]; }

@@ -35,7 +35,7 @@
   // The shop. The standard kit is his from the start.
   const PRICES = {
     board: { pocket: 800, mid: 700 }, wing: { cruiser: 900, glider: 1100, racer: 1400 }, mast: { m65: 400, m95: 600 }, tail: { big: 400, small: 500 },
-    ski: { sport: 2000, rescue: 2200, stand: 2400 }, colour: 150, suit: 150,
+    ski: { sport: 2000, rescue: 2200, stand: 2400 }, colour: 150, suit: 150, skin: 150,
   };
   const FOUND = { bottom: 40, top: 40, snap: 60, cutback: 60, roundhouse: 100, tip: 100, barrel: 200, air: 100, spin: 150, backflip: 150 };      // first time he lands each one
   const PAY = { easy: 1, medium: 1.25, hard: 1.5 }, AGAIN = 0.2, PER = 50, MOST = 300;      // harder pays more; a mission done before pays a fifth; a ride pays a shell for every 50 points
@@ -46,7 +46,7 @@
     const b = blank(); if (!o || typeof o !== 'object') return b;
     b.seq = floor(num(o.seq, 0)); b.shells = floor(num(o.shells, 0)); b.earned = floor(num(o.earned, 0)); b.learned = !!o.learned; b.best = num(o.best, 0); b.marks = num(o.marks, 0); b.waves = floor(num(o.waves, 0));
     for (const m of MISSIONS) { const g = o.goals && o.goals[m.id]; if (Array.isArray(g)) b.goals[m.id] = m.goals.map((_, i) => g[i] ? 1 : 0); }
-    for (const k in G.DEFAULT) { const list = G.PARTS[k] || G.COLOURS, a = o.own && o.own[k]; if (Array.isArray(a)) b.own[k] = a.filter(id => list.some(p => p.id === id)); }
+    for (const k in G.DEFAULT) { const list = G.PARTS[k] || (k === 'skin' ? G.SKINS : G.COLOURS), a = o.own && o.own[k]; if (Array.isArray(a)) b.own[k] = a.filter(id => list.some(p => p.id === id)); }
     for (const k of T.IDS) { const c = o.tricks && num(o.tricks[k], 0); if (c) b.tricks[k] = floor(c); }
     b.kit = G.clean(o.kit); return b;
   }

@@ -40,8 +40,9 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `mod/spots.js` `mod/land.js` `mod/sky.js` | The three places |
 | `mod/hud.js` `mod/radar.js` `mod/screens.js` `mod/locker.js` `mod/riders.js` | Bars, map, menus, locker, and the page where you pick a rider |
 | `mod/people.js` `mod/rider-*.js` `mod/rider.js` | The riders (Grayson, Tanner, Caitlin), and how they stand and move |
+| `mod/jetski.js` `mod/ski.js` | The jet ski, its sled and how the driver sits. `mod/ski.js` is the shape, built in Blender by `blender/ski.py`. Paint colours are `SKINS` in `gear.js` |
 | `mod/emotes.js` | The emotes on the Riders page. Add one by adding a line to `MOVES` and to `LIST` |
-| `blender/` | Builds the `mod/rider-*.js` files in Blender. The game does not need it to run. `people.py` is how each person looks, `head.py` eyes and hair, `clothes.py` the outfits (names for the buttons are in `gear.js`) |
+| `blender/` | Builds the `mod/rider-*.js` files and `mod/ski.js` in Blender. The game does not need it to run. `people.py` is how each person looks, `head.py` eyes and hair, `clothes.py` the outfits (names for the buttons are in `gear.js`) |
 | `mod/camera.js` `mod/input.js` `mod/touch.js` | Views, keys and trackpad, phones |
 
 ## Things that trip people up
