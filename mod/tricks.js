@@ -22,10 +22,13 @@
   const JET = {
     jump: { name: 'Jump', base: 100, rate: 260, how: 'Leave a wave with speed and come down level.' },
     roll: { name: 'Barrel roll', base: 1100, rate: 500, how: 'Take the wave at a slant, so one side is high, and pull back.' },
-    spin: { name: 'Flat 360', base: 1200, rate: 500, how: 'Be turning as you leave the wave, and pull back.' },
+    spin: { name: 'Flat 360', base: 1200, rate: 500, how: 'Be turning as you leave the wave and pull back, or hold Left or Right in the air.' },
     flip: { name: 'Backflip', base: 1300, rate: 700, how: 'Straight up the face, nose high, and pull back.' },
+    front: { name: 'Front flip', base: 1500, rate: 700, how: 'Let go of the gas as you leave, then hold Up in the air.' },
     cork: { name: 'Corkscrew', base: 1700, rate: 700, how: 'A bit of a turn or a slant on the way up, and pull back.' },
     flip2: { name: 'Double backflip', base: 4200, rate: 900, how: 'Off a big one, keep pulling back all the way round.' },
+    spin2: { name: 'Flat 720', base: 3000, rate: 600, how: '' },
+    front2: { name: 'Double front flip', base: 4600, rate: 900, how: '' },
     flip3: { name: 'Triple backflip', base: 9000, rate: 900, how: '' },
   };
   const IDS = Object.keys(TRICKS), AIRS = ['air', 'spin', 'backflip'], TURNS = ['bottom', 'top', 'snap', 'cutback', 'roundhouse', 'tip'];
@@ -58,11 +61,12 @@
     }
 
     // Just the ski: a trick is worth more the longer it stays up. The next wave is a while away, so the line waits for it.
+    const jetId = (id, n) => n > 1 && JET[id + n] ? id + n : id, whirl = f => Math.abs(f.tw) > 0.8 && Math.abs(f.tf) > 0.8 ? jetId('cork') : Math.abs(f.tf) > Math.abs(f.tw) ? jetId(f.tf > 0 ? 'flip' : 'front', round(Math.abs(f.tf) / 2 / PI)) : jetId('spin', round(Math.abs(f.tw) / 2 / PI));
     const jetPts = (id, t, top) => JET[id].base + JET[id].rate * t + 60 * max(0, top - 1);
     function jet(g, dt) {
       const k = g.ski; if (!s.on) { if (s.final) return s; clear(); s.on = s.ski = true; s.link = 1.8 * P.W.L / P.W.C; } s.t += dt; s.time = g.over; s.live = null;
-      if (k.trick) { const A = k.trick, id = A.id + (A.turns > 1 ? A.turns : ''); s.live = { id, name: JET[id].name, pts: jetPts(id, A.t, A.top) }; } else if (k.leapt > 0.75) s.live = { id: 'jump', name: JET.jump.name, pts: jetPts('jump', k.leapt, k.leapTop) };
-      if (k.did) { const d = k.did, id = d.id + (d.turns > 1 ? d.turns : ''); k.did = null; s.air = max(s.air, d.t); s.high = max(s.high, d.top); add(id, jetPts(id, d.t, d.top) * (d.clean && d.turns ? 1.25 : 1), { clean: d.clean && d.turns > 0 }); }
+      if (k.trick) { const A = k.trick, id = jetId(A.id, A.turns); s.live = { id, name: JET[id].name, pts: jetPts(id, A.t, A.top) }; } else if (k.fly && Math.max(Math.abs(k.fly.tw), Math.abs(k.fly.tf)) > 0.8) { const id = whirl(k.fly); s.live = { id, name: JET[id].name, pts: jetPts(id, k.leapt, k.leapTop) }; } else if (k.leapt > 0.75) s.live = { id: 'jump', name: JET.jump.name, pts: jetPts('jump', k.leapt, k.leapTop) };
+      if (k.did) { const d = k.did, id = jetId(d.id, d.turns); k.did = null; s.air = max(s.air, d.t); s.high = max(s.high, d.top); add(id, jetPts(id, d.t, d.top) * (d.clean && d.turns ? 1.25 : 1), { clean: d.clean && d.turns > 0 }); }
       if (k.flip) { s.live = null; bank(false); s.final = { pts: round(s.ride / 10) * 10, count: s.count, best: s.best, bestLine: s.bestLine, mult: s.topMult, air: s.air, high: s.high, time: g.over, fast: g.fast || 0 }; s.on = false; s.events.push({ type: 'over', final: s.final }); }
       else if (s.line && !s.live) { s.line.t -= dt; if (s.line.t <= 0) bank(true); }
       return s;

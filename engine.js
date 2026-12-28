@@ -52,7 +52,8 @@
         float vis = 0.25/max(mix(max(nl,0.0)*nv*2.0, max(nl,0.0)+nv, a)*0.5, 0.02)*0.5, L = max(nl,0.0)*sh;
         vec3 o = c*(1.0-m.y)*(amb*0.95 + uSunC*0.318*3.0*0.42*L);
         o += uSunC*min(ggx(nh,a)*vis,60.0)*F*L*0.9;
-        vec3 rf = reflect(-v,n), env = rf.y > 0.0 ? skyLook(rf, rough*7.0) : vec3(0.0), wet0 = ${V3(LK.deep)}*uSunC*0.55 + skyLook(vec3(rf.x,abs(rf.y)*0.6+0.05,rf.z), 5.0)*0.16; env = mix(wet0, rf.y > 0.0 ? env : skyFog(rf), smoothstep(-0.10,0.06,rf.y));
+        float hz = 0.9*max(rough-0.3,0.0);                             // the rougher it is, the softer the horizon in it
+        vec3 rf = reflect(-v,n), env = rf.y > 0.0 ? skyLook(rf, rough*7.0) : vec3(0.0), wet0 = ${V3(LK.deep)}*uSunC*0.55 + skyLook(vec3(rf.x,abs(rf.y)*0.6+0.05,rf.z), 5.0)*0.16; env = mix(wet0, rf.y > 0.0 ? env : skyFog(rf), smoothstep(-0.10-hz,0.06+hz,rf.y));
         o += env*Fe*occ*(1.0-0.35*rough);
         if(m.z > 0.0){ float Fc = 0.04+0.96*pow(1.0-nv,5.0); o = o*(1.0-Fc*m.z) + m.z*(skyLook(vec3(rf.x,max(rf.y,0.02),rf.z),1.2)*Fc*smoothstep(-0.12,0.08,rf.y)*occ + uSunC*min(ggx(nh,0.012),90.0)*0.25*(0.04+0.96*pow(1.0-vh,5.0))*L); }
         float D = length(uCam-P); return D < 60.0 ? o : mix(skyFog(P-uCam), o, exp(-D/${(LK.air).toFixed(1)}));
@@ -68,9 +69,9 @@
     sky = prog(FULL, `${SKY}${F.sky.scene}`, 'sky');
     pano = prog(`out vec2 q; void main(){ q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(q*2.0-1.0,0.0,1.0);} `, F.sky.pano, 'sky picture');
 
-    mesh = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec3 aM;
-      uniform mat4 uM, uVP; out vec3 P,N,C,M,Q; void main(){ vec4 w=uM*vec4(aP,1.0); P=w.xyz; Q=aP; N=mat3(uM)*aN; C=aC; M=aM; gl_Position=uVP*w; }`,
-      `${WAVE}${SKY}${LIGHT}${F.look.mesh} in vec3 P,N,C,M,Q; out vec4 o; void main(){ vec3 c=C*C, m=M, n=normalize(N); float occ=1.0; detail(Q,n,c,m,occ); o=wet(lit(c,n,P,m,occ),P); }`, 'mesh');
+    mesh = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec3 aM;
+      uniform mat4 uM, uVP; out vec3 P,N,M,Q; out vec4 C; void main(){ vec4 w=uM*vec4(aP,1.0); P=w.xyz; Q=aP; N=mat3(uM)*aN; C=aC; M=aM; gl_Position=uVP*w; }`,
+      `${WAVE}${SKY}${LIGHT}${F.look.mesh} in vec3 P,N,M,Q; in vec4 C; out vec4 o; void main(){ vec3 c=C.rgb*C.rgb, m=M, n=normalize(N); float occ=C.a; detail(Q,n,c,m,occ); o=wet(lit(c,n,P,m,occ),P); }`, 'mesh');
 
     limb = prog(`layout(location=0) in vec4 aS; layout(location=1) in vec4 iA; layout(location=2) in vec4 iB; layout(location=3) in vec3 iC;
       uniform mat4 uVP; out vec3 P,N,C; void main(){
@@ -80,11 +81,11 @@
       `${WAVE}${SKY}${LIGHT} in vec3 P,N,C; out vec4 o; void main(){ o=wet(lit(C*C,normalize(N),P,vec3(0.62,0.0,0.0),1.0),P); }`, 'limb');
 
     // people: one smooth body moved by its bones
-    const SKIN = `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aI; layout(location=3) in vec4 aW; layout(location=4) in float aO; uniform mat4 uB[${F.body.BONES}];
+    const SKIN = `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aI; layout(location=3) in vec4 aW; layout(location=4) in vec4 aC; layout(location=5) in vec4 aK; uniform mat4 uB[${F.people.BONES}];
       mat4 bone(){ return uB[int(aI.x)]*aW.x+uB[int(aI.y)]*aW.y+uB[int(aI.z)]*aW.z+uB[int(aI.w)]*aW.w; }`;
-    skin = prog(`${SKIN} uniform mat4 uVP; out vec3 P,N,Q; out float O; void main(){ mat4 B=bone(); vec4 w=B*vec4(aP,1.0); P=w.xyz; Q=aP; O=aO; N=mat3(B)*aN; gl_Position=uVP*w; }`,
-      `${WAVE}${SKY}${LIGHT}${F.body.glsl} in vec3 P,N,Q; in float O; out vec4 o; void main(){ vec3 c,m,n=normalize(N); float occ=O; person(Q,n,c,m,occ); o=wet(lit(c,n,P,m,occ),P); }`, 'person');
-    skinS = prog(`${SKIN} uniform mat4 uLP; void main(){ gl_Position=uLP*(bone()*vec4(aP,1.0)); }`, `void main(){}`, 'person shadow');
+    skin = prog(`${SKIN} uniform mat4 uVP; out vec3 P,N,Q; out vec4 vC,vK; void main(){ mat4 B=bone(); Q=aP/16000.0; vec4 w=B*vec4(Q,1.0); P=w.xyz; vC=aC; vK=aK; N=mat3(B)*aN; gl_Position=uVP*w; }`,
+      `${WAVE}${SKY}${LIGHT}${F.people.glsl} out vec4 o; void main(){ vec3 c,m,n=normalize(N),to=normalize(uCam-P),g=normalize(cross(dFdx(P),dFdy(P))+vec3(1e-9)); g*=dot(g,to)<0.0?-1.0:1.0; float occ; person(Q,n,c,m,occ); if(kind!=4){ n=normalize(mix(n,g,smoothstep(0.12,-0.25,dot(n,to)))); if(!gl_FrontFacing){ n=g; occ*=0.4; m.x=1.0; } } o=wet(glowing(lit(c,n,P,m,occ),c,n,P,occ),P); if(uGhost<0.5) o.a=cover; }`, 'person');
+    skinS = prog(`${SKIN} uniform mat4 uLP; void main(){ gl_Position=uLP*(bone()*vec4(aP/16000.0,1.0)); }`, `void main(){}`, 'person shadow');
 
     meshS = prog(`layout(location=0) in vec3 aP; uniform mat4 uM, uLP; void main(){ gl_Position=uLP*uM*vec4(aP,1.0); }`, `void main(){}`, 'mesh shadow');
     limbS = prog(`layout(location=0) in vec4 aS; layout(location=1) in vec4 iA; layout(location=2) in vec4 iB; uniform mat4 uLP; void main(){
@@ -239,7 +240,14 @@
       }
       return out;
     }
+    // a model that comes with its own smooth shading and shared corners (the jet ski)
+    function readyMesh(m) {
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = buf(m.v); attr(0, 3, 13, 0); attr(1, 3, 13, 3); attr(2, 4, 13, 6); attr(3, 3, 13, 10); const e = buf(m.i, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null);
+      return { vao, n: m.i.length, b, e, kind: m.kind || 0, tint: m.tint };
+    }
+    const show = m => { gl.bindVertexArray(m.vao); if (m.e) gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.n); };
     function makeMesh(m) {
+      if (m.ready) return readyMesh(m);
       const n = m.p.length / 3, d = new Float32Array(n * 12), a = m.p, mt = m.m, fn = new Float32Array(n), at = new Map(), soft = m.crease === undefined ? 0.766 : m.crease;
       for (let i = 0; i < n; i += 3) {
         const p = i * 3, ux = a[p + 3] - a[p], uy = a[p + 4] - a[p + 1], uz = a[p + 5] - a[p + 2], vx = a[p + 6] - a[p], vy = a[p + 7] - a[p + 1], vz = a[p + 8] - a[p + 2];
@@ -254,7 +262,7 @@
         d[o + 3] = x / l; d[o + 4] = y / l; d[o + 5] = z / l;
       }
       const D = m.round ? rounded(d, n) : d; const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = buf(D); attr(0, 3, 12, 0); attr(1, 3, 12, 3); attr(2, 3, 12, 6); attr(3, 3, 12, 9); gl.bindVertexArray(null);
-      return { vao, n: D.length / 12, b, kind: m.kind || 0 };
+      return { vao, n: D.length / 12, b, kind: m.kind || 0, tint: m.tint };
     }
 
     // one unit sphere split at the waist and pulled apart makes every limb
@@ -376,12 +384,15 @@
     const inv = (m, p) => { const a = p[0] - m[12], b = p[1] - m[13], c = p[2] - m[14]; return [m[0] * a + m[1] * b + m[2] * c, m[4] * a + m[5] * b + m[6] * c, m[8] * a + m[9] * b + m[10] * c]; };
     function draw(m, mat, sub) { const q = Float32Array.from(mat); list.push(m, q); if (sub) under.push(m, q); }
     function put(a, b, r0, r1, c) { if (nl >= MAXL) return; const o = nl++ * 11; inst[o] = a[0]; inst[o + 1] = a[1]; inst[o + 2] = a[2]; inst[o + 3] = r0; inst[o + 4] = b[0]; inst[o + 5] = b[1]; inst[o + 6] = b[2]; inst[o + 7] = r1; inst[o + 8] = c[0]; inst[o + 9] = c[1]; inst[o + 10] = c[2]; }
-    // a person: b.j is the skeleton (body.js), posed in b's own frame
-    const crowd = []; let bodyG = null;
-    function person(b, mat, o) {
-      if (!bodyG) { const g = F.body.mesh(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(g.v); attr(0, 3, 15, 0); attr(1, 3, 15, 3); attr(2, 4, 15, 6); attr(3, 4, 15, 10); attr(4, 1, 15, 14); buf(g.i, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null); bodyG = { vao, n: g.i.length }; }
-      crowd.push({ B: F.body.bones(b.j, mat), who: o.who || 0, suit: o.suit || [1, 0.35, 0.24], hide: !!o.hide, sub: !!o.sub });
+    // a person: b.j is the skeleton, posed in b's own frame; o.id says who it is (mod/people.js)
+    const crowd = [], bodies = {};
+    function meet(id) {
+      const g = F.people.get(id).take(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(g.v); [[3, gl.SHORT, false, 0], [3, gl.BYTE, true, 8], [4, gl.UNSIGNED_BYTE, false, 12], [4, gl.UNSIGNED_BYTE, true, 16], [4, gl.UNSIGNED_BYTE, true, 20], [4, gl.UNSIGNED_BYTE, true, 24]].forEach(([n, t, norm, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, norm, 28, at); });
+      buf(g.i, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null); return bodies[id] = { vao, fits: {}, rest: F.people.get(id).rest };
     }
+    const lids = id => { const t = (T + id.length * 1.7) % 4.3, k = t < 0.16 ? Math.sin(t / 0.16 * Math.PI) : t > 2.9 && t < 3.05 && id.length % 2 ? Math.sin((t - 2.9) / 0.15 * Math.PI) : 0; return k; };      // everyone blinks now and then
+    const wear = (G, id, fit) => G.fits[fit] || (G.fits[fit] = F.people.wears(id, fit)), parts = c => { for (const [a, n] of c.fit) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); };
+    function person(b, mat, o) { const G = bodies[o.id] || meet(o.id); crowd.push({ G, fit: wear(G, o.id, o.fit || 'classic'), B: F.people.bones(o.id, b.j, mat, { grip: b.grip, hair: b.hair, blink: lids(o.id) }), wet: o.wet || 0, suit: o.suit || [1, 0.35, 0.24], hide: !!o.hide, sub: !!o.sub }); }
     function body(b, mat, nohead) {
       for (const l of b.limbs) if (!(nohead && l.head)) put(mat ? at(mat, l.a) : l.a, mat ? at(mat, l.b) : l.b, l.r0, l.r1, l.c);
       for (const s of b.balls) { if (nohead && s.head) continue; const p = mat ? at(mat, s.p) : s.p; put(p, p, s.r, s.r, s.c); }
@@ -434,15 +445,15 @@
       for (let i = 0; i < 3; i++) { LP[i * 4] = X[i] / R; LP[i * 4 + 1] = Y[i] / R; LP[i * 4 + 2] = -l[i] / D; LP[i * 4 + 3] = 0; } LP[12] = -cx / R; LP[13] = -cy / R; LP[14] = cz / D; LP[15] = 1;
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, shF); gl.viewport(0, 0, SHN, SHN); gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3);
       gl.useProgram(meshS.p); gl.uniformMatrix4fv(meshS.u.uLP, false, LP);
-      for (let i = 0; i < list.length; i += 2) { const q = list[i + 1]; if (list[i].noShadow || Math.hypot(q[12] - f.x, q[14] - f.z) > R + 6) continue; gl.uniformMatrix4fv(meshS.u.uM, false, q); gl.bindVertexArray(list[i].vao); gl.drawArrays(gl.TRIANGLES, 0, list[i].n); }
-      if (crowd.length) { gl.useProgram(skinS.p); gl.uniformMatrix4fv(skinS.u.uLP, false, LP); gl.bindVertexArray(bodyG.vao); for (const c of crowd) { if (Math.hypot(c.B[12] - f.x, c.B[14] - f.z) > R + 60) continue; gl.uniformMatrix4fv(skinS.u.uB, false, c.B); gl.drawElements(gl.TRIANGLES, bodyG.n, gl.UNSIGNED_INT, 0); } }
+      for (let i = 0; i < list.length; i += 2) { const q = list[i + 1]; if (list[i].noShadow || Math.hypot(q[12] - f.x, q[14] - f.z) > R + 6) continue; gl.uniformMatrix4fv(meshS.u.uM, false, q); show(list[i]); }
+      if (crowd.length) { gl.useProgram(skinS.p); gl.uniformMatrix4fv(skinS.u.uLP, false, LP); for (const c of crowd) { if (Math.hypot(c.B[12] - f.x, c.B[14] - f.z) > R + 60) continue; gl.bindVertexArray(c.G.vao); gl.uniformMatrix4fv(skinS.u.uB, false, c.B); parts(c); } }
       if (nl) { gl.useProgram(limbS.p); gl.uniformMatrix4fv(limbS.u.uLP, false, LP); gl.bindVertexArray(lvao); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.length / 4, nl); }
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.activeTexture(gl.TEXTURE0);
     }
     function meshes(items, ghost) {
       gl.useProgram(mesh.p); common(mesh.u); gl.uniform1f(mesh.u.uGhost, ghost);
-      for (let i = 0; i < items.length; i += 2) { if (mesh.u.uKind) gl.uniform1i(mesh.u.uKind, items[i].kind || 0); if (mesh.u.uTint) gl.uniform3fv(mesh.u.uTint, items[i].tint || [1, 1, 1]); gl.uniformMatrix4fv(mesh.u.uM, false, items[i + 1]); gl.bindVertexArray(items[i].vao); gl.drawArrays(gl.TRIANGLES, 0, items[i].n); }
-      if (crowd.length) { gl.useProgram(skin.p); common(skin.u); gl.uniform1f(skin.u.uGhost, ghost); gl.bindVertexArray(bodyG.vao); for (const c of crowd) { if (ghost && !c.sub) continue; gl.uniformMatrix4fv(skin.u.uB, false, c.B); gl.uniform1i(skin.u.uWho, c.who); gl.uniform3fv(skin.u.uSuit, c.suit); gl.uniform1f(skin.u.uHide, c.hide ? 1 : 0); gl.drawElements(gl.TRIANGLES, bodyG.n, gl.UNSIGNED_INT, 0); } }
+      for (let i = 0; i < items.length; i += 2) { if (mesh.u.uKind) gl.uniform1i(mesh.u.uKind, items[i].kind || 0); if (mesh.u.uTint) gl.uniform3fv(mesh.u.uTint, items[i].tint || [1, 1, 1]); gl.uniformMatrix4fv(mesh.u.uM, false, items[i + 1]); show(items[i]); }
+      if (crowd.length) { gl.useProgram(skin.p); common(skin.u); gl.uniform1f(skin.u.uGhost, ghost); if (!ghost) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); }      /* soft hair ends */ for (const c of crowd) { if (ghost && !c.sub) continue; const u = skin.u, r = c.G.rest; gl.bindVertexArray(c.G.vao); gl.uniformMatrix4fv(u.uB, false, c.B); gl.uniform1f(u.uWet, c.wet); gl.uniform3fv(u.uSuit, c.suit); gl.uniform3fv(u.uEl, r.el); gl.uniform3fv(u.uKn, r.kn); gl.uniform3fv(u.uNk, r.nk); gl.uniform1f(u.uHide, c.hide ? 1 : 0); parts(c); } if (!ghost) { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); } }
       if (nl) { gl.useProgram(limb.p); common(limb.u); gl.uniform1f(limb.u.uGhost, ghost); gl.bindVertexArray(lvao); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.length / 4, nl); }
     }
     function finish(o) {
@@ -478,7 +489,7 @@
       quad3(post, scene.out, null, u => { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, glow[0].t); gl.uniform1i(u.uG, 3); gl.uniform1f(u.uRush, rush); gl.uniform1f(u.uT, rawT % 10); gl.uniform2f(u.uAs, W / H, 1); });
       gl.activeTexture(gl.TEXTURE0); gl.depthMask(true);
     }
-    const dropMesh = m => { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.b); };
+    const dropMesh = m => { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.b); if (m.e) gl.deleteBuffer(m.e); };
     setSpot();
     // Where a point in the world lands on the page: [x, y] from 0 to 1, or null if it is behind the camera
     function project(p) { const w = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15]; return w < 0.5 ? null : [0.5 + 0.5 * (VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12]) / w, 0.5 - 0.5 * (VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13]) / w, w]; }

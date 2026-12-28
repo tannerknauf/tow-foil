@@ -4,10 +4,9 @@
   const hex = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => v / 255), KIND = { plain: 0, ski: 1, sled: 2, board: 3, foil: 4, boat: 5 };
   // [roughness, metal, clear coat] by kind and colour
   const T = {
-    ski: [[hex(0x2f4e59), [0.92, 0, 0]], [hex(0x17323c), [0.48, 0, 0.15]], [hex(0x0e2129), [0.60, 0, 0]], [hex(0x9fb0b3), [0.24, 1, 0]], [hex(0x2b6677), [0.06, 0, 1]], [hex(0x3a4557), [0.4, 0, 1]]],
     board: [[hex(0x2a3d47), [0.96, 0, 0]], [hex(0x3a505b), [0.96, 0, 0]], [hex(0x17323c), [0.85, 0, 0]]],
     foil: [[hex(0x3f525b), [0.30, 0, 0.8]], [hex(0x93a5aa), [0.26, 1, 0]]],
-  }, BASE = { ski: [0.32, 0, 1], sled: [0.62, 0, 0], board: [0.30, 0, 1], foil: [0.34, 0, 1], boat: [0.45, 0, 0.35], plain: [0.6, 0, 0] };
+  }, BASE = { sled: [0.62, 0, 0], board: [0.30, 0, 1], foil: [0.34, 0, 1], boat: [0.45, 0, 0.35], plain: [0.6, 0, 0] };
   function finish(kind, m, round) {
     const n = m.c.length / 3, out = new Float32Array(n * 3), t = T[kind] || [], c = m.c.slice ? m.c : Array.from(m.c);
     for (let i = 0; i < n; i++) { const q = [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]], f = t.find(e => near(e[0], q)); const v = f ? f[1] : BASE[kind]; out[i * 3] = v[0]; out[i * 3 + 1] = v[1]; out[i * 3 + 2] = v[2]; }
@@ -20,8 +19,8 @@
     g.font = '700 84px Archivo,"Arial Narrow",Arial,sans-serif'; g.fillText('HA 4127 TF', 14, 190, 480); g.font = 'italic 800 84px Archivo,"Arial Narrow",Arial,sans-serif'; g.fillText('OUTER REEF', 526, 190, 480); return c;
   }
   const mesh = `
-uniform int uKind; uniform sampler2D uFoam, uDecal;
-float word(vec2 p, vec2 at) { if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return 0.0; return texture(uDecal, at + vec2(p.x, 1.0 - p.y) * vec2(0.5, 0.5)).r; }
+uniform int uKind; uniform sampler2D uFoam, uDecal; uniform vec3 uTint;
+float word(vec2 p, vec2 at) { vec2 q = clamp(p, 0.01, 0.99), g = vec2(0.5, -0.5); return p == q ? textureGrad(uDecal, at + vec2(q.x, 1.0 - q.y) * 0.5, dFdx(p) * g, dFdy(p) * g).r : 0.0; }
 // q: place on the model in metres
 void detail(vec3 q, inout vec3 n, inout vec3 c, inout vec3 m, inout float occ) {
   vec3 qn = normalize(cross(dFdx(q), dFdy(q))); vec3 w = abs(qn); vec2 uv = w.y > max(w.x, w.z) ? q.xz : w.x > w.z ? q.zy : q.xy; vec4 a = texture(uFoam, uv * 1.7), b = texture(uFoam, uv * 9.0);
@@ -35,9 +34,9 @@ void detail(vec3 q, inout vec3 n, inout vec3 c, inout vec3 m, inout float occ) {
     c *= 0.84 + 0.30 * a.b; n = normalize(n + (vec3(b.b, b.a, b.g) - 0.5) * 0.10); if (w.y > 0.8 && abs(q.x) < 0.33) { float l = 1.0 - smoothstep(0.06, 0.20, abs(fract(q.z * 11.0) - 0.5)); c *= 1.0 - 0.35 * l; m.x = 0.92; float t = word(vec2((0.27 - q.x) / 0.54, (q.z + 1.52) / 0.135 * 1.0), vec2(0.5, 0.0)); c = mix(c, vec3(0.70, 0.69, 0.64), t); }
   } else {                                                           // paint: never perfectly clean, a little salt and wear
     float worn = smoothstep(0.62, 0.86, a.r * 0.6 + b.b * 0.4); m.x = clamp(m.x + 0.16 * (a.b - 0.45) + 0.12 * worn, 0.05, 1.0); c = mix(c, c * 0.90 + 0.012, worn * 0.5);
-    if (uKind == 1 && w.x > 0.45 && c.r + c.g + c.b > 0.0) {         // name along the hull, numbers on the bow
-      float sd = sign(q.x); vec2 p = vec2((sd > 0.0 ? 0.36 - q.z : q.z + 0.80) / 1.16, (q.y - 0.015) / 0.155); if (sd > 0.0) p.x = (0.36 - q.z) / 1.16; float t = word(p, vec2(0.0, 0.0));
-      vec2 p2 = vec2((sd > 0.0 ? 1.18 - q.z : q.z - 0.62) / 0.56, (q.y - 0.345) / 0.085); t = max(t, word(p2, vec2(0.0, 0.5))); float dark = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(c, dark > 0.25 ? vec3(0.012, 0.022, 0.030) : vec3(0.75), t * 0.94);
+    if (uKind == 1 && w.x > 0.22 && m.z > 0.3) {         // name along the hull, numbers on the bow
+      float sd = sign(q.x); vec2 p = vec2((sd > 0.0 ? 0.30 - q.z : q.z + 0.64) / 0.94, (q.y + 0.040) / 0.150); float t = word(p, vec2(0.0, 0.0)) * step(q.y, 0.125) * step(0.45, w.x); c = mix(c, uTint * uTint, t * 0.96); n = normalize(n + vec3(0.0, 0.45 * smoothstep(0.16, 0.08, q.y) * step(0.9, m.z), 0.0));      // the paint low on the sides catches some sky, or the sea turns it green
+      vec2 p2 = vec2((sd > 0.0 ? 1.37 - q.z : q.z - 0.95) / 0.42, (q.y - 0.330) / 0.078); float dark = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(c, dark > 0.25 ? vec3(0.012, 0.022, 0.030) : vec3(0.75), word(p2, vec2(0.0, 0.5)) * 0.94);
     }
     if (uKind == 3 && w.y > 0.7) { float t = word(vec2((q.y < 0.0 ? q.x + 0.135 : 0.135 - q.x) / 0.27, (q.z - 0.36) / 0.066), vec2(0.0, 0.0)); if (q.y > 0.0) c = mix(c, vec3(0.012, 0.020, 0.026), t * 0.9); }
   }

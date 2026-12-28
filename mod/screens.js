@@ -1,4 +1,4 @@
-// Homepage button, wipeout card, error card and the home, locker and settings buttons.
+// Homepage button, wipeout card, error card and the home, riders, locker and settings buttons.
 (function (root) {
   // Keyed to the r.down strings in physics.js: [headline, tip while towing, tip while riding]
   const SOFT = 'Smaller moves: slide a finger-width, then wait for the board to answer.';
@@ -10,6 +10,9 @@
     'Launched off a bump': ['Launched off a bump', 'Ease off as he comes over a crest, so he stays low.'],
     'Dragged through whitewater': ['Dragged through whitewater', 'Steer around the broken white part and tow him over smooth water.'],
     'Breached the foil': [0, '', 'The wing came out of the water and let go. Lean forward sooner, or be past the jump mark on the speed line before you pull up.'],
+    'The ski landed sideways': ['The ski landed sideways', 'Let go of the arrow a little before you come down, and it straightens out.', ''],
+    'The ski landed upside down': ['The ski landed upside down', 'A flip needs a big jump. Let go of the arrow once it is most of the way round.', ''],
+    'The ski landed on its end': ['The ski landed on its end', 'Let go of the arrow once it is most of the way round, and it levels out.', ''],
     'The whitewater rolled the ski': ['The whitewater rolled the ski', 'A flipped ski ends the run. Go round the end of the whitewater, or hit small whitewater straight on and with speed.', ''],
     'The lip landed on you': [0, '', 'Inside a barrel, stay in tight against the face. The edge of the falling water is no place to be.'],
     'Clipped by the lip': [0, '', 'Not enough room for your head. Only big, hollow waves have a barrel you can fit in, and you have to be low on the face.'],
@@ -101,6 +104,7 @@
 
   const HTML = `
 <div class="scr-row" role="group" aria-label="Options">
+ <button type="button" class="scr-sw" id="start-riders">Riders</button>
  <button type="button" class="scr-sw" id="start-locker">Locker</button>
  <button type="button" class="scr-sw scr-gear" id="gear" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.7 7.7 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.7 7.7 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.7 7.7 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.7 7.7 0 0 0 2.6-1.5l2.4 1 2-3.4z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
 </div>
@@ -133,12 +137,12 @@
     spots.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !blocked) { choose(b); if (e.detail) b.blur(); } });
     spots.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const n = spots.children[([...spots.children].indexOf(doc.activeElement) + d + spots.children.length) % spots.children.length]; choose(n); n.focus(); });
     const start = $('start-screen'), down = $('down-card'), err = $('error-card'), home = $('home'), gear = $('gear');
-    const kits = [$('start-locker'), $('down-locker')];
+    const kits = [$('start-locker'), $('down-locker')], who = $('start-riders');
     let downAt = 0, blocked = false;
     const call = (name, v) => { if (typeof cb[name] === 'function') cb[name](v); };
 
-    const showStart = () => { hideDown(); start.hidden = false; kits[0].hidden = false; home.hidden = true; };
-    const hideStart = () => { start.hidden = true; kits[0].hidden = true; home.hidden = false; };
+    const showStart = () => { hideDown(); start.hidden = false; kits[0].hidden = who.hidden = false; home.hidden = true; };
+    const hideStart = () => { start.hidden = true; kits[0].hidden = who.hidden = true; home.hidden = false; };
     const body = doc.body, hideDown = () => { down.hidden = true; body.classList.remove('is-down'); };
     // facts: [[number, what it is]] about the ride just finished
     // o: {head, got: [html lines], only: one button with these words and nothing else to choose, home: show the way back to the missions}
@@ -164,6 +168,7 @@
     const setBlocked = b => { blocked = !!b; el.classList.toggle('scr-blocked', blocked); if (!blocked) downAt = win.performance.now(); };
 
     for (const b of kits) b.addEventListener('click', () => { if (!blocked) call('locker'); });
+    who.addEventListener('click', () => { if (!blocked) call('riders'); });
     $('start').addEventListener('click', begin);
     $('restart').addEventListener('click', again); $('down-home').addEventListener('click', () => { if (!down.hidden) { hideDown(); call('home'); } }); $('pickup').addEventListener('click', pick);
     $('reload').addEventListener('click', () => win.location.reload());
@@ -175,7 +180,7 @@
       const space = e.code === 'Space' || e.key === ' ', enter = e.key === 'Enter';
       if (!(space || enter) || e.ctrlKey || e.metaKey || e.altKey) return;
       const f = doc.activeElement;
-      if (f === gear || f === home || f === $('reload') || f === $('restart') || f === $('down-home') || kits.includes(f) || f && f.dataset && f.dataset.own !== undefined) { e.stopImmediatePropagation(); return; }   // the focused button handles it
+      if (f === gear || f === home || f === $('reload') || f === $('restart') || f === $('down-home') || f === who || kits.includes(f) || f && f.dataset && f.dataset.own !== undefined) { e.stopImmediatePropagation(); return; }   // the focused button handles it
       if (start.hidden && down.hidden) return;                                                          // in play: the game's key
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.repeat) return;
