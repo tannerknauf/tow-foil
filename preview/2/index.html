@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tow foil</title>
+<meta name="claude:search" content="A 3D tow-in foil surfing game. Drive a jet ski with the arrow keys and tow a foiler onto a rolling wave that peels left and right, watching bars that show how he is doing. Then let go of the rope and balance on the foil with one finger on the trackpad. A locker swaps the board, wing, mast and tail, which changes how it flies. Three real surf spots with breaking barrels. A water sports, surfing and hydrofoil simulator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#07141b;--hot:#ff5c2b}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#0c3446;color:#fff;font:500 16px/1.35 Archivo,'Helvetica Neue',Arial,sans-serif;font-stretch:88%;overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+#sea{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+/* the picture darkens a little at the edges where words sit, so they need no boxes */
+#ui{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 2px rgba(4,16,24,.45),0 0 18px rgba(4,16,24,.35)}
+#ui::before{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(4,16,24,.58),rgba(4,16,24,.20) 24%,transparent 44%),linear-gradient(to bottom,rgba(4,16,24,.30),transparent 15%)}
+@media (min-width:640px) and (min-height:460px){.rad-map{transform-origin:100% 100%;transition:transform .5s}.towing .rad-map{transform:scale(1.22)}}
+/* the wave map lights up when it is time to let go */
+.go .rad-map{box-shadow:0 0 0 3px var(--hot);animation:go .5s ease-in-out infinite alternate}
+@keyframes go{to{box-shadow:0 0 0 8px var(--hot)}}
+#loading{position:absolute;left:clamp(18px,4vw,60px);bottom:clamp(20px,5.5vh,52px);font-size:clamp(42px,6.4vw,78px);line-height:1;font-stretch:122%;font-weight:700;letter-spacing:-.018em}
+#paused{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:rgba(4,16,24,.5);font-size:clamp(20px,3vw,34px);font-stretch:118%;font-weight:650;pointer-events:none}
+#paused[hidden]{display:none}
+body:has(#paused:not([hidden])) #sea{cursor:auto!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sea" tabindex="0" aria-label="Tow foil game: 3D view of the sea"></canvas>
+<div id="ui"></div>
+<div id="loading">Tow foil</div>
+<div id="paused" hidden>Paused. Press P to carry on</div>
+<script src="physics.js"></script>
+<script src="gear.js"></script>
+<script src="mod/waveglsl.js"></script>
+<script src="mod/spots.js"></script>
+<script src="mod/tex.js"></script>
+<script src="mod/land.js"></script>
+<script src="mod/town.js"></script>
+<script src="mod/sky.js"></script>
+<script src="mod/look.js"></script>
+<script src="mod/people.js"></script>
+<script src="mod/rider-grayson.js"></script>
+<script src="mod/rider-tanner.js"></script>
+<script src="mod/rider-caitlin.js"></script>
+<script src="mod/ocean.js"></script>
+<script src="mod/jetski.js"></script>
+<script src="mod/board.js"></script>
+<script src="mod/rider.js"></script>
+<script src="mod/tumble.js"></script>
+<script src="mod/particles.js"></script>
+<script src="mod/wake.js"></script>
+<script src="mod/camera.js"></script>
+<script src="mod/audio.js"></script>
+<script src="mod/input.js"></script>
+<script src="mod/touch.js"></script>
+<script src="mod/hud.js"></script>
+<script src="mod/coach.js"></script>
+<script src="mod/screens.js"></script>
+<script src="mod/settings.js"></script>
+<script src="mod/radar.js"></script>
+<script src="mod/locker.js"></script>
+<script src="mod/home.js"></script>
+<script src="mod/scenery.js"></script>
+<script src="mod/boat.js"></script>
+<script src="mod/quality.js"></script>
+<script src="auto.js"></script>
+<script src="engine.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
