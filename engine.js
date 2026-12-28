@@ -25,7 +25,7 @@
       return { p, u };
     }
     // Every shader that knows the wave or the sky is built for one surf spot, and built again when the spot changes.
-    let sky, pano, mesh, limb, skin, skinS, land, meshS, limbS, sea, fold, wake, dots, puffs, made = [];
+    let sky, pano, mesh, limb, skin, skinS, land, shore, meshS, limbS, sea, fold, wake, dots, puffs, made = [];
     function build() {
     const old = made; made = [];
     const WAVE = F.waveglsl.glsl, SKY = F.sky.glsl, OCEAN = F.ocean.glsl, k = root.Phys.W.k, LK = F.spots.now, V3 = F.spots.vec;
@@ -91,7 +91,8 @@
         vec3 ax=iB.xyz-iA.xyz; float l=length(ax); vec3 y=l>1e-5?ax/l:vec3(0,1,0); vec3 x=normalize(cross(y,abs(y.y)<0.9?vec3(0,1,0):vec3(1,0,0))), z=cross(x,y);
         gl_Position=uLP*vec4(mix(iA.xyz,iB.xyz,aS.w)+(x*aS.x+y*aS.y+z*aS.z)*mix(iA.w,iB.w,aS.w),1.0); }`, `void main(){}`, 'limb shadow');
 
-    // The hills. They slide a little against the sea as you move, so they sit in space rather than on a backdrop.
+    shore = prog(F.shore.vert, SKY + F.shore.frag(LK, V3), 'beach');
+    // The hills, behind the beach.
     land = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; uniform mat4 uVP; uniform vec3 uAt; out vec3 P,Q,N; void main(){ Q=aP; N=aN; P=aP+uAt; gl_Position=uVP*vec4(P,1.0); }`,
       `${SKY} in vec3 P,Q,N; uniform vec3 uCam,uSun,uSunC; uniform vec4 uMap; uniform sampler2D uLand,uFoam; uniform float uT; out vec4 o;
       vec3 tri(vec3 p, vec3 n, float f){ vec3 w=pow(abs(n),vec3(4.0)); w/=w.x+w.y+w.z; return texture(uFoam,p.zy*f).rba*w.x+texture(uFoam,p.xz*f).rba*w.y+texture(uFoam,p.xy*f).rba*w.z; }
@@ -117,7 +118,7 @@
         float f=exp(-pow(D/${(LK.landAir).toFixed(1)},1.15)*exp(-max(Q.y,0.0)/2600.0)); vec3 hz=skyFog(P-uCam); ${LK.blue ? `hz=mix(hz,vec3(0.12,0.33,0.74)*dot(hz,vec3(0.33))*1.08,${LK.blue.toFixed(2)}*exp(-D/16000.0));` : ''}
         o=vec4(mix(hz,l,f),1.0); }`, 'land');
 
-    const SEAIN = `in vec3 P; in vec3 N; uniform vec3 uCam,uSun; uniform vec2 uReef; uniform float uT,uNear,uFar; out vec4 o;`;
+    const SEAIN = `in vec3 P; in vec3 N; uniform vec3 uCam,uSun; uniform float uT,uNear,uFar; out vec4 o;`;
     sea = prog(`${WAVE} layout(location=0) in vec2 aG; layout(location=1) in float aS; uniform mat4 uVP; uniform vec2 uO; uniform float uT,uFar; out vec3 P; out vec3 N;
       void main(){ if(uFar>0.5){ P=vec3(uO.x+aG.x*${R}.0,-0.02,uO.y+aG.y*${R}.0); vec2 d=aG; float l=max(abs(d.x),abs(d.y)); P=vec3(uO.x+d.x/l*mix(${R}.0*0.985,42000.0,step(0.6,l)),-0.02,uO.y+d.y/l*mix(${R}.0*0.985,42000.0,step(0.6,l))); N=vec3(0,1,0); gl_Position=uVP*vec4(P,1.0); return; }
         vec2 xz=uO+aG*${R.toFixed(1)}; float far=1.0-smoothstep(560.0,870.0,length(aG)*${R.toFixed(1)});
@@ -125,10 +126,11 @@
         P=vec3(xz.x,(waveProf(w,w.s)+waveLull(xz,uT))*far,xz.y); N=normalize(mix(vec3(0,1,0),waveN(w,xz,uT),far)); gl_Position=uVP*vec4(P,1.0); }`,
       `${WAVE}${SKY}${SHADOW}${OCEAN} ${SEAIN}
       void main(){ float far=length(P-uCam); WaveP wp=waveParts(P.xz,uT);
-        if(uFar<0.5&&wp.zp>${(root.Phys.W.B0 - 42 * k).toFixed(2)}&&wp.zp<${(310 * k).toFixed(2)}&&wp.d<${(F.waveglsl.D1 * k - 2.2).toFixed(2)}&&wp.d>-${(F.waveglsl.D0 * k - 2.2).toFixed(2)}&&wp.s>1.6-foldBack(wp)&&wp.s<foldFront(wp)-1.6&&abs(P.z-wp.s0-wp.zp-uReef.y)<1.0&&abs(P.x-uReef.x)<${(root.Phys.W.XP / 2).toFixed(1)}) discard;
+        if(uFar<0.5&&wp.zp>${(root.Phys.W.B0 - 42 * k).toFixed(2)}&&wp.zp<${(310 * k).toFixed(2)}&&wp.d<${(F.waveglsl.D1 * k - 2.2).toFixed(2)}&&wp.d>-${(F.waveglsl.D0 * k - 2.2).toFixed(2)}&&wp.s>1.6-foldBack(wp)&&wp.s<foldFront(wp)-1.6) discard;
         vec3 n=far<uNear?mix(waveN(wp,P.xz,uT),normalize(N),smoothstep(uNear*0.6,uNear,far)):normalize(N);   // shape worked out for every pixel close by, so the mesh never shows
         float keep=1.0-smoothstep(560.0,860.0,far); wp.grow*=keep; wp.e*=keep; vec3 Q=P; Q.y=mix(P.y,(waveProf(wp,wp.s)+waveLull(P.xz,uT))*keep,smoothstep(20.0,60.0,far)); float s=sunlit(Q+n*0.2);      // light and colour follow the true shape, not the coarse mesh
-        o=vec4(shadeWater(Q,n,uCam,uT,uSun,wp,wp.s,P.xz,waveFoamOf(wp,wp.s)*keep,vec3(0.0),s),1.0); }`, 'sea');
+        float fm=waveFoamOf(wp,wp.s)*keep, dw=P.z>${(root.Phys.W.ZS - 60).toFixed(1)}||abs(P.x)>700.0?P.y-groundY(P.xz):9.0; if(dw<0.5) fm=max(fm,0.62*smoothstep(0.34,0.04,dw)*smoothstep(0.25,0.6,texture(uFoam,P.xz/31.0+vec2(0.0,uT*0.008)).b+0.18));      // lace left along the waterline
+        o=vec4(shadeWater(Q,n,uCam,uT,uSun,wp,wp.s,P.xz,fm,vec3(0.0),s),1.0); }`, 'sea');
 
     wake = prog(`${WAVE} layout(location=0) in vec4 aW; uniform mat4 uVP; uniform vec3 uCam; uniform float uT; out vec4 W; out float D;
       void main(){ W=aW; W.z*=1.0-smoothstep(0.05,0.4,waveFoam(aW.xy,uT)); vec3 P=vec3(aW.x,waveH(aW.xy,uT)+0.04,aW.y); vec3 v=uCam-P; D=length(v); gl_Position=uVP*vec4(P+v/D*0.12,1.0); }`,
@@ -138,10 +140,11 @@
         float th=0.98-1.08*a, web=smoothstep(th,th+0.34,lace), thick=smoothstep(0.55,0.95,a+0.5*(boil-0.5)); a=mix(web*0.80,0.95,thick)*smoothstep(0.02,0.16,a);
         o=vec4(uFoamC*(0.74+0.42*boil),a*(1.0-smoothstep(120.0,260.0,D))); }`, 'wake');
 
-    dots = prog(`layout(location=0) in vec4 aD; layout(location=1) in float aA; uniform mat4 uVP; uniform float uPx; out float A; out vec4 S;
-      void main(){ gl_Position=uVP*vec4(aD.xyz,1.0); float soft=smoothstep(0.10,0.2,aD.w), z=clamp(aD.w*uPx/max(gl_Position.w,0.1),1.2,mix(uPx*0.0029,220.0,soft)); A=aA*smoothstep(0.35,1.6,gl_Position.w)*(1.0-soft*smoothstep(0.045,0.13,aD.w/max(gl_Position.w,0.1))); gl_PointSize=z; S=vec4(float(gl_VertexID%61)*3.7,float(gl_VertexID%47)*5.3,smoothstep(4.0,16.0,z)*soft,soft); }`,
-      `uniform highp sampler2D uNoise; uniform vec3 uFoamC; in float A; in vec4 S; out vec4 o; float n(vec2 p){ vec2 i=floor(p),f=p-i; vec4 h=texelFetch(uNoise,ivec2(i)&63,0); f=f*f*(3.0-2.0*f); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
-      void main(){ vec2 q=gl_PointCoord*2.0-1.0; float d=dot(q,q); if(d>1.0) discard; float a=A*(1.0-d)*0.95, l=0.85+0.25*(-q.y);
+    dots = prog(`layout(location=0) in vec4 aD; layout(location=1) in float aA; layout(location=2) in vec3 aV; uniform mat4 uVP; uniform float uPx,uH; uniform vec3 uEyeV; out float A; out vec4 S; out vec3 K;
+      void main(){ gl_Position=uVP*vec4(aD.xyz,1.0); float soft=smoothstep(0.10,0.2,aD.w), z=clamp(aD.w*uPx/max(gl_Position.w,0.1),1.2,mix(uPx*0.0029,220.0,soft)); A=aA*smoothstep(0.35,1.6,gl_Position.w)*(1.0-soft*smoothstep(0.045,0.13,aD.w/max(gl_Position.w,0.1))); vec4 p=gl_Position,g=uVP*vec4(aD.xyz+(aV-uEyeV)*0.009,1.0); vec2 k=vec2(0.0); if(soft<0.5&&min(p.w,g.w)>0.1) k=(g.xy/g.w-p.xy/p.w)*vec2(length(vec3(uVP[0][1],uVP[1][1],uVP[2][1]))/length(vec3(uVP[0][0],uVP[1][0],uVP[2][0])),1.0)*uH*0.5;      // drops smear along the way they fly
+        float l=length(k), ex=min(l,z*4.0); A*=mix(clamp(aD.w*uPx/max(p.w,0.1)/1.2,0.3,1.0),1.0,soft)*mix(1.0,z/(z+ex),0.7); K=vec3(l>0.3?k/l:vec2(0.0,1.0),(z+ex)/z); gl_PointSize=z+ex; S=vec4(float(gl_VertexID%61)*3.7,float(gl_VertexID%47)*5.3,smoothstep(4.0,16.0,z)*soft,soft); }`,
+      `uniform highp sampler2D uNoise; uniform vec3 uFoamC; in float A; in vec4 S; in vec3 K; out vec4 o; float n(vec2 p){ vec2 i=floor(p),f=p-i; vec4 h=texelFetch(uNoise,ivec2(i)&63,0); f=f*f*(3.0-2.0*f); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
+      void main(){ vec2 q=gl_PointCoord*2.0-1.0; float d=dot(q,q); if(K.z>1.02){ vec2 f=vec2(q.x,-q.y); float al=dot(f,K.xy), ac=dot(f,vec2(-K.y,K.x))*K.z/mix(1.0,1.0-0.75*al*al,min(K.z-1.0,1.0)); d=max(ac*ac,al*al); d=mix(d,ac*ac+al*al,0.6); } if(d>1.0) discard; float a=A*(1.0-d)*0.95, l=0.85+0.25*(-q.y);
         if(S.z>0.0){ vec2 u=gl_PointCoord*vec2(1.0,1.0); float k=0.5*n(u*2.4+S.xy)+0.3*n(u*5.7+S.yx)+0.2*n(u*13.0+S.xy*1.7), f=(1.0-d); f*=f; a=mix(a,A*f*smoothstep(0.40,0.80,k+0.22*f),S.z); l=mix(l,0.72+0.55*k-0.18*q.y,S.z); }        // mist: torn wisps, thin at the edges
         o=vec4(uFoamC*l,a*(1.0-0.55*S.w)); }`, 'spray');
 
@@ -198,7 +201,7 @@
     { const c = F.tex.cloud(); bind(8, gl.TEXTURE_3D); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, c.n, c.n, c.n, 0, gl.RG, gl.UNSIGNED_BYTE, c.data); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); par(gl.TEXTURE_3D, { TEXTURE_MIN_FILTER: gl.LINEAR, TEXTURE_MAG_FILTER: gl.LINEAR }); }
     function letters() { bind(9, gl.TEXTURE_2D, decalT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, F.look.decals()); gl.generateMipmap(gl.TEXTURE_2D); par(gl.TEXTURE_2D, { TEXTURE_MIN_FILTER: gl.LINEAR_MIPMAP_LINEAR }); sharp(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); }
     const decalT = gl.createTexture(); letters(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(letters).catch(() => {});
-    const EW = 2048, EH = 512, env = gl.createTexture(), envF = gl.createFramebuffer(), landT = gl.createTexture(); let landG = null, foamC = [0.8, 0.85, 0.86];
+    const EW = 2048, EH = 512, env = gl.createTexture(), envF = gl.createFramebuffer(), landT = gl.createTexture(); let landG = null, beach = null, foamC = [0.8, 0.85, 0.86];
     bind(4, gl.TEXTURE_2D, env); gl.texStorage2D(gl.TEXTURE_2D, 11, half ? gl.RGBA16F : gl.RGBA8, EW, EH); par(gl.TEXTURE_2D, { TEXTURE_MIN_FILTER: gl.LINEAR_MIPMAP_LINEAR, TEXTURE_MAG_FILTER: gl.LINEAR, TEXTURE_WRAP_S: gl.REPEAT, TEXTURE_WRAP_T: gl.CLAMP_TO_EDGE });
     gl.activeTexture(gl.TEXTURE0);
     function scenery() {                                               // the sky picture and the hills for the spot in use
@@ -209,11 +212,12 @@
       const g = F.land.build(root.Phys.W.id, L.sun); if (landG) { gl.deleteVertexArray(landG.vao); gl.deleteBuffer(landG.b); gl.deleteBuffer(landG.e); }
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, g.pos.byteLength + g.nor.byteLength, gl.STATIC_DRAW); gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.pos); gl.bufferSubData(gl.ARRAY_BUFFER, g.pos.byteLength, g.nor); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.BYTE, true, 4, g.pos.byteLength);
       const e = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, g.idx, gl.STATIC_DRAW); gl.bindVertexArray(null); if (landG && landG.town) dropMesh(landG.town); landG = { vao, b, e, n: g.idx.length, g, town: root.Phys.W.id === 'nazare' ? makeMesh(F.town.build(g)) : null };
+      { if (beach) { gl.deleteVertexArray(beach.vao); gl.deleteBuffer(beach.b); gl.deleteBuffer(beach.e); if (beach.palms) dropMesh(beach.palms); }
+        const q = F.shore.build(root.Phys.W.id), vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = buf(q.v); attr(0, 3, 8, 0); attr(1, 3, 8, 3); attr(2, 2, 8, 6); const e = buf(q.idx, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null); beach = { vao, b, e, n: q.idx.length, palms: q.palms ? makeMesh(q.palms) : null }; }
       bind(7, gl.TEXTURE_2D, landT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, g.nx, g.nz, 0, gl.RGBA, gl.UNSIGNED_BYTE, g.tex); gl.generateMipmap(gl.TEXTURE_2D); par(gl.TEXTURE_2D, { TEXTURE_MIN_FILTER: gl.LINEAR_MIPMAP_LINEAR, TEXTURE_WRAP_S: gl.CLAMP_TO_EDGE, TEXTURE_WRAP_T: gl.CLAMP_TO_EDGE }); sharp(gl.TEXTURE_2D);
       gl.activeTexture(gl.TEXTURE0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); foamC = L.sunC.map((v, i) => 0.34 * v + [0.16, 0.22, 0.28][i]);
     }
-    // where the hills stand just now: they move with you, a little slower than you do
-    function landAt() { const P = root.Phys.W.P, z = cam[2] - 110 * root.Phys.W.k; return [cam[0] * 0.90, 0, cam[2] + landG.g.OFF - 0.10 * P / 6.2832 * Math.sin(z / P * 6.2832)]; }
+    const landAt = () => F.shore.at();                               // the hills stand still, like the beach in front of them
     build();
 
     const buf = (data, usage, target = gl.ARRAY_BUFFER) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, usage || gl.STATIC_DRAW); return b; };
@@ -307,13 +311,12 @@
       grids = [foldGrid(230, 14, 14, 30), foldGrid(84, 6, 6, 12)];
       const P = root.Phys, W = P.W; TOP = 1.15 * (1 + W.lump) * Math.max(...P.SIZE) * (W.H0 + W.H1) + 1;
     }
-    const reef = [0, 0];
     function foldDraw() {
       const P = root.Phys, W = P.W, k = W.k; gl.useProgram(fold.p); common(fold.u);
       const id0 = Math.floor((cam[2] - W.C * T + W.L / 2) / W.L), mod = (a, n) => a - n * Math.floor(a / n);
       for (let i = -9; i <= 9; i++) {
-        const cz = (id0 + i) * W.L + W.C * T, zp = cz - reef[1]; if (zp <= W.B0 - 42 * k || zp >= 310 * k) continue;
-        const id = mod(id0 + i, P.NW), run = Math.min(Math.max(zp - W.B0, 0), 315 * k) / W.C, xc = reef[0] + P.OFF[id];
+        const cz = (id0 + i) * W.L + W.C * T, zp = cz; if (zp <= W.B0 - 42 * k || zp >= 310 * k) continue;
+        const id = mod(id0 + i, P.NW), run = Math.min(Math.max(zp - W.B0, 0), 445 * k) / W.C, xc = P.OFF[id];
         for (const sd of [-1, 1]) {
           const V = (W.both || sd < 0 ? W.PEEL : W.PEEL2) * P.FAST[id], edge = run * V, a = Math.max(0, edge - D0 * k), b = Math.max(0, edge + D1 * k), H = P.SIZE[id] * (W.H0 + W.H1) * 1.2;
           const x0 = sd > 0 ? xc + a : xc - b, x1 = sd > 0 ? xc + b : xc - a, z0 = cz - 6 * k - 1.3 * H, z1 = cz + 7 * k + 2.8 * H; let l = 0, r = 0, w0 = 0, u = 0;
@@ -330,8 +333,8 @@
       gl.useProgram(puffs.p); common(puffs.u); gl.uniform3fv(puffs.u.uX, unit(basis.X)); gl.uniform3fv(puffs.u.uY, unit(basis.Y)); gl.bindVertexArray(bare);
       const id0 = Math.floor((cam[2] - W.C * T + W.L / 2) / W.L), L = [], front = (x, z) => VP[3] * x + VP[11] * z + VP[15] + Math.abs(VP[7]) * 20;
       for (let i = -3; i <= 3; i++) {
-        const cz = (id0 + i) * W.L + W.C * T, zp = cz - reef[1], d = Math.abs(cz - cam[2]); if (zp <= W.B0 - 5 * k || zp >= 306 * k || d >= far) continue;
-        const id = mod(id0 + i, P.NW), run = Math.max(zp - W.B0, 0) / W.C * P.FAST[id], xc = reef[0] + P.OFF[id], reach = Math.sqrt(far * far - d * d);
+        const cz = (id0 + i) * W.L + W.C * T, zp = cz, d = Math.abs(cz - cam[2]); if (zp <= W.B0 - 5 * k || zp >= 306 * k || d >= far) continue;
+        const id = mod(id0 + i, P.NW), run = Math.max(zp - W.B0, 0) / W.C * P.FAST[id], xc = P.OFF[id], reach = Math.sqrt(far * far - d * d);
         const x0 = Math.max(xc - run * W.PEEL - 2, cam[0] - reach), x1 = Math.min(xc + run * W.PEEL2 + 2, cam[0] + reach); if (x1 <= x0 || Math.max(front(x0, cz - 20), front(x1, cz - 20), front(x0, cz + 20), front(x1, cz + 20)) < 0) continue;
         L.push([d, cz, x0, x1]);
       }
@@ -339,7 +342,7 @@
       for (const [d, cz, x0, x1] of L) { const st = (low ? 2 : 1) * (d > 60 * Math.sqrt(k) ? 2 : 1), c0 = Math.floor(x0 / dx / st) * st; gl.uniform4f(puffs.u.uPu, c0, cz, dx, far); gl.uniform1i(puffs.u.uSt, st); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.ceil((x1 - x0) / dx / st + 1) * 20); }
     }
     const dyn = (floats, set) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); const b = buf(new Float32Array(floats), gl.DYNAMIC_DRAW); set(); gl.bindVertexArray(null); return { v, b }; };
-    const wk = dyn(4 * 9000, () => attr(0, 4, 4, 0)), pt = dyn(5 * 4000, () => { attr(0, 4, 5, 0); attr(1, 1, 5, 4); });
+    const wk = dyn(4 * 9000, () => attr(0, 4, 4, 0)), pt = dyn(8 * 4000, () => { attr(0, 4, 8, 0); attr(1, 1, 8, 4); attr(2, 3, 8, 5); }), eyeWas = { p: null, t: 0, v: [0, 0, 0] };
 
     /* ---- per frame ---- */
     const VP = new Float32Array(16), LP = new Float32Array(16); const under = [], list = []; let rawT = 0, rush = 0; let cam, light = sun, T, W = 1, H = 1, basis;
@@ -449,8 +452,10 @@
       meshes(list, 0);
       { gl.useProgram(land.p); common(land.u); const g = landG.g; gl.uniform3fv(land.u.uAt, landAt()); gl.uniform4f(land.u.uMap, g.W, g.D, g.z0, 0); gl.bindVertexArray(landG.vao); gl.drawElements(gl.TRIANGLES, landG.n, gl.UNSIGNED_INT, 0);
         if (landG.town) { const a = landAt(); gl.useProgram(mesh.p); common(mesh.u); gl.uniform1f(mesh.u.uGhost, 0); gl.uniform1i(mesh.u.uKind, 0); gl.uniformMatrix4fv(mesh.u.uM, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, a[0], a[1], a[2], 1]); gl.bindVertexArray(landG.town.vao); gl.drawArrays(gl.TRIANGLES, 0, landG.town.n); } }
+      { gl.useProgram(shore.p); common(shore.u); gl.bindVertexArray(beach.vao); gl.drawElements(gl.TRIANGLES, beach.n, gl.UNSIGNED_INT, 0);
+        if (beach.palms) { gl.useProgram(mesh.p); common(mesh.u); gl.uniform1f(mesh.u.uGhost, 0); if (mesh.u.uKind) gl.uniform1i(mesh.u.uKind, 0); if (mesh.u.uTint) gl.uniform3fv(mesh.u.uTint, [1, 1, 1]); gl.uniformMatrix4fv(mesh.u.uM, false, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); gl.bindVertexArray(beach.palms.vao); gl.drawArrays(gl.TRIANGLES, 0, beach.palms.n); } }
       const ox = cam[0] + basis.f[0] * 6, oz = cam[2] + basis.f[2] * 6;
-      gl.depthFunc(gl.LEQUAL); gl.useProgram(sea.p); common(sea.u); gl.uniform1f(sea.u.uNear, near); gl.uniform2f(sea.u.uO, ox, oz); { const W = root.Phys.W; reef[0] = W.XP * Math.round(cam[0] / W.XP); reef[1] = W.P * Math.round((cam[2] - 110 * W.k) / W.P); gl.uniform2f(sea.u.uReef, reef[0], reef[1]); }
+      gl.depthFunc(gl.LEQUAL); gl.useProgram(sea.p); common(sea.u); gl.uniform1f(sea.u.uNear, near); gl.uniform2f(sea.u.uO, ox, oz);
       gl.bindVertexArray(seaVao); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.ALWAYS, 1, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
       gl.uniform1f(sea.u.uFar, 0); foldDraw(); gl.useProgram(sea.p); gl.bindVertexArray(seaVao);
       seaDraw(ox, oz);
@@ -465,7 +470,7 @@
       gl.depthMask(false);
       if (o.wake && o.wake.count) { gl.useProgram(wake.p); common(wake.u); gl.bindVertexArray(wk.v); gl.bindBuffer(gl.ARRAY_BUFFER, wk.b); const n = Math.min(o.wake.count, 9000); gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.wake.verts, 0, n * 4); gl.drawArrays(gl.TRIANGLES, 0, n); }
       puffDraw();
-      if (o.dots && o.dots.count) { gl.useProgram(dots.p); common(dots.u); gl.uniform1f(dots.u.uPx, H * basis.py * 0.5 * 2); gl.bindVertexArray(pt.v); gl.bindBuffer(gl.ARRAY_BUFFER, pt.b); const n = Math.min(o.dots.count, 4000); gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.dots.data, 0, n * 5); gl.drawArrays(gl.POINTS, 0, n); }
+      if (o.dots && o.dots.count) { gl.useProgram(dots.p); common(dots.u); gl.uniform1f(dots.u.uPx, H * basis.py * 0.5 * 2); gl.uniform1f(dots.u.uH, H); { const e = eyeWas, d = T - e.t; if (d > 0.001) { const v = e.p && d < 0.1 ? cam.map((c, i) => (c - e.p[i]) / d) : [0, 0, 0]; e.v = Math.hypot(...v) < 45 ? v : [0, 0, 0]; e.p = [...cam]; e.t = T; } gl.uniform3fv(dots.u.uEyeV, e.v); } gl.bindVertexArray(pt.v); gl.bindBuffer(gl.ARRAY_BUFFER, pt.b); const n = Math.min(o.dots.count, 4000); gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.dots.data, 0, n * 8); gl.drawArrays(gl.POINTS, 0, n); }
       gl.bindVertexArray(null); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.out.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       let src = scene.out; for (let i = 0; i < glow.length; i++) { quad3(down, src, glow[i], u => gl.uniform1f(u.uCut, 0)); src = glow[i]; }

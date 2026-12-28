@@ -14,6 +14,8 @@
 .tch-pad svg{width:30px;height:30px;pointer-events:none}
 .tch-pad.tch-down{background:#fff;border-color:#fff;color:#0d2b36}
 .tch-btn{font:inherit;margin:0;pointer-events:auto;cursor:pointer;-webkit-appearance:none;appearance:none}
+.tch-go[hidden]{display:none}
+.is-down .tch-root{display:none}
 .tch-go{width:100%;margin-bottom:8px;font-size:18px;color:rgba(255,255,255,.62)}
 .tch-go.tch-lit{background:#ff5c2b;border-color:#fff;color:#0d2b36}
 .tch-rec{min-width:88px;padding:0 14px;font-size:14px}
@@ -110,7 +112,7 @@
     return {
       get shown() { return shown; },
       update(m, canRelease, word) {
-        word = word || 'Let go'; if (go.textContent !== word) go.textContent = word;                             // cheap every frame: touches the page only on a change
+        go.hidden = word === '-'; word = word || 'Let go'; if (go.textContent !== word) go.textContent = word;                             // cheap every frame: touches the page only on a change
         if (m !== mode) { mode = m; box.setAttribute('data-mode', m); drop(); }
         const l = m === 'tow' && !!canRelease;
         if (l !== lit) { lit = l; go.classList.toggle('tch-lit', l); go.setAttribute('aria-disabled', String(!l)); }

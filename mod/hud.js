@@ -16,10 +16,10 @@
   // Wave push: what the wave gives against what he needs to keep gliding. Half full is just enough; past that the wave carries him and the bar turns green.
   const share = p => { const v = max(0, num(p, 0)); return v / (1 + v); };
   const makeBars = () => ({
-    speed: { label: 'Speed', on: 'tow ride', lo: 0, hi: 12 * P.W.SPEED, zones: [[P.BAND[0], P.BAND[1], 'good towonly']],
+    speed: { label: 'Speed', on: 'tow ride solo', lo: 0, hi: 12 * P.W.SPEED, zones: [[P.BAND[0], P.BAND[1], 'good towonly']],
       marks: [[P.BAND[0], mph(P.BAND[0]), 'towonly'], [P.BAND[1], mph(P.BAND[1]), 'towonly'], [P.JUMP.V, 'jump', 'line rideonly'], ...(P.F.VWOB < 11.6 * P.W.SPEED ? [[P.F.VWOB, 'wobble', 'line rideonly']] : [])], text: v => mph(v) + '<small>mph</small>' },
     grip: { label: 'Grip', on: 'tow', lo: 0, hi: 1, zones: [[0, 0.3, 'bad']], marks: [], text: v => v > 0.8 ? 'Good' : v > 0.3 ? 'Slipping' : 'Going' },
-    next: { label: 'Next wave', on: 'tow', lo: 0, hi: 1, zones: [], marks: [[1 - 12 * P.W.k / P.W.L, '', 'line']], text: v => { const d = (1 - v) * P.W.L; return d < 12 * P.W.k ? 'Here' : round(d * 0.3281) * 10 + ' ft'; } },
+    next: { label: 'Next wave', on: 'tow solo', lo: 0, hi: 1, zones: [], marks: [[1 - 12 * P.W.k / P.W.L, '', 'line']], text: v => { const d = (1 - v) * P.W.L; return d < 12 * P.W.k ? 'Here' : round(d * 0.3281) * 10 + ' ft'; } },
     push: { label: 'Wave push', on: 'tow ride', lo: 0, hi: 1, zones: [], marks: [[0.5, 'glide', '']], text: v => v < 0.12 ? 'None' : v < 0.47 ? 'Weak' : v < 0.66 ? 'Enough' : 'Strong' },
     wind: { label: 'Pump', on: 'ride', lo: 0, hi: 1, zones: [], marks: [], text: v => v > 0.35 ? (document.querySelector('.touch') ? 'Ready' : 'Space') : 'Rest' },
   });
@@ -30,7 +30,7 @@
 .hud-panel{position:absolute;left:clamp(16px,2.6vw,38px);bottom:clamp(14px,3.4vh,30px)}
 .hud-bars{display:flex;align-items:flex-end;gap:clamp(12px,1.7vw,24px)}
 .hud-cell{display:none;min-width:60px}
-.hud-tow .hud-in-tow,.hud-ride .hud-in-ride{display:block}
+.hud-tow .hud-in-tow,.hud-ride .hud-in-ride,.hud-solo .hud-in-solo{display:block}.hud-solo .hud-towonly,.hud-solo .hud-rideonly{display:none}
 .hud-lab{white-space:nowrap;font-size:14px;font-weight:600}
 .hud-val{font-weight:700;font-size:17px;line-height:20px;white-space:nowrap}
 .hud-track{position:relative;height:var(--h);width:9px;margin:9px 0 8px 2px}
@@ -71,6 +71,7 @@
 @media (min-width:560px){.touch .hud-panel{top:14px;left:76px}}
 @media (max-width:900px){.touch .hud-pad{left:50%;right:auto;bottom:14px;margin-left:-75px}}
 @media (max-width:600px){.touch .hud-pad{left:14px;right:auto;margin:0}}
+@media (max-width:480px){.touch .hud-bars{gap:4px}.touch .hud-cell{min-width:50px}.touch .hud-k-speed{min-width:68px}.touch .hud-k-push{min-width:62px}.touch .hud-lab{font-size:12px}}
 .is-down .hud-panel,.is-down .hud-cause{visibility:hidden}
 `;
 
@@ -129,7 +130,7 @@
       const now = performance.now(), dt = clamp((now - last) / 1000, 0, 0.1); last = now;
       const fresh = g !== game, k = fresh ? 1 : 1 - exp(-dt / 0.11);       // a new game snaps straight to its values
       game = g;
-      const r = g.rider, ride = g.mode === 'ride' || (g.mode === 'down' && !!g.wasRide), m = ride ? 'ride' : 'tow';
+      const r = g.rider, ride = g.mode === 'ride' || (g.mode === 'down' && !!g.wasRide), m = ride ? 'ride' : g.mode === 'solo' ? 'solo' : 'tow'; cells.speed.b.hi = m === 'solo' ? 19 : 12 * P.W.SPEED;
       const words = fresh || m !== mode || now - textAt >= 100;
       if (words) textAt = now;
       if (m !== mode) { mode = m; panel.className = 'hud-panel hud-' + m; }
