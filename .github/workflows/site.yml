@@ -34,8 +34,8 @@ jobs:
         if: github.event_name == 'pull_request' && github.event.action != 'closed'
         run: |
           .github/publish.sh preview "$NUM"
-          url=$(gh api "repos/$REPO/pages" --jq .html_url)
-          gh pr comment "$NUM" --repo "$REPO" --edit-last --create-if-none --body "**[Play this version](${url%/}/preview/$NUM/)** (give it a minute or two, and reload if it looks old)"
+          url="https://${REPO%%/*}.github.io/${REPO#*/}"
+          gh pr comment "$NUM" --repo "$REPO" --edit-last --create-if-none --body "**[Play this version]($url/preview/$NUM/)** (give it a minute or two, and reload if it looks old)"
       - name: Tidy up
         if: github.event_name == 'pull_request' && github.event.action == 'closed'
         run: .github/publish.sh remove "$NUM"
