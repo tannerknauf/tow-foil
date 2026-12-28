@@ -1,8 +1,8 @@
 // Spray, mist and whitewater. One flat pool, swap-remove, nothing allocated after create().
-// data holds x,y,z,size(m),alpha for each live particle; only the first count*5 floats are valid.
+// data holds x,y,z,size(m),alpha and speed x,y,z for each live particle; only the first count*8 floats are valid.
 (function (root) {
   const { sin, cos, abs, min, max, sqrt, round, PI } = Math;
-  const TAU = PI * 2, N = 5, M = 10;
+  const TAU = PI * 2, N = 8, M = 10;
   const VX = 0, VY = 1, VZ = 2, LIFE = 3, FULL = 4, GROW = 5, A0 = 6, DRAG = 7, GRAV = 8, SOFT = 9;
   const SKI = { stern: 3.7, half: 0.5 }, BOARD = { nose: 0.55, half: 0.24 };
   const LIP_R = 140, WHITE_R = 90;
@@ -20,13 +20,13 @@
 
     function add(x, y, z, vx, vy, vz, size, grow, life, alpha, drag, grav, isSoft) {
       if (n >= maxN || !(abs(x + y + z + vx + vy + vz) < 1e7)) return;   // the second test also drops NaN
-      let i = n * N; data[i] = x; data[i + 1] = y; data[i + 2] = z; data[i + 3] = size; data[i + 4] = 0;
+      let i = n * N; data[i] = x; data[i + 1] = y; data[i + 2] = z; data[i + 3] = size; data[i + 4] = 0; data[i + 5] = vx; data[i + 6] = vy; data[i + 7] = vz;
       i = n * M; st[i] = vx; st[i + 1] = vy; st[i + 2] = vz; st[i + 3] = st[i + 4] = life;
       st[i + 5] = grow; st[i + 6] = alpha; st[i + 7] = drag; st[i + 8] = grav; st[i + 9] = isSoft;
       n++;
     }
     // droplets fly like stones, mist is stopped by the air and drifts, puffs churn along on the foam
-    const drop = (x, y, z, vx, vy, vz) => add(x, y, z, vx, vy, vz, r2(0.03, 0.085), 0.03, r2(0.6, 1.3), r2(0.65, 0.95), 0.45, 1, 0);
+    const drop = (x, y, z, vx, vy, vz) => add(x, y, z, vx, vy, vz, 0.014 + 0.095 * rnd() ** 3.2, 0.012, r2(0.6, 1.3), r2(0.6, 0.95), 0.45, 1, 0);      // many fine, a few fat
     const mist = (x, y, z, vx, vy, vz, s) => add(x, y, z, vx, vy, vz, s * r2(0.7, 1.3), s * 1.3, r2(0.7, 1.4), r2(0.12, 0.26), 2.2, 0.22, 1);
     const puff = (x, y, z, vx, vy, vz, s) => add(x, y, z, vx, vy, vz, s * r2(0.7, 1.3), s * 0.7, r2(0.7, 1.5), r2(0.3, 0.55), 0.35, 0.5, 1);
 
@@ -60,7 +60,7 @@
           }
           if (!dead) {
             const f = st[s + FULL], u = life / f;
-            st[s + LIFE] = life; data[d + 3] += st[s + GROW] * dt;
+            st[s + LIFE] = life; data[d + 5] = vx; data[d + 6] = vy; data[d + 7] = vz; data[d + 3] += st[s + GROW] * dt;
             data[d + 4] = st[s + A0] * u * (2 - u) * min(1, (f - life) * (st[s + SOFT] ? 9 : 40));
           }
         }
@@ -171,7 +171,7 @@
             const m = at(-0.4 * V), H = m.H, T = m.T, amt = m.br * min(1, (far - dist) / (60 * k)) * room, L = Phys.reach(m), out = L / T, g = sqrt(H);
             for (let i = due(slot, 170 * amt, dt); i > 0; i--) {                                          // beads off the edge of the lip
               const a = r2(0.05, 1.25), u = min(a, 1), x = xc + sd * max(0, edge - a * T * V), z = zc + L * u + r2(-0.2, 0.3) * rk, y = H * (1 - 0.93 * u * u) + r2(-0.1, 0.35) * rk;
-              add(x, max(y, 0.2), z, sd * r2(-0.5, 1.5), -u * g * 1.7 + r2(-0.4, 2.2) * rk, W.C + out * r2(0.6, 1.25), r2(0.03, 0.10) * rk, 0.03, r2(0.5, 1.2), r2(0.6, 0.95), 0.4, 1, 0);
+              add(x, max(y, 0.2), z, sd * r2(-0.5, 1.5), -u * g * 1.7 + r2(-0.4, 2.2) * rk, W.C + out * r2(0.6, 1.25), (0.018 + 0.10 * rnd() ** 3) * rk, 0.015, r2(0.5, 1.2), r2(0.6, 0.95), 0.4, 1, 0);
             }
             for (let i = due(slot + 1, 190 * amt, dt); i > 0; i--) {                                      // where it lands
               const a = r2(0.95, max(1.3, m.q2 + 0.7)), x = xc + sd * max(0, edge - a * T * V), z = zc + L * r2(0.95, 1.35), h = Phys.height(x, z, t);
