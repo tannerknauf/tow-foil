@@ -47,6 +47,7 @@
   const CSS = `
 .lok-panel{position:fixed;z-index:18;left:0;right:0;bottom:0;max-height:62%;display:flex;flex-direction:column;gap:8px;padding:26px 18px 14px;background:linear-gradient(to top,rgba(4,18,26,.90) 72%,rgba(4,18,26,.55) 90%,transparent);color:#fff;pointer-events:auto;font:500 15px/1.3 Archivo,'Helvetica Neue',Arial,sans-serif;font-stretch:88%;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none;animation:lok-in .24s ease-out;--art:30px}
 .lok-panel[hidden],.lok-panel [hidden]{display:none!important}
+.lok-skis .lok-best{display:none}.lok-sws[data-group=skin]{margin-top:-4px}
 .lok-panel:not(.lok-skis) .lok-forski,.lok-skis .lok-stat:not(.lok-forski){display:none}
 .lok-hue .lok-stats{display:none}
 .lok-panel *{box-sizing:border-box;margin:0}
@@ -129,6 +130,7 @@
 @media (min-width:760px) and (min-height:640px) and (max-height:840px){.lok-panel{gap:11px;--art:34px;padding-top:26px;padding-bottom:24px}.lok-panel h2{font-size:34px}.lok-body{gap:9px}.lok-stats{gap:6px}.lok-opt svg{flex:none!important}.lok-panel .lok-done{height:46px}.lok-note{min-height:40px}}
 @media (min-width:760px) and (max-height:639.98px){.lok-panel{--art:24px;gap:8px}.lok-segs{gap:0 13px}.lok-panel .lok-seg{font-size:15px}.lok-panel h2{font-size:26px}.lok-body{gap:6px}.lok-best p{display:none}.lok-vs{min-height:20px}.lok-vs .vs-say{display:none}.lok-stats{gap:6px 20px}}
 @media (max-width:759.98px){.lok-panel{max-height:74%;--art:24px;gap:6px}.lok-body{gap:6px}.lok-opt svg{flex:none!important}.lok-vs{min-height:20px}.lok-vs .vs-say{display:none}.lok-stats{gap:7px 20px}}
+@media (min-width:760px) and (max-height:430px){.lok-panel .lok-opt{font-size:12px;padding-left:6px;padding-right:4px}}
 @media (max-width:480px){.lok-segs{gap:0 13px}.lok-panel .lok-seg{font-size:15px}.lok-opts{gap:8px}.lok-panel .lok-opt{font-size:13px}.lok-panel{padding-left:14px;padding-right:14px}}
 @media (max-width:599.98px) and (max-height:660px){.lok-panel{--art:22px;gap:4px}.lok-body{gap:6px}.lok-note{min-height:34px;font-size:14px}}
 @keyframes lok-in{from{transform:translateY(20px);opacity:0}}
