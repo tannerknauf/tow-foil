@@ -40,7 +40,16 @@
     { id: 'mint', name: 'Mint', a: [0.45, 0.88, 0.74], b: [0.09, 0.25, 0.3] }, { id: 'white', name: 'White', a: [0.96, 0.96, 0.93], b: [0.12, 0.5, 0.6] },
     { id: 'ink', name: 'Ink', a: [0.12, 0.2, 0.25], b: [1, 0.81, 0.2] }, { id: 'violet', name: 'Violet', a: [0.5, 0.42, 0.85], b: [1, 0.72, 0.8] },
   ];
-  const DEFAULT = { board: 'tow', wing: 'allround', mast: 'm80', tail: 'mid', ski: 'tow', colour: 'sun', suit: 'coral' };
+  // The jet ski's paint. body: the glossy top and sides, hull: underneath, panel: the sides of the seat, accent: lettering and trim
+  const ink = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), skin = (id, name, body, hull, panel, accent) => ({ id, name, body: ink(body), hull: ink(hull), panel: ink(panel), accent: ink(accent) });
+  const SKINS = [
+    skin('gold', 'Black and gold', '#121214', '#1a1b1d', '#33343a', '#d9a441'), skin('red', 'Black and red', '#121214', '#1a1b1d', '#2c2d31', '#e0262f'), skin('grey', 'Black and grey', '#121214', '#1a1b1d', '#8d9096', '#e4e6e8'),
+    skin('white', 'White and blue', '#f2f4f3', '#23272b', '#4b545d', '#1467c8'), skin('blue', 'Blue', '#0f4fc0', '#15181c', '#223a66', '#ffffff'), skin('racing', 'Red', '#c4141d', '#17181a', '#5b1a1e', '#ffffff'),
+    skin('lime', 'Lime', '#a6dd1f', '#17181a', '#3e4a24', '#101214'), skin('orange', 'Orange', '#ff6a1c', '#17181a', '#5c3420', '#101214'), skin('yellow', 'Lifeguard yellow', '#ffc72b', '#26282b', '#3a3c40', '#d8261f'),
+  ];
+  const RIDERS = [{ id: 'grayson', name: 'Grayson' }, { id: 'tanner', name: 'Tanner' }, { id: 'caitlin', name: 'Caitlin' }];
+  const FITS = [{ id: 'classic', name: 'Wetsuit' }, { id: 'blackout', name: 'Blackout' }, { id: 'outlaw', name: 'Outlaw' }, { id: 'ronin', name: 'Ronin' }, { id: 'street', name: 'Street' }];      // the pieces of each are listed in blender/clothes.py
+  const DEFAULT = { rider: 'tanner', board: 'tow', wing: 'allround', mast: 'm80', tail: 'mid', ski: 'tow', skin: 'gold', colour: 'sun', suit: 'coral' };
   // The best board, wing, mast and tail for each spot and difficulty: 'board wing mast tail'. Found by riding the kits that suit each
   // skill on that spot's waves with a simulated rider of that skill. Easy goes by how long the rides last, Hard mostly by how far and fast they go.
   const OPTIMAL = {
@@ -50,8 +59,8 @@
   };
   const optimal = (spot, level) => { const v = ((OPTIMAL[spot] || OPTIMAL.napali)[level] || '').split(' '); return { board: v[0], wing: v[1], mast: v[2], tail: v[3] }; };
   const find = (list, id, d) => list.find(p => p.id === id) || list.find(p => p.id === d);
-  const clean = s => { s = s || {}; const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k], DEFAULT[k]).id; for (const k of ['colour', 'suit']) o[k] = find(COLOURS, s[k], DEFAULT[k]).id; return o; };
-  const parts = s => { s = clean(s); const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k]); o.colour = find(COLOURS, s.colour); o.suit = find(COLOURS, s.suit); return o; };
+  const clean = s => { s = s || {}; const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k], DEFAULT[k]).id; for (const k of ['colour', 'suit']) o[k] = find(COLOURS, s[k], DEFAULT[k]).id; o.skin = find(SKINS, s.skin, DEFAULT.skin).id; o.rider = find(RIDERS, s.rider, DEFAULT.rider).id; o.fits = {}; for (const r of RIDERS) o.fits[r.id] = find(FITS, (s.fits || {})[r.id], 'classic').id; return o; };
+  const parts = s => { s = clean(s); const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k]); o.colour = find(COLOURS, s.colour); o.suit = find(COLOURS, s.suit); o.skin = find(SKINS, s.skin); o.rider = find(RIDERS, s.rider); return o; };
 
   function derive(sel) {
     const p = parts(sel), S = p.wing.cm2 / 1e4, AR = p.wing.ar, M = 85 + p.board.mass, B = P.BASE;
@@ -108,6 +117,6 @@
       rope: { label: 'Smooth rope', v: n(sqrt(s.REST / s.JERK) - 0.3 * s.WAKE, 0.1, 1.85) }, plow: { label: 'In whitewater', v: n(sqrt(s.PLOW), 0.45, 1.55) }, bed: { label: 'Sled', v: n(s.REACH, 2.2, 5.1), num: Math.round(k.sled.len * 3.281 * 10) / 10, unit: 'ft' }, trick: { label: 'Tricks', v: n(s.FLIP + 0.5 * s.POP, 2.8, 9) } };
   }
   function use(sel) { const p = parts(sel); P.setGear(derive(sel)); P.setSki(p.ski.phys); return p; }
-  const API = { PARTS, COLOURS, DEFAULT, OPTIMAL, optimal, clean, parts, derive, stats, use };
+  const API = { PARTS, COLOURS, SKINS, RIDERS, FITS, DEFAULT, OPTIMAL, optimal, clean, parts, derive, stats, use };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).gear = API;
 })(typeof window !== 'undefined' ? window : globalThis);

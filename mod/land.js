@@ -11,7 +11,7 @@
 
   // W, D: size of the carved map; NX, NZ its cells. drops: how much rain. far: how far the ground is drawn
   const SPOT = {
-    napali: { W: 13500, D: 9200, z0: -5600, OFF: 2150, far: 6500, drops: 95000, hard: 0.30,
+    napali: { W: 13500, D: 9200, z0: -5600, OFF: 2150, far: 6500, drops: 60000, hard: 0.22,
       h(x, z) {
         const zc = 260 * noise(x / 900, 3.3) + 130 * noise(x / 330, 8.1) - (x > 0 ? 5000 * step(1900, 5900, x) : 2300 * step(1900, 5600, -x)), w = x + 240 * (noise(x / 800, z / 700) - 0.5), s = z - zc;
         const spur = pow(ridge(w / 860 + 0.37, 1.7 + z / 7000), 1.9), spur2 = ridge(w / 520 + 4.4, 5.1 + z / 2600), face = step(-20, mix(1900, 520, spur), s);          // spurs run out to the sea, valleys hang between them
@@ -72,18 +72,26 @@
       tex[o++] = 127.5 + 127.5 * -gx * n; tex[o++] = 127.5 + 127.5 * -gz * n; tex[o++] = 255 * lit; tex[o++] = 255 * open / 8;
     }
     // the mesh fans out from the viewer: fine across the view, coarser with distance
-    const A = id === 'napali' ? 2.5 : 1.95, NA = 900, rows = []; let d = S.OFF * (id === 'nazare' ? 0.30 : 0.80); while (d < S.far) { rows.push(d); d *= d < S.OFF + 1500 ? 1.018 : 1.05; }
+    const A = id === 'napali' ? 2.5 : 1.95, NA = 900, rows = []; let d = S.OFF * (id === 'nazare' ? 0.30 : 0.80); while (d < S.far) { rows.push(d); d *= id === 'napali' ? 1.009 : d < S.OFF + 1500 ? 1.014 : 1.04; }          // close rows: a thin ridge between two far ones turns into a string of beads
     const NR = rows.length, pos = new Float32Array((NA + 1) * NR * 3), idx = new Uint32Array(NA * (NR - 1) * 6);
     for (let j = 0, o = 0; j < NR; j++) for (let i = 0; i <= NA; i++) {
       const a = (i / NA * 2 - 1) * A, x = rows[j] * sin(a), z = rows[j] * cos(a) - S.OFF; let y;
       const inside = min(step(S.W / 2, S.W / 2 - 700, abs(x)), step(z0 + S.D, z0 + S.D - 500, z)); y = z < z0 + 5 ? -30 : H(x, z);
       const b = S.beyond ? S.beyond(x, z) : id === 'nazare' ? 30 : 0; y = mix(b, y, inside);
       { const q = abs(a) + 0.10 * (noise(rows[j] / 1400, 5.5 + (a > 0 ? 9 : 0)) - 0.5) + 0.05 * (noise(rows[j] / 260, a * 9) - 0.5), k = step(A - 0.10, A - 0.62, q); y = mix(-30, y, pow(k, 0.8)); }      // the coast runs down to the sea at both ends
-      if (y > 12) { const k = min(1, y / 120) * inside; y += k * ((ridge(x / 61, z / 61) - 0.5) * 17 + (noise(x / 23, z / 23) - 0.5) * 10 + (noise(x / 9, z / 9) - 0.5) * 4) * (id === 'napali' ? 1 : 0.32); }
+      if (y > 12) { const k = min(1, y / 120) * inside; y += k * ((ridge(x / 61, z / 61) - 0.5) * 17 + (noise(x / 23, z / 23) - 0.5) * 10 + (noise(x / 9, z / 9) - 0.5) * 4) * (id === 'napali' ? 1 : 0.32);
+        const e = 14, gx = (H(x + e, z) - H(x - e, z)) / (2 * e), gz = (H(x, z + e) - H(x, z - e)) / (2 * e), g = hypot(gx, gz), q = x + 60 * noise(x / 300, z / 300);         // rain cuts flutes straight down the steep faces
+        y -= k * step(0.55, 1.5, g) * abs(gz) / (g + 0.01) * (pow(1 - ridge(q / 88, z / 1500), 1.5) * 34 + pow(1 - ridge(q / 37 + 5, z / 700), 1.5) * 15) * (id === 'napali' ? 1 : 0.4); }
       pos[o++] = x; pos[o++] = y; pos[o++] = z;
     }
+    // smooth normals, so the flat triangles do not show as a weave
+    const nor = new Int8Array((NA + 1) * NR * 4), pt = (j, i, k) => pos[(min(NR - 1, max(0, j)) * (NA + 1) + min(NA, max(0, i))) * 3 + k];
+    for (let j = 0, o = 0; j < NR; j++) for (let i = 0; i <= NA; i++, o += 4) {
+      const ax = pt(j, i + 1, 0) - pt(j, i - 1, 0), ay = pt(j, i + 1, 1) - pt(j, i - 1, 1), az = pt(j, i + 1, 2) - pt(j, i - 1, 2), bx = pt(j + 1, i, 0) - pt(j - 1, i, 0), by = pt(j + 1, i, 1) - pt(j - 1, i, 1), bz = pt(j + 1, i, 2) - pt(j - 1, i, 2);
+      let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = hypot(x, y, z) * (y < 0 ? -1 : 1) || 1; nor[o] = 127 * x / l; nor[o + 1] = 127 * y / l; nor[o + 2] = 127 * z / l;
+    }
     for (let j = 0, o = 0; j < NR - 1; j++) for (let i = 0; i < NA; i++) { const a = j * (NA + 1) + i, b = a + NA + 1; idx[o++] = a; idx[o++] = b; idx[o++] = a + 1; idx[o++] = a + 1; idx[o++] = b; idx[o++] = b + 1; }
-    return done[key] = { pos, idx, tex, nx, nz, W: S.W, D: S.D, z0, OFF: S.OFF, H, h };
+    return done[key] = { pos, nor, idx, tex, nx, nz, W: S.W, D: S.D, z0, OFF: S.OFF, H, h };
   }
   const API = { build, SPOT, noise, fbm };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).land = API;

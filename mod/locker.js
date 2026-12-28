@@ -32,8 +32,9 @@
   // Ski and sled from the side, nose to the right.
   function skiArt(p) {
     if (p.id === 'stand') { const s = p.sled.len * 34; return `<path d="M-24 6V-3L-20 -6H20L30 -14L46 -14L70 1L62 11L44 17H-20z"/><path d="M40 -12L8 -34M2 -36L14 -32" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><rect x="${-28 - s}" y="8" width="${s}" height="8" rx="4" opacity=".7"/>`; }
-    const L = p.id === 'sport' ? 0.92 : p.id === 'rescue' ? 1.12 : 1, h = p.id === 'rescue' ? 1.1 : p.id === 'sport' ? 0.92 : 1, s = p.sled.len * 34, x = v => (22 + v * L).toFixed(1), y = v => (12 - v * h).toFixed(1);
-    return `<path d="M${x(-56)} ${y(-6)}L${x(-56)} ${y(8)}L${x(-32)} ${y(12)}L${x(-28)} ${y(26)}L${x(p.id === 'sport' ? 0 : -6)} ${y(p.id === 'sport' ? 22 : 27)}L${x(12)} ${y(21)}L${x(18)} ${y(34)}L${x(28)} ${y(30)}L${x(54)} ${y(10)}L${x(44)} ${y(-2)}L${x(20)} ${y(-8)}z"/><path d="M${x(-48)} ${y(8)}V${y(26)}" stroke="currentColor" stroke-width="2"/><rect x="${22 - 58 * L - s}" y="10" width="${s}" height="9" rx="4.5" opacity=".7"/>`;
+    const L = p.id === 'rescue' ? 1.10 : p.id === 'sport' ? 0.96 : 1, s = p.sled.len * 34, x = v => (22 + v * 31 * L).toFixed(1), y = v => (13 - v * 31).toFixed(1), line = q => 'M' + q.map(v => x(v[0]) + ' ' + y(v[1])).join('L') + 'z';
+    const back = p.id === 'sport' ? [[-1.2, .42], [-.8, .59], [-.68, .60]] : [[-1.1, .34], [-1.2, .80], [-1.1, .81], [-1, .70], [-.7, .69]];
+    return `<path d="${line([[-1.75, .10], [-1.74, .19], [-1.2, .32], ...back, [-.62, .64], [-.42, .64], [-.28, .55], [0, .53], [.22, .58], [.34, .74], [.32, .90], [.2, .90], [.2, .95], [.44, .96], [.52, .70], [.7, .85], [1.1, .64], [1.5, .44], [1.78, .24], [1.78, .09], [1.55, .04], [1.2, -.12], [.7, -.24], [-1.62, -.24]])}"/><path d="${line([[-1.7, .105], [.3, .13], [.6, .11], [1.7, .10], [1.7, .125], [.6, .26], [.3, .165], [-1.7, .135]])}" fill="#0d2b36" opacity=".55"/><rect x="${22 - 57 * L - s}" y="11" width="${s}" height="8" rx="4" opacity=".7"/>`;
   }
   const ART = {
     ski: p => svg(188, 60, skiArt(p)),
@@ -98,6 +99,8 @@
 .lok-paint p b{font-weight:700;display:block}
 .lok-sws{display:flex;gap:1px}
 .lok-panel .lok-sw{width:44px;height:44px;padding:9px;border-radius:50%}
+.lok-sws[data-group=skin] .lok-sw{flex:0 1 44px;min-width:0;padding:9px 0}.lok-sws[data-group=skin]{max-width:100%}.lok-sws[data-group=skin] i{margin:0 auto}.lok-sws[data-group=skin] .lok-cur::after{left:calc(50% - 3px)}
+.lok-paint[hidden]{display:none}
 .lok-sw i{display:block;width:26px;height:26px;border-radius:50%}
 .lok-sw:hover i{box-shadow:0 0 0 2px rgba(255,255,255,.6)}
 .lok-sw[aria-checked=true] i{box-shadow:0 0 0 3px rgba(4,18,26,1),0 0 0 5px #fff}
@@ -125,7 +128,8 @@
 @media (min-width:760px) and (min-height:640px){.lok-panel{gap:18px;--art:50px}.lok-body{gap:20px}.lok-stats{grid-template-columns:1fr;gap:12px}.lok-stat{grid-template-columns:112px 1fr 76px 44px;align-items:center;gap:12px;font-size:16px}.lok-stat .lok-bar{grid-column:2;grid-row:1}.lok-stat em,.lok-stat u{text-align:right}.lok-note{font-size:17px;min-height:46px}.lok-opt b{font-size:16px}}
 @media (max-width:759.98px){.lok-best p{display:none}.lok-panel .lok-places button{min-height:44px;padding:4px 10px}.lok-places b{font-size:15px}.lok-places span{font-size:13px}}
 @media (min-width:760px) and (min-height:640px) and (max-height:840px){.lok-panel{gap:11px;--art:34px;padding-top:26px;padding-bottom:24px}.lok-panel h2{font-size:34px}.lok-body{gap:9px}.lok-stats{gap:6px}.lok-opt svg{flex:none!important}.lok-panel .lok-done{height:46px}.lok-note{min-height:40px}}
-@media (min-width:760px) and (max-height:639.98px){.lok-panel{--art:24px;gap:8px}.lok-panel h2{font-size:26px}.lok-body{gap:6px}.lok-best p{display:none}.lok-vs{min-height:20px}.lok-vs .vs-say{display:none}.lok-stats{gap:6px 20px}}
+@media (min-width:760px) and (min-height:640px){.lok-paint:has([data-group=skin]){flex-wrap:nowrap}.lok-paint:has([data-group=skin]) p{flex:1 1 0;min-width:0}.lok-sws[data-group=skin]{flex:0 0 266px;min-width:0}#lok-p-ski{gap:4px}.lok-sws[data-group=skin] .lok-sw{flex:1 1 0}.lok-sws[data-group=skin] i{width:24px;height:24px}}
+@media (min-width:760px) and (max-height:639.98px){.lok-panel{--art:24px;gap:8px}.lok-segs{gap:0 13px}.lok-panel .lok-seg{font-size:15px}.lok-panel h2{font-size:26px}.lok-body{gap:6px}.lok-best p{display:none}.lok-vs{min-height:20px}.lok-vs .vs-say{display:none}.lok-stats{gap:6px 20px}}
 @media (max-width:759.98px){.lok-panel{max-height:74%;--art:24px;gap:6px}.lok-body{gap:6px}.lok-opt svg{flex:none!important}.lok-vs{min-height:20px}.lok-vs .vs-say{display:none}.lok-stats{gap:7px 20px}}
 @media (max-width:480px){.lok-segs{gap:0 13px}.lok-panel .lok-seg{font-size:15px}.lok-opts{gap:8px}.lok-panel .lok-opt{font-size:13px}.lok-panel{padding-left:14px;padding-right:14px}}
 @media (max-width:599.98px) and (max-height:660px){.lok-panel{--art:22px;gap:4px}.lok-body{gap:6px}.lok-note{min-height:34px;font-size:14px}}
@@ -137,11 +141,11 @@
     cb = cb || {};
     const G = root.Foil.gear, doc = host.ownerDocument || document, win = doc.defaultView || window;
     const two = s => { const m = /^(\S+) (\S+)$/.exec(s); return m && !/^\d/.test(s) ? `<span>${esc(m[1])}</span> <span>${esc(m[2])}</span>` : `<span>${esc(s)}</span>`; };
+    const row = (c, n, list, look) => `<div class="lok-paint"><p>${n}<b data-name="${c}"></b></p><div class="lok-sws" role="radiogroup" aria-label="${n} colour" data-group="${c}">` + list.map(o => `<button type="button" class="lok-sw" role="radio" data-id="${o.id}" aria-label="${esc(o.name)}" title="${esc(o.name)}"><i style="background:${look(o)}"></i></button>`).join('') + '</div></div>', split = (a, b) => `linear-gradient(120deg,${rgb(a)} 62%,${rgb(b)} 62%)`;
     const page = ([k, name]) => k === 'paint'
-      ? `<div class="lok-page lok-hues" id="lok-p-paint" role="tabpanel" aria-label="${name}">` + PAINT.map(([c, n]) => `<div class="lok-paint"><p>${n}<b data-name="${c}"></b></p><div class="lok-sws" role="radiogroup" aria-label="${n} colour" data-group="${c}">` +
-        G.COLOURS.map(o => `<button type="button" class="lok-sw" role="radio" data-id="${o.id}" aria-label="${esc(o.name)}" title="${esc(o.name)}"><i style="background:${c === 'suit' ? rgb(o.a) : `linear-gradient(120deg,${rgb(o.a)} 62%,${rgb(o.b)} 62%)`}"></i></button>`).join('') + '</div></div>').join('') + '</div>'
+      ? `<div class="lok-page lok-hues" id="lok-p-paint" role="tabpanel" aria-label="${name}">` + PAINT.map(([c, n]) => row(c, n, G.COLOURS, o => c === 'suit' ? rgb(o.a) : split(o.a, o.b))).join('') + '</div>'
       : `<div class="lok-page" id="lok-p-${k}" role="tabpanel" aria-label="${name}"><div class="lok-opts" role="radiogroup" aria-label="${name}" data-group="${k}">` +
-        G.PARTS[k].map(o => `<button type="button" class="lok-opt" role="radio" data-id="${o.id}" aria-label="${esc(o.name)}">${ART[k](o)}<b>${two(o.name)}</b><span class="lok-tag"></span></button>`).join('') + `</div><p class="lok-note" aria-live="polite" data-note="${k}"></p></div>`;
+        G.PARTS[k].map(o => `<button type="button" class="lok-opt" role="radio" data-id="${o.id}" aria-label="${esc(o.name)}">${ART[k](o)}<b>${two(o.name)}</b><span class="lok-tag"></span></button>`).join('') + `</div><p class="lok-note" aria-live="polite" data-note="${k}"></p>${k === 'ski' ? row('skin', 'Paint', G.SKINS, o => split(o.body, o.accent)) : ''}</div>`;
 
     const style = doc.createElement('style'); style.textContent = CSS;
     const el = doc.createElement('section'); el.className = 'lok-panel'; el.hidden = true;
@@ -157,10 +161,10 @@
     const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
     for (const b of $$('[data-id]')) b.dataset.name0 = b.getAttribute('aria-label');
     const std = $('.lok-std'), done = $('.lok-done'), buy = $('.lok-buy'), fmt = v => v.toLocaleString('en-US'); let shop = null;      // shop: in the campaign the gear has to be bought. {shells, owns(k, id), price(k, id), buy(k, id)}
-    const wants = () => !shop ? [] : (tab === 'paint' ? ['colour', 'suit'] : [tab]).filter(k => !shop.owns(k, sel[k])), cost = () => wants().reduce((a, k) => a + shop.price(k, sel[k]), 0);
+    const wants = () => !shop ? [] : (tab === 'paint' ? ['colour', 'suit'] : tab === 'ski' ? sel.ski === 'stand' ? ['ski'] : ['ski', 'skin'] : [tab]).filter(k => !shop.owns(k, sel[k])), cost = () => wants().reduce((a, k) => a + shop.price(k, sel[k]), 0);
     const tabs = $$('.lok-seg');
     let open = false, tab = 'board', sel = G.clean(null), current = sel;   // current = what he was riding when the locker opened
-    const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]);
+    const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]), std0 = () => ({ ...G.DEFAULT, rider: sel.rider, fits: sel.fits });      // standard kit, same person
 
     function render() {
       const p = G.parts(sel), now = G.stats(sel), was = G.stats(current);
@@ -190,7 +194,8 @@
         $('.lok-vs').innerHTML = tab === 'paint' ? '' : !changed.length ? `<span class="vs-say">Your current ${WORD[tab]}: <b>${esc(old[tab].name)}</b></span><span>Pick another to compare</span>`
           : `<span class="vs-say">${one ? `<b>${esc(p[one].name)}</b> against your current <b>${esc(old[one].name)}</b>` : 'This kit against your <b>current kit</b>'}</span>` + `<span><i class="k-now"></i>Current</span><span><i class="k-up"></i>Better</span><span><i class="k-dn"></i>Worse</span>`;
       }
-      std.setAttribute('aria-disabled', String(same(sel, G.DEFAULT)));
+      $('[data-group=skin]').parentNode.hidden = sel.ski === 'stand';      // the stand-up has its own colours
+      std.setAttribute('aria-disabled', String(same(sel, std0())));
       el.classList.toggle('lok-shop', !!shop);
       for (const g of $$('[data-group]')) for (const b of g.children) { const sale = !!shop && !shop.owns(g.dataset.group, b.dataset.id), c = sale ? shop.price(g.dataset.group, b.dataset.id) : 0; b.classList.toggle('lok-sale', sale); const t = b.querySelector('.lok-tag'); if (t) t.dataset.price = fmt(c); if (sale) b.setAttribute('aria-label', b.dataset.name0 + ', ' + fmt(c) + ' shells'); }
       if (shop) { const c = cost(), can = c <= shop.shells; $('.lok-purse').innerHTML = `<b>${fmt(shop.shells)} shells</b>Earn more on waves`; buy.hidden = !c; buy.textContent = can ? `Buy for ${fmt(c)}` : `Costs ${fmt(c)}, you need ${fmt(c - shop.shells)} more`; buy.setAttribute('aria-disabled', String(!can)); } else buy.hidden = true;
@@ -207,7 +212,7 @@
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b === done) finish();
-      else if (b === std) pick(G.DEFAULT);
+      else if (b === std) pick(std0());
       else if (b === buy) { if (shop && cost() <= shop.shells) { for (const k of wants()) { shop.buy(k, sel[k]); current = { ...current, [k]: sel[k] }; } if (cb.bought) cb.bought(); render(); done.focus({ preventScroll: true }); } }
       else if (b.dataset.best) pick({ ...sel, ...G.optimal(b.dataset.best, cb.level ? cb.level() : 'medium') });
       else if (b.dataset.tab) show(b.dataset.tab);

@@ -38,6 +38,7 @@
   function pose(r, o) {
     r = r || {}; o = o || {};
     const xw = clamp(num(r.xw, 0), -1, 1), lw = clamp(num(r.lw, 0), -1, 1), load = clamp(num(r.load, 1), 0, 3);
+    const { lag = 0, dip = 0, lead = 0 } = o.loose || {};              // how far his body trails behind what the board just did (loosen, below)
     const st = clamp(num(r.stand, 1), 0, 1), th = clamp(num(r.th, 0), -0.6, 0.6), t = num(o.t, 0), tuck = clamp(num(o.tuck, 0), 0, 1), tow = clamp(num(o.towing, 0), 0, 1);
     const panel = Array.isArray(o.suit) && o.suit.length > 2 && o.suit.every(Number.isFinite) ? o.suit.slice(0, 3) : CORAL;   // wetsuit panel colour
     const shaky = min(1.6, abs(num(r.ph, 0)) + abs(num(r.thv, 0)));
@@ -55,11 +56,11 @@
 
     /* hips: over the loaded foot, dropped to the inside of a turn, squashed by g */
     const squash = 0.16 * clamp(load - 1, 0, 1.1) - 0.09 * clamp(1 - load, 0, 1) + 0.33 * clamp(num(r.duck, 0), 0, 1);
-    const hipS = [0.09 - 0.19 * lw + 0.3 * w2, 0.77 - squash - 0.27 * tuck - 0.07 * abs(lw) - 0.035 * abs(xw) + 0.25 * w1,
+    const hipS = [0.09 - 0.19 * lw + 0.3 * w2, 0.77 - squash - 0.075 * dip - 0.27 * tuck - 0.07 * abs(lw) - 0.035 * abs(xw) + 0.25 * w1,
       0.03 + 0.17 * xw + 0.35 * sin(th) + 0.3 * w3 + 0.04 * tow];
     let P = key([0, 0.125, -0.42], [0.03, 0.47, -0.17 + 0.05 * xw], hipS, u, s);
     /* spine: shoulders carry on over the foot, but counter the lean */
-    const spS = [-0.34 - 0.35 * squash - 0.5 * tuck + 0.34 * lw + w1, 1, 0.02 + (0.3 - 0.1 * tow) * xw + 0.3 * sin(th) - 0.3 * tow + w2];
+    const spS = [-0.34 - 0.35 * squash - 0.5 * tuck + 0.34 * lw + 0.40 * lag + w1, 1, 0.02 + (0.3 - 0.1 * tow) * xw + 0.3 * sin(th) - 0.3 * tow + w2];
     let T = unit(key([0, 0.22, 1], [-0.12 - 0.1 * lw, 1, 0.42 - 0.25 * tow], unit(spS), u, s));
 
     /* which way the hips and chest point: 90 deg = down the board, 0 = square to the right rail */
@@ -96,12 +97,12 @@
 
     /* arms: spread for balance, or both hands on the handle */
     const up = abs(lw), wide = 0.12 * min(1, shaky);
-    const outF = unit([-0.3 - 0.3 * lw + 3 * w1, -0.22 - 0.3 * up + wide - 0.25 * xw + 3 * w2, 0.95]);
-    const outB = unit([-0.22 + 0.42 * lw + 3 * w3, -0.12 + 0.75 * up + wide + 0.3 * xw - 3 * w1, -0.95]);
+    const outF = unit([-0.3 - 0.3 * lw + 3 * w1, -0.22 - 0.3 * up + wide - 0.25 * xw + 3 * w2 - 1.5 * lag + 0.55 * dip, 0.95]);
+    const outB = unit([-0.22 + 0.42 * lw + 3 * w3, -0.12 + 0.75 * up + wide + 0.3 * xw - 3 * w1 + 1.5 * lag + 0.55 * dip, -0.95]);
     const railL = [0.21, 0.07, P[2] + 0.62], railR = [-0.21, 0.07, P[2] + 0.62];
     const arm = (sh, out, rail, g, side) => {
-      const free = mix(mix(rail, add(sh, out, 0.47 + 0.05 * min(1, shaky)), ease(0.3, 0.8, st)), [-0.24, 0.16, side * 0.22 + 0.05], tuck);   // tucked: hands down to the rail
-      const wrist = mix(free, add(g, unit(sub(g, sh)), -B.HAND), tow);
+      const free = mix(mix(rail, add(sh, out, 0.43 + 0.08 * min(1, shaky + abs(dip))), ease(0.3, 0.8, st)), [-0.24, 0.16, side * 0.22 + 0.05], tuck);   // tucked: hands down to the rail
+      const wrist = mix(free, add(add(g, unit(sub(g, sh)), -B.HAND), [0, 1, 0], 0.020), tow);
       const poleFree = mix([side, 0.5, -0.4], [0.75, -0.7, 0.1 * side], ease(0.3, 0.8, st));
       const [el, wr] = ik(sh, wrist, B.UPPER, B.FORE, mix(poleFree, add([0, -0.8 * u, 0], Lc, side * 0.7), tow), 0.05);
       const dir = unit(mix(unit(sub(wr, el)), unit(sub(g, wr), sub(wr, el)), tow));
@@ -112,7 +113,7 @@
 
     /* head: eyes down the line, turning into the turn */
     const neck = add(P, T, B.SPINE - 0.03), hu0 = unit(add(mix(T, [0, 1, 0], 0.6), [0, 0, 1], 0.06 * xw));
-    const look = unit(perp([-0.55 * lw - 0.12 * s, -0.12, 1], hu0)), hc = add(add(P, T, B.SPINE), hu0, 0.165), ear = cross(hu0, look);
+    const look = unit(perp([-0.55 * lw - 0.75 * lead - 0.12 * s, -0.12, 1], hu0)), hc = add(add(P, T, B.SPINE), hu0, 0.165), ear = cross(hu0, look);
     const at = (f, y, x) => add(add(add(hc, look, f), hu0, y), ear, x || 0);
     const chest = add(P, T, 0.375), waist = add(P, T, 0.17);
     const limb = (a, b, r0, r1, c) => ({ a, b, r0, r1, c });
@@ -155,8 +156,8 @@
       limbs.push(limb(at(0.080, 0.014, 0.044), at(0.082, 0.014, 0.022), 0.026, 0.027, K), limb(at(0.080, 0.014, -0.044), at(0.082, 0.014, -0.022), 0.026, 0.027, K), limb(at(0.090, 0.022, 0.030), at(0.090, 0.022, -0.030), 0.012, 0.012, K),
         limb(at(0.056, 0.020, 0.078), at(-0.012, 0.014, 0.093), 0.008, 0.008, K), limb(at(0.056, 0.020, -0.078), at(-0.012, 0.014, -0.093), 0.008, 0.008, K), limb(at(0.086, -0.060, 0.016), at(0.086, -0.058, -0.016), 0.0065, 0.0065, [0.60, 0.31, 0.26]));
       for (let i = n; i < limbs.length; i++) limbs[i].head = true; }
-    const toe = (a, d) => add(add(a, d, 0.185), [0, 1, 0], -0.052), j = { P, nk: add(P, T, B.SPINE), Lh, Lc, hc, hu: hu0, look, hipL, knL: knF, anL: anF, toeL: toe(anF, toeF), hipR, knR: knB, anR: anB, toeR: toe(anB, toeB), shL, elL, wrL, haL, shR, elR, wrR, haR };
-    return { limbs, balls, j, fingers: limbs.filter(l => l.f), eye: { p: at(0.07, 0.03), f: look, u: hu0 } };
+    const toe = (a, d) => add(add(a, d, 0.185), [0, 1, 0], -0.052), j = { P, nk: add(P, T, B.SPINE), Lh, Lc, hc, hu: hu0, look, hipL, knL: knF, anL: anF, toeL: toe(anF, toeF), hipR, knR: knB, anR: anB, toeR: toe(anB, toeB), shL, elL, wrL, haL, shR, elR, wrR, haR, barL: [-1, 0, 0], barR: [1, 0, 0] };
+    return { limbs, balls, j, grip: max(tow, 0.8 * tuck, 0.12), fingers: [], eye: { p: at(0.07, 0.03), f: look, u: hu0 } };
   }
 
   // Goofy: right foot forward, facing the other way. The same pose seen in a mirror.
@@ -165,7 +166,7 @@
     const H = Array.isArray(o.handle) ? [-o.handle[0], o.handle[1], o.handle[2]] : undefined;
     const q = pose(Object.assign({}, r, { ph: -num(r && r.ph, 0), lw: -num(r && r.lw, 0) }), Object.assign({}, o, { handle: H })), done = new Set();
     const flip = v => { if (!done.has(v)) { done.add(v); v[0] = -v[0]; } };
-    const j = root.Foil ? root.Foil.body.mirror(q.j) : require('./body.js').mirror(q.j); q.j = j;
+    const j = root.Foil ? root.Foil.people.mirror(q.j) : require('./people.js').mirror(q.j); q.j = j;
     for (const l of q.limbs) { flip(l.a); flip(l.b); } for (const b of q.balls) flip(b.p); for (const k of ['p', 'f', 'u']) flip(q.eye[k]);
     return q;
   }
@@ -184,8 +185,16 @@
     }
     limbs.push(limb([0.15, ch[1] + 0.05, 0.27], [-0.15, ch[1] + 0.05, 0.27], 0.07, 0.07, INK2), limb([0, ch[1] + 0.05, 0.32], nk, 0.06, 0.055, SKIN2));
     limbs.push(limb([0, hd[1] - 0.05, hd[2] + 0.03], [0, hd[1] + 0.01, hd[2] + 0.02], 0.062, 0.09, SKIN), limb([0, hd[1] + 0.06, hd[2] - 0.02], [0, hd[1] + 0.02, hd[2] - 0.07], 0.094, 0.09, HAIR), limb([0.05, hd[1] + 0.02, hd[2] + 0.10], [-0.05, hd[1] + 0.02, hd[2] + 0.10], 0.024, 0.024, [0.045, 0.06, 0.07]));
-    jo.P = [0, hip[1], hip[2]]; jo.nk = [0, 0.21 + b, 0.19]; jo.hc = [0, 0.33 + b, 0.33]; return { limbs, balls, j: jo, fingers: [] };
+    jo.P = [0, hip[1], hip[2]]; jo.nk = [0, 0.21 + b, 0.19]; jo.hc = [0, 0.33 + b, 0.33]; jo.barL = [-1, 0, 0]; jo.barR = [1, 0, 0]; return { limbs, balls, j: jo, grip: 1, fingers: [] };
   }
-  const API = { pose: stance, prone, BONES: B };
+  // Muscles are springs: arms and shoulders swing after the board rolls, knees soak up a bump and rebound, and the eyes go into the turn first.
+  // s keeps the springs between frames. Gives the pose its lag, dip and lead.
+  function loosen(s, r, dt) {
+    const ph = num(r.ph, 0), load = clamp(num(r.load, 1), 0, 2.6), lw = clamp(num(r.lw, 0), -1, 1); if (s.ph === undefined || dt > 0.25) Object.assign(s, { ph, phv: 0, k: load, kv: 0, lw, lead: 0 });
+    for (let n = Math.ceil(dt / 0.008), h = n ? dt / n : 0; n > 0; n--) { s.phv += ((ph - s.ph) * 190 - s.phv * 13) * h; s.ph += s.phv * h; s.kv += ((load - s.k) * 260 - s.kv * 14) * h; s.k += s.kv * h; }
+    if (dt > 0) { const v = clamp((lw - s.lw) / dt, -4, 4); s.lead += (clamp(v * 0.22, -0.6, 0.6) - s.lead) * (1 - Math.exp(-dt * 9)); s.lw = lw; }
+    return { lag: clamp(ph - s.ph, -0.35, 0.35), dip: clamp(s.k - 1 + 0.05 * s.kv, -0.9, 0.9), lead: s.lead };
+  }
+  const API = { pose: stance, prone, loosen, BONES: B };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).rider = API;
 })(typeof window !== 'undefined' ? window : globalThis);
