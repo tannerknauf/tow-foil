@@ -17,36 +17,38 @@ WaveP waveParts(vec2 xz, float t) {
   int id = int(mod(floor(a / ${f(W.L)}), ${f(N)}) + 0.5);
   vec4 w4 = WT[id];
   float A = w4.x;
-  float hol = w4.z;
   float ph = WPH[id];
   float s0 = mod(a, ${f(W.L)}) - ${f(W.L / 2)};
-  float zp = mod(xz.y - s0 + ${f(W.P / 2)}, ${f(W.P)}) - ${f(W.P / 2)};
+  float zp = xz.y - s0;
   float s = s0 + WK * (0.55 * sin(xz.x * 0.021 / WK + ph * 1.7) + 0.28 * sin(xz.x * 0.047 / WK + ph * 3.1));
-  float xr = mod(xz.x - w4.y + ${f(W.XP / 2)}, ${f(W.XP)}) - ${f(W.XP / 2)};
+  float xr = xz.x - w4.y;
   float dx = abs(xr);
   float mn = ${W.both ? '1.0' : 'xr < 0.0 ? 1.0 : 0.0'};
   float V = mix(${f(W.PEEL2)}, ${f(W.PEEL)}, mn) * w4.w;
   float lim = mix(${f(W.LIM2)}, 10000.0, mn);
   float grow = smoothstep(${f(-250 * k)}, ${f(-30 * k)}, zp) * (1.0 - smoothstep(${f(230 * k)}, ${f(310 * k)}, zp));
-  float run = clamp(zp - ${f(W.B0)}, 0.0, ${f(315 * k)}) / ${f(W.C)};
+  float run = clamp(zp - ${f(W.B0)}, 0.0, ${f(445 * k)}) / ${f(W.C)};
   float d = dx - run * V;
   float hold = exp(-(dx / lim) * (dx / lim));
   float dn = max(d, 0.0) / ${f(W.SH)};
   float sh = hold / (1.0 + dn * dn * (0.9 + 1.3 * dn));
-  float on = smoothstep(0.35, 0.62, hold) * (1.0 - smoothstep(${f(250 * k)}, ${f(305 * k)}, zp));
+  float on = smoothstep(0.35, 0.62, hold);
+  float hol = w4.z * (1.0 - smoothstep(${f(200 * k)}, ${f(290 * k)}, zp));
   float br = smoothstep(${f(W.B0 - 1)}, ${f(W.B0 + 5 * k)}, zp) * on;
   float bump = 1.0 + ${f(W.lump)} * (0.7 * sin(xz.x * 0.031 / WK + ph) + 0.3 * sin(xz.x * 0.067 / WK + 2.0 * ph));
   float H1 = A * (${f(W.H0)} + ${f(W.H1)} * sh * grow) * bump;
   float e = (1.0 - smoothstep(0.0, 26.0 * WK, d)) * smoothstep(${f(W.B0 - 42 * k)}, ${f(W.B0 + 3 * k)}, zp) * on * smoothstep(0.25, 0.8, grow);
   float age = max(-d, 0.0) / V;
-  float q = br * age / sqrt(0.19 * H1);
+  float gone = smoothstep(${f(W.B0 - 1)}, ${f(W.B0 + 5 * k)}, zp) * age / sqrt(0.19 * H1);
+  float q = gone * smoothstep(0.6, 1.0, on);
   float q2 = 0.8 + 1.7 * hol;
-  float c = smoothstep(q2, q2 + 0.9, q);
+  float tail = 4.0 * (s - s0);
+  float c = max(smoothstep(q2, q2 + 0.9, gone) * on, smoothstep(${f(W.ZS - 36 * k)}, ${f(W.ZS - 17 * k)}, zp + tail));
   float old = smoothstep(1.0, 15.0, age / ${f(Math.sqrt(k))});
   float X = xz.x / WK;
   float Z = zp / WK;
   s = s + WK * c * (0.9 * sin(0.09 * X - 0.018 * Z + 3.0 * ph) + 0.5 * sin(0.22 * X + 0.045 * Z + ph) + 0.25 * sin(0.53 * X - 0.08 * Z));
-  float H = H1 * mix(1.0, 0.66, c) * mix(1.0, 0.52, old) * (1.0 + c * (0.24 * sin(0.058 * X + 0.021 * Z + 2.3 * ph) + 0.12 * sin(0.143 * X - 0.04 * Z + 4.1 * ph) + 0.07 * sin(0.37 * X + 0.07 * Z)));
+  float H = H1 * (1.0 - smoothstep(${f(W.ZS - 26 * k)}, ${f(W.ZS + 9 * k)}, zp)) * mix(1.0, 0.66, c) * mix(1.0, 0.52, old) * (1.0 - 0.42 * old * smoothstep(${f(200 * k)}, ${f(310 * k)}, zp)) * (1.0 + c * (0.24 * sin(0.058 * X + 0.021 * Z + 2.3 * ph) + 0.12 * sin(0.143 * X - 0.04 * Z + 4.1 * ph) + 0.07 * sin(0.37 * X + 0.07 * Z)));
   float sg = sh * grow;
   float wf = mix(14.0 * WK, ${f(W.WF)} * WK * pow(A, 0.4), sg);
   float wb = mix(15.0, 11.0, sg) * WK;
@@ -67,7 +69,16 @@ float waveProf(WaveP p, float s) {
   return s <= 0.0 ? back : frnt;
 }
 float waveLull(vec2 xz, float t) {
-  return ${W.SEA.map(q => `${f(q[3])} * sin(${q[0].toFixed(5)} * xz.x + ${q[1].toFixed(5)} * xz.y - ${q[2].toFixed(9)} * t)`).join(' + ')};
+  return (${W.SEA.map(q => `${f(q[3])} * sin(${q[0].toFixed(5)} * xz.x + ${q[1].toFixed(5)} * xz.y - ${q[2].toFixed(9)} * t)`).join(' + ')}) * (1.0 - 0.9 * smoothstep(${f(W.ZS - 90 * k)}, ${f(W.ZS)}, xz.y));
+}
+// The waterline and the ground, as in physics.js
+float shoreZ(float x) {
+  float o = max(0.0, abs(x) - 700.0);
+  return ${f(W.ZS)} + 3.2 * sin(x * 0.021 + 0.7) + 1.3 * sin(x * 0.083 + 2.1) - 0.00008 * o * o;
+}
+float groundY(vec2 xz) {
+  float q = xz.y - shoreZ(xz.x);
+  return q < 0.0 ? ${f(-W.D)} * (1.0 - exp(0.055 * q / ${f(W.D)})) : 3.2 * (1.0 - exp(-0.024 * q));
 }
 float waveH(vec2 xz, float t) {
   WaveP p = waveParts(xz, t);
@@ -90,11 +101,12 @@ float waveFoam(vec2 xz, float t) {
 }
 // Which way the water faces at xz, where p = waveParts(xz, t). Across the wave only s changes, so one more look at the wave, along it, is all it takes.
 vec3 waveN(WaveP p, vec2 xz, float t) {
+  float calm = 1.0 - 0.9 * smoothstep(${f(W.ZS - 90 * k)}, ${f(W.ZS)}, xz.y);
   const float e = 0.15;
   WaveP a = waveParts(vec2(xz.x + e, xz.y), t);
   float dx = (waveProf(a, a.s) - waveProf(p, p.s)) / e;
   float dz = (waveProf(p, p.s + e) - waveProf(p, p.s - e)) / (2.0 * e);
-  ${W.SEA.map(q => `{ float c = ${f(q[3])} * cos(${q[0].toFixed(5)} * xz.x + ${q[1].toFixed(5)} * xz.y - ${q[2].toFixed(9)} * t); dx += ${q[0].toFixed(5)} * c; dz += ${q[1].toFixed(5)} * c; }`).join('\n  ')}
+  ${W.SEA.map(q => `{ float c = calm * ${f(q[3])} * cos(${q[0].toFixed(5)} * xz.x + ${q[1].toFixed(5)} * xz.y - ${q[2].toFixed(9)} * t); dx += ${q[0].toFixed(5)} * c; dz += ${q[1].toFixed(5)} * c; }`).join('\n  ')}
   return normalize(vec3(-dx, 1.0, -dz));
 }
 float foldBack(WaveP p) { return 5.0 * WK + 1.2 * p.H; }              // how much of the back and the front the folded surface covers
@@ -132,7 +144,7 @@ vec3 waveFold(WaveP p, float x, float v, float cz, float t, out vec4 m) {       
   }
   // whitewater is lumps of foam tumbling over each other, not a smooth hill
   float fade = smoothstep(-${D0}.0 * WK, -${D0 - 14}.0 * WK, p.d) * (v < 1.0 ? smoothstep(0.0, 0.7, v) : v > 3.0 ? 1.0 - smoothstep(0.7, 0.95, v - 3.0) : 1.0);
-  float amp = foam * fade * (0.17 * p.H + 0.20) * smoothstep(0.35, 0.8, max(p.c, step(3.0, v) * smoothstep(0.8, 1.0, p.q))), sc = 1.0 / (0.8 + 0.24 * p.H);
+  float amp = foam * fade * (1.0 - smoothstep(230.0 * WK, 300.0 * WK, p.zp)) * (0.17 * p.H + 0.20) * smoothstep(0.35, 0.8, max(p.c, step(3.0, v) * smoothstep(0.8, 1.0, p.q))), sc = 1.0 / (0.8 + 0.24 * p.H);
   if (amp > 0.001) {
     float roll = 1.2 * t * sqrt(p.H + 0.5), a = (s > 0.0 ? s - y : s + y - 2.0 * p.H);                      // distance down the front of the bore: it tumbles down it
     float n1 = foldNoise(vec2(x, a - roll) * sc + p.ph * 9.0), n2 = foldNoise(vec2(x * 0.38 + 31.0, a * 0.45 - roll * 0.35) * sc), n3 = foldNoise(vec2(x + 5.0, a - 1.4 * roll) * sc * 2.6);

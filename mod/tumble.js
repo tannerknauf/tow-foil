@@ -56,7 +56,7 @@
     sink:  { f: -.35, s: .5, up: .3,  spin: 1.0, keep: .7,  bk: 1,   bu: .2,  bth: .2 },
   };
   const kindOf = why => { const w = String(why || '').toLowerCase();
-    return /rolled the ski/.test(w) ? 'foam' : /ski landed/.test(w) ? 'rope' : /lip|barrel/.test(w) ? 'lip' : /breach|nose first/.test(w) ? 'face' : /nose high/.test(w) ? 'back' : /all the way|spun|off balance|landed/.test(w) ? 'twist' : /boat/.test(w) ? 'back' : /whip|yank|rope/.test(w) ? 'rope' : /edge/.test(w) ? 'edge' : /tipped|side|turned/.test(w) ? 'side' : /high|back/.test(w) ? 'back'
+    return /rolled the ski/.test(w) ? 'foam' : /lip|barrel/.test(w) ? 'lip' : /breach|nose first/.test(w) ? 'face' : /nose high/.test(w) ? 'back' : /all the way|spun|off balance|landed/.test(w) ? 'twist' : /boat/.test(w) ? 'back' : /whip|yank|rope/.test(w) ? 'rope' : /edge/.test(w) ? 'edge' : /tipped|side|turned/.test(w) ? 'side' : /high|back/.test(w) ? 'back'
       : /slow|ran out|sank/.test(w) ? 'sink' : /launch|bump/.test(w) ? 'bump' : /whitewater|foam/.test(w) ? 'foam' : 'nose'; };
 
   // o.suit: [r,g,b] of the wetsuit panel, coral if left out

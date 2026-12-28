@@ -10,7 +10,8 @@
 
   /* ---------- the wave ----------
      It walks in as a soft swell, stands up over the reef, goes steep and hollow, throws its lip, runs as a barrel, then falls in on
-     itself and rolls on as whitewater. The break starts at a peak and peels along the crest, so every stage can be seen at once:
+     itself and rolls on as whitewater, smaller and smaller, until it runs up the beach. There is one reef and one beach: z = 0 is on the
+     reef, z = W.ZS is the waterline. The break starts at a peak and peels along the crest, so every stage can be seen at once:
      ahead of the break it is still a clean wall, at the break the lip is in the air, behind it the tube, and behind that the foam.
      mod/waveglsl.js holds the same formulas in GLSL; glsltest.js checks that they agree. */
   const SPOTS = {
@@ -30,7 +31,7 @@
   function setSpot(id) {
     const q = SPOTS[id] ? id : 'napali', o = SPOTS[q], k = o.L / 90;
     for (const n in W) delete W[n];
-    Object.assign(W, o, { id: q, k: r4(k), P: 8 * o.L, XP: Math.round(660 * k), B0: -45 * k, HS: 1 });
+    Object.assign(W, o, { id: q, k: r4(k), B0: -45 * k, ZS: 400 * k, HS: 1 });
     for (let i = 0; i < NW; i++) {
       const u = n => rnd(i * 7 + n, o.seed), big = SETS[i] === '1';
       SIZE[i] = r4(big ? mix(1.2, o.high, u(1)) : mix(o.low, 1.02, u(1))); BROAD[i] = r4(SIZE[i] ** 0.4);
@@ -46,27 +47,27 @@
   const waveId = (z, t) => mod(floor((z - W.C * t + W.L / 2) / W.L), NW);
 
   function parts(x, z, t) {
-    const id = waveId(z, t), k = W.k, A = SIZE[id], hol = HOL[id], ph = PH[id];
+    const id = waveId(z, t), k = W.k, A = SIZE[id], ph = PH[id];
     const s0 = mod(z - W.C * t + W.L / 2, W.L) - W.L / 2;
-    const zp = mod(z - s0 + W.P / 2, W.P) - W.P / 2;               // where this crest is on the reef
+    const zp = z - s0;                                              // where this crest is: 0 on the reef, W.ZS at the beach
     const s = s0 + k * (0.55 * sin(x * 0.021 / k + ph * 1.7) + 0.28 * sin(x * 0.047 / k + ph * 3.1));      // metres in front of the crest, which is never quite straight
-    const xr = mod(x - OFF[id] + W.XP / 2, W.XP) - W.XP / 2, dx = abs(xr), main = W.both || xr < 0;
+    const xr = x - OFF[id], dx = abs(xr), main = W.both || xr < 0;
     const V = (main ? W.PEEL : W.PEEL2) * FAST[id], lim = main ? 1e4 : W.LIM2;
     const grow = step(-250 * k, -30 * k, zp) * (1 - step(230 * k, 310 * k, zp));
-    const run = clamp(zp - W.B0, 0, 315 * k) / W.C;                 // seconds since this wave first broke
+    const run = clamp(zp - W.B0, 0, 445 * k) / W.C;                 // seconds since this wave first broke
     const d = dx - run * V, hold = exp(-(dx / lim) * (dx / lim));   // + is ahead of the break
     const dn = max(d, 0) / W.SH, sh = hold / (1 + dn * dn * (0.9 + 1.3 * dn));                   // the shoulder tapers off slowly, the way a real wall does
-    const on = step(0.35, 0.62, hold) * (1 - step(250 * k, 305 * k, zp));
+    const on = step(0.35, 0.62, hold), hol = HOL[id] * (1 - step(200 * k, 290 * k, zp));      // past the reef there is nothing to make it throw, so it only crumbles
     const br = step(W.B0 - 1, W.B0 + 5 * k, zp) * on;
     const bump = 1 + W.lump * (0.7 * sin(x * 0.031 / k + ph) + 0.3 * sin(x * 0.067 / k + 2 * ph));
     const H1 = A * (W.H0 + W.H1 * sh * grow) * bump;
     const e = step(26 * k, 0, d) * step(W.B0 - 42 * k, W.B0 + 3 * k, zp) * on * step(0.25, 0.8, grow);   // how far it has steepened
     const age = d < 0 ? -d / V : 0, T = sqrt(0.19 * H1);            // seconds since the lip let go here; seconds it takes to land
-    const q = br * age / T, q2 = 0.8 + 1.7 * hol;                   // 0 lets go, 1 lands, q2 the tube falls in
-    const c = step(q2, q2 + 0.9, q), old = step(1, 15, age / sqrt(k));
+    const gone = step(W.B0 - 1, W.B0 + 5 * k, zp) * age / T, q = gone * step(0.6, 1, on), q2 = 0.8 + 1.7 * hol;                   // 0 lets go, 1 lands, q2 the tube falls in
+    const tail = 4 * (s - s0), c = max(step(q2, q2 + 0.9, gone) * on, step(W.ZS - 36 * k, W.ZS - 17 * k, zp + tail)), old = step(1, 15, age / sqrt(k));
     // whitewater is ragged: it surges ahead in places and lags in others, and it has low spots, which move along as it comes in
     const X = x / k, Z = zp / k, surge = c * (0.9 * sin(0.09 * X - 0.018 * Z + 3 * ph) + 0.5 * sin(0.22 * X + 0.045 * Z + ph) + 0.25 * sin(0.53 * X - 0.08 * Z));
-    const H = H1 * mix(1, 0.66, c) * mix(1, 0.52, old) * (1 + c * (0.24 * sin(0.058 * X + 0.021 * Z + 2.3 * ph) + 0.12 * sin(0.143 * X - 0.04 * Z + 4.1 * ph) + 0.07 * sin(0.37 * X + 0.07 * Z)));
+    const H = H1 * (1 - step(W.ZS - 26 * k, W.ZS + 9 * k, zp)) * mix(1, 0.66, c) * mix(1, 0.52, old) * (1 - 0.42 * old * step(200 * k, 310 * k, zp)) * (1 + c * (0.24 * sin(0.058 * X + 0.021 * Z + 2.3 * ph) + 0.12 * sin(0.143 * X - 0.04 * Z + 4.1 * ph) + 0.07 * sin(0.37 * X + 0.07 * Z)));
     const wf = mix(14 * k, W.WF * k * BROAD[id], sh * grow), wb = mix(15, 11, sh * grow) * k;
     const w = H1 * mix(2.5, 1.12 - 0.22 * hol, e);                  // foot of the face
     return { s: s + k * surge, zp, grow, br, d, sh, H, wf, wb, id, A, e, q, q2, c, w, hol, age, T, old, inF: c };
@@ -81,7 +82,11 @@
     const dip = 0.1 * mix(exp(-qa * qa), exp(-qb * qb), p.e) * (1 - p.c);
     return p.H * (mix(mix(soft, wall, p.e), bore, p.c) - dip) * edge;
   }
-  const lull = (x, z, t) => { let y = 0; for (const s of W.SEA) y += s[3] * sin(s[0] * x + s[1] * z - s[2] * t); return y; };
+  const lull = (x, z, t) => { let y = 0; for (const s of W.SEA) y += s[3] * sin(s[0] * x + s[1] * z - s[2] * t); return y * (1 - 0.9 * step(W.ZS - 90 * W.k, W.ZS, z)); };
+  // The ground: where the waterline runs (a long bay, with small scallops in the sand), and how high the sand or the seabed is.
+  const shoreZ = x => { const f = max(0, abs(x) - 700); return W.ZS + 3.2 * sin(x * 0.021 + 0.7) + 1.3 * sin(x * 0.083 + 2.1) - 0.00008 * f * f; };
+  const ground = (x, z) => { const q = z - shoreZ(x); return q < 0 ? -W.D * (1 - exp(0.055 * q / W.D)) : 3.2 * (1 - exp(-0.024 * q)); };
+  const floor2 = (x, z, t) => { const h = height(x, z, t); return z > W.ZS - 40 || abs(x) > 700 ? max(h, ground(x, z) + 0.05) : h; };      // water, or sand where there is none
   const height = (x, z, t) => { const p = parts(x, z, t); return prof(p, p.s) + lull(x, z, t); };
   // The lip leaves the crest level and falls like anything else thrown: how far out it lands, and how thick it is where it leaves
   const reach = p => (0.36 + 0.80 * p.hol) * p.H, thick = p => p.H * (0.10 + 0.13 * p.hol);
@@ -264,79 +269,92 @@
   }
 
   /* ---------- jet ski ---------- */
-  const S = { M: 400, THRUST: 7600, TURN: 1, TAIL: 1.3, PLOW: 1, DRAG: 1, JERK: 0.5, REST: 1.4, WAKE: 0, REACH: 3.4 };       // DRAG: how hard the hull is to push, JERK: how much the rope snatches at his hands, REST: how fast they recover, WAKE: how much its wake bounces him, REACH: how near he must be to grab the sled
+  const S = { M: 400, THRUST: 7600, TURN: 1, TAIL: 1.3, PLOW: 1, DRAG: 1, JERK: 0.5, REST: 1.4, WAKE: 0, REACH: 3.4, FLIP: 4.6, POP: 0.6, TIE: 0.75, MID: 0.45 };       // DRAG: how hard the hull is to push, JERK: how much the rope snatches at his hands, REST: how fast they recover, WAKE: how much its wake bounces him, REACH: how near he must be to grab the sled
         // TURN: how sharply it steers, TAIL: how far back the rope is tied, PLOW: how well it holds its own in whitewater
+        // FLIP: how fast he can throw it round in the air (rad/s), POP: the extra spring he gets out of it, TIE: height of the rope, MID: its middle, where it turns about
   const SKI0 = Object.freeze({ ...S });
   const setSki = o => { Object.assign(S, SKI0, o); GRAB.near = S.REACH; GRAB.V = 5 * S.REACH / 3.4; };
   // The hull floats on four places: bow, stern and both sides. Whatever the water does under each of them pitches, rolls and throws it.
   function newSki(x, z, psi, t) {
-    return { x, z, y: height(x, z, t), vx: 0, vy: 0, vz: 0, psi, rate: 0, thr: 0, steer: 0, st: 0, pit: 0, rol: 0, pv: 0, rv: 0, V: 0, air: 0, wash: 0, flip: null, slam: 0, fly: null, arrows: null };
+    return { x, z, y: height(x, z, t), vx: 0, vy: 0, vz: 0, psi, rate: 0, thr: 0, steer: 0, st: 0, pit: 0, rol: 0, pv: 0, rv: 0, V: 0, air: 0, wash: 0, flip: null, slam: 0, trick: null, did: null, leapt: 0, leapTop: 0, wasAir: 0, tossed: false, back: 0, inWhite: 0 };
   }
   const PADS = [[0, 1.25], [0, -1.25], [0.46, -0.1], [-0.46, -0.1]], KH = 9200, CH = 1250;      // [right, forward] metres; springs and dampers of the water
   function stepSki(k, dt, t, ext, load) {
     if (k.flip) return rolled(k, dt, t);
+    if (k.trick) return over(k, dt, t);
     const M = S.M + (load || 0), wa = water(k.x, k.z, t), s = sin(k.psi), c = cos(k.psi), sl = hypot(wa.hx, wa.hz), lim = sl > 1.5 ? 1.5 / sl : 1, hx = wa.hx * lim, hz = wa.hz * lim;
     k.st += (k.steer - k.st) * min(1, dt / 0.09);
+    const bed = k.z > W.ZS - 60 || abs(k.x) > 700 ? ground(k.x, k.z) : -9, sand = bed > -9 ? clamp((bed + 0.42 - wa.h) / 0.3, 0, 1) : 0; k.sand = sand;      // aground: 0 afloat .. 1 on the beach
     const ax = k.vx, az = k.vz - wa.u, vf = ax * s + az * c, vs = ax * -c + az * s, V = abs(vf);
     k.V = hypot(k.vx, k.vz);
     const sp = sin(k.pit), sr = sin(k.rol), rise = clamp(wa.ht + hx * k.vx + hz * k.vz, -14, 14); let up = 0, tp = 0, tr = 0, stern = 0, bow = 0;
     for (let i = 0; i < 4; i++) {
-      const [rt, fw] = PADS[i], h = height(k.x + s * fw - c * rt, k.z + c * fw + s * rt, t), dep = h - (k.y + fw * sp - rt * sr) + M * G / (4 * KH); if (dep <= 0) continue;
+      const [rt, fw] = PADS[i], h = floor2(k.x + s * fw - c * rt, k.z + c * fw + s * rt, t), dep = h - (k.y + fw * sp - rt * sr) + M * G / (4 * KH); if (dep <= 0) continue;
       const F = clamp(KH * dep - CH * (k.vy + fw * k.pv - rt * k.rv - rise), 0, k.vy - rise > 1.5 ? 4200 : 9500); up += F; tp += F * fw; tr -= F * rt; if (i === 0) bow = dep; if (i === 1) stern = dep;
     }
-    const wet = clamp(up / (0.45 * M * G), 0, 1), jet = clamp(stern / 0.10, 0, 1); k.air = 1 - wet; if (k.fly && wet > 0.12) { touchdown(k); if (k.flip) return; }
+    const wet = clamp(up / (0.45 * M * G), 0, 1), jet = clamp(stern / 0.10, 0, 1) * (1 - sand * step(-0.5, 0.3, c * Math.sign(k.thr))); k.air = 1 - wet;      // on the sand only the way back to the water works
     const T = S.THRUST * k.thr * jet * (1 - 0.35 * k.wash);
     const Df = S.DRAG * (28 * V + 24 * V * V + 170 * V * exp(-(((V - 3) / 1.6) ** 2))) * Math.sign(vf) * wet;     // includes the hump before planing
     const Dl = (1300 + 950 * V) * vs * wet, dig = min(max(0, bow - 0.50) * V * V * 70, 0.7 * M * G), lift = min(up, 1.9 * M * G);      // bury the bow at speed and it slows like a shovel, but never stops dead
     let X = (T - Df - dig) * s - Dl * -c - lift * hx * 0.80, Z = (T - Df - dig) * c - Dl * s - lift * hz * 0.80, Y = up - M * G;
     if (ext) { X += ext.x; Z += ext.z; }
+    if (sand > 0) { X -= 6 * sand * M * k.vx; Z -= M * sand * (5 * k.vz + 3.5); }      // the hull digs in, and the backwash draws it off again
     k.vx += X / M * dt; k.vy += Y / M * dt; k.vz += Z / M * dt; const cap = min(7.2, 1.5 + 0.55 * k.V); if (k.vy > cap) k.vy = cap;      // no wave throws it higher than its own speed can
     k.x += k.vx * dt; k.y += k.vy * dt; k.z += k.vz * dt;
     // The hull planes: however steep the face, it rides up the surface instead of going in. Whatever climb it has at the top is what it takes off with.
-    { const top = height(k.x, k.z, t), deep = top - 0.16 - k.y; if (deep > 0) { k.y += deep; k.vy = max(k.vy, min(rise, cap)); k.skim = 0.12; } else k.skim = max(0, (k.skim || 0) - dt); }
+    { const top = floor2(k.x, k.z, t), deep = top - 0.16 - k.y; if (deep > 0) { k.y += deep; k.vy = max(k.vy, min(rise, cap)); k.skim = 0.12; } else k.skim = max(0, (k.skim || 0) - dt); }
     // it steers with its jet: off the gas it barely turns, and in the air not at all
-    const bite = S.TURN * (0.3 + 0.7 * min(1, abs(k.thr) * 2.2)) * clamp(V / 2.5, 0, 1) * jet, want = k.st * bite * min(1.7, 11.5 / max(V, 1));
-    k.rate += (want - k.rate) * min(1, dt / 0.13) * (0.06 + 0.94 * jet); k.psi -= k.rate * dt;
+    const bite = max(S.TURN * (0.3 + 0.7 * min(1, abs(k.thr) * 2.2)) * clamp(V / 2.5, 0, 1) * jet, 0.55 * sand), want = k.st * bite * min(1.7, 11.5 / max(V, 1));
+    k.rate += (want - k.rate) * min(1, dt / 0.13) * (0.06 + 0.94 * max(jet, sand)); k.psi -= k.rate * dt;
     // squat on the way up to planing, lean into turns, and the driver's own balance in the air
     const Ip = M * 0.78, Ir = M * 0.16, trim = 0.13 * exp(-(((V - 3.2) / 2) ** 2)) * (0.3 + max(0, k.thr)) + 0.03 + 0.05 * max(0, k.thr), lean = clamp(k.rate * V * 0.058, -0.58, 0.58);        // he throws his weight into the turn
     k.pv += (tp + 2 * KH * 1.56 * trim * wet - 260 * k.pv - (1 - wet) * M * (1.1 * k.pit + 0.7 * k.pv)) / Ip * dt; k.rv += (tr * 0.4 / Ir + wet * (1 - 0.55 * k.wash) * (46 * (lean - Math.atan(clamp(-hx * c + hz * s, -1.2, 1.2)) * 0.9 - k.rol) - 9 * k.rv) - (1 - wet) * (3.2 * k.rol + 1.9 * k.rv)) * dt;
-    k.pv = clamp(k.pv, -5, 5); k.rv = clamp(k.rv, -7, 7); k.pit = clamp(k.pit + k.pv * dt, -1.35, 1.45); if (!k.inWhite && k.pit > 1.05) { k.pit = 1.05; k.pv = min(k.pv, 0); }      // on clean water the driver leans over the bars and keeps the nose from going over k.rol += k.rv * dt;
+    k.pv = clamp(k.pv, -5, 5); k.rv = clamp(k.rv, -7, 7); k.pit = clamp(k.pit + k.pv * dt, -1.35, 1.45); if (!k.inWhite && k.pit > 1.05) { k.pit = 1.05; k.pv = min(k.pv, 0); }      // on clean water the driver leans over the bars and keeps the nose from going over
+    k.rol += k.rv * dt;
     // a hard landing: how hard, for the splash and the camera
     k.slam = k.wasAir > 0.22 && wet > 0.5 ? clamp((-k.vyAir - 1.5) / 5, 0, 1) : 0; if (wet < 0.1) { k.wasAir = (k.wasAir || 0) + dt; k.vyAir = k.vy - rise; } else if (wet > 0.5) k.wasAir = 0;
+    if (wet > 0.3) { const n = k.left || (k.left = {}); n.along = hx * s + hz * c; n.across = -hx * c + hz * s; n.rate = k.rate; k.tossed = false; if (k.leapt > 0.75) k.did = { id: 'jump', turns: 0, t: k.leapt, top: k.leapTop, clean: abs(k.rol) < 0.4 }; k.leapt = k.leapTop = 0; }
+    else if (wet < 0.05) { k.leapt = (k.leapt || 0) + dt; k.leapTop = max(k.leapTop || 0, k.y - wa.h); toss(k, t); }
   }
 
-  /* ---------- tricks on the ski ----------
-     Off a wave the jet bites on nothing, so in the air the arrows turn the ski itself: hold left or right to spin, down to go over backwards, up to
-     go over forwards. Let go and the driver brings it back round to straight. Down in time and straight, he rides on; sideways or upside down, it rolls. */
-  const TRICK = { SPIN: 8.2, FLIP: 7.4, PUSH: 7, STOP: 8.5, SIDE: 1.25, OVER: 0.95, EYE: 0.25, H: 0.55 };      // turn rates (rad/s), how fast they build, how fast it straightens, how crooked it may land, how long before landing he straightens up anyway, height of its middle
-  const wrapA = a => atan2(sin(a), cos(a)), turnOf = (a, w) => 2 * Math.PI * Math.round((a + w * 0.16) / (2 * Math.PI));
-  function stunt(k, dt, t, st, u) {
-    if (k.flip) { if (k.fly) k.flip.tw = wrapA(k.fly.tw); k.fly = k.arrows = null; return false; }
-    const up = k.wasAir > 0.06 && k.air > 0.9; if (!up && !k.fly) { k.arrows = null; return false; }
-    // what was already held when it took off is steering and gas. The turn becomes a spin if there is time for one; the gas has to be let go first
-    const A = k.arrows || (k.arrows = { st: Math.sign(st), u: u > 0 ? 1 : 0 }); if (abs(st) < 0.1 || Math.sign(st) !== A.st) A.st = 0; if (abs(u) < 0.1 || Math.sign(u) !== A.u) A.u = 0;
-    let left = 0; if (k.air > 0.5) {
-      const wa = water(k.x, k.z, t), v = k.vy - clamp(wa.ht + wa.hx * k.vx + wa.hz * k.vz, -14, 14); left = (v + sqrt(v * v + 2 * G * max(0, k.y - wa.h))) / G;      // seconds until it is down again, near enough
-      if (up && !k.fly && ((abs(st) > 0.3 && left > (A.st ? 0.8 : 0.35)) || (abs(u) > 0.3 && !A.u && left > 0.6))) k.fly = { tw: 0, wv: 0, tf: 0, fv: 0 };
+  /* ---------- the ski in the air ----------
+     Pull back (the Down key) as it leaves the wave and he throws it round. Which way it goes is settled by how it left the water: nose first up
+     the face it goes over backwards, slanting across the face it rolls over sideways, and out of a turn it spins flat. In between is a mix. */
+  function toss(k, t) {
+    if (!k.free2 || k.tossed || !(k.back > 0) || (k.wasAir || 0) > 0.32) return;
+    const c = [k.x, k.y + S.MID, k.z], long = fallTime(k, c, t) + S.POP / G; if (long < 0.62 || k.vy < 0.8 || k.free2 === 2 && (long < 1 || k.press > k.wasAir + 0.05)) return;      // on the way to a pick-up only a fresh pull in a proper jump counts, so braking never throws it over
+    const s = sin(k.psi), q = cos(k.psi), l = k.left || { along: 0.4, across: 0, rate: 0 }, turn = clamp(l.rate / 0.75, -1, 1), slant = clamp(l.across / (abs(l.along) + abs(l.across) + 0.05) * 1.7, -1, 1);
+    // about: across the hull for a flip, upright for a spin, along the hull for a roll
+    let yaw = step(0.35, 0.9, abs(turn)) * Math.sign(turn), rol = -step(0.45, 0.85, abs(slant)) * Math.sign(slant) * (1 - 0.7 * abs(yaw)), pit = max(0, 1 - 0.75 * abs(yaw) - abs(rol)); const n = hypot(yaw, rol, pit) || 1; yaw /= n; rol /= n; pit /= n;
+    const id = abs(yaw) > 0.8 ? 'spin' : abs(rol) > 0.75 ? 'roll' : pit > 0.8 ? 'flip' : 'cork';
+    k.vy += S.POP; k.tossed = true;
+    k.trick = { t: 0, id, k: [-q * pit + s * rol, -yaw, s * pit + q * rol], ang: 0, w: 0, turns: 1, psi: k.psi, th: k.pit, ph: k.rol, go: atan2(k.vx, k.vz), face: k.psi, c, y0: k.y, top: 0, u: 0, base: height(k.x, k.z, t) };
+  }
+  const fallTime = (k, c, t) => { let T = 0.6; for (let i = 0; i < 4; i++) { const d = c[1] - S.MID - height(c[0] + k.vx * T, c[2] + k.vz * T, t + T); T = max(0.02, (k.vy + sqrt(max(0, k.vy * k.vy + 2 * G * d))) / G); } return T; };      // seconds until it meets the water ahead of it
+  function over(k, dt, t) {
+    const A = k.trick, c = A.c, full = 2 * Math.PI; A.t += dt; k.air = 1; k.slam = 0; k.rate *= 1 - 2 * dt;
+    k.vy -= G * dt; k.vx *= 1 - 0.03 * dt; k.vz *= 1 - 0.03 * dt; c[0] += k.vx * dt; c[1] += k.vy * dt; c[2] += k.vz * dt; k.V = hypot(k.vx, k.vz);
+    // pulling back tucks him in and it goes round faster; gas opens him out and slows it. He looks for the water and helps it round to meet it
+    if ((A.eye = (A.eye || 0) - dt) <= 0) { A.eye = 0.03; A.tl = fallTime(k, c, t); } else A.tl = max(0.02, A.tl - dt);
+    A.u += (clamp(k.pullIn || 0, -1, 1) - A.u) * min(1, dt / 0.09);
+    let left = full * A.turns - A.ang; if (A.id === 'flip' && k.pullIn > 0.5 && A.turns < 3 && left < 1.6 && A.tl > (left + full) / (S.FLIP * 1.16)) { A.turns++; left += full; }      // room for another
+    let want = S.FLIP * (1 + 0.16 * A.u - 0.3 * max(0, -A.u)); if (left < 2.6 || left / max(0.05, A.tl) < want) want = mix(want, clamp(left / max(0.05, A.tl - 0.05), -1.2, S.FLIP * 1.25), 0.8);
+    A.w += (want - A.w) * min(1, dt / 0.10); A.ang += A.w * dt;
+    const wa = water(c[0], c[2], t), slope = Math.atan(clamp(wa.hx * sin(A.face) + wa.hz * cos(A.face), -1.2, 1.2)), side = -Math.atan(clamp(-wa.hx * cos(A.face) + wa.hz * sin(A.face), -1, 1));
+    A.th += (0.7 * slope + 0.06 - A.th) * min(1, dt / 0.35); A.ph += (0.5 * side - A.ph) * min(1, dt / 0.35);
+    const b = axes(A.psi, A.th, A.ph), f = turnBy(b.f, A.k, A.ang), u = turnBy(b.u, A.k, A.ang);
+    k.pit = Math.asin(clamp(f[1], -1, 1)); k.psi = atan2(f[0], f[2]); { const sp = sin(k.psi), cp = cos(k.psi), st = sin(k.pit), ct = cos(k.pit); k.rol = atan2(-u[0] * cp + u[2] * sp, -u[0] * st * sp + u[1] * ct - u[2] * st * cp); }
+    k.x = c[0] - u[0] * S.MID; k.y = c[1] - u[1] * S.MID; k.z = c[2] - u[2] * S.MID; k.pv = k.rv = 0; k.wash *= 1 - dt; A.top = max(A.top, c[1] - S.MID - height(c[0], c[2], t));
+    // down again: hull first and pointing roughly the way it is going, it rides off; anything else and it is upside down
+    let deep = -9; for (const [rt, fw] of [[0, 1.25], [0, -1.25], [0.4, 0], [-0.4, 0]]) { const x = k.x + f[0] * fw, z = k.z + f[2] * fw; deep = max(deep, height(x, z, t) - (k.y + f[1] * fw)); } { const hx = c[0] + u[0] * 0.8, hz = c[2] + u[2] * 0.8; deep = max(deep, height(hx, hz, t) - (c[1] + u[1] * 0.8)); }
+    if (deep < 0.05 || A.t < 0.15) return;
+    const sl = 1 / hypot(1, wa.hx, wa.hz), up = (u[1] - u[0] * wa.hx - u[2] * wa.hz) * sl, nose = k.pit - slope, yaw = atan2(sin(k.psi - A.go), cos(k.psi - A.go)), miss = abs(left);
+    k.trick = null; k.wasAir = 0; k.vyAir = k.vy;
+    if (up > 0.62 && nose > -0.62 && nose < 0.85 && abs(yaw) < 1.1 && miss < 1.3) {
+      const clean = up > 0.86 && abs(yaw) < 0.45 && miss < 0.5; k.slam = clamp((-k.vy - 1) / 7, 0.2, 1); if (!clean) { k.vx *= 0.72; k.vz *= 0.72; }
+      k.leapt = 0; k.did = { id: A.id, turns: A.turns, t: A.t, top: A.top, clean }; k.free = max(k.free || 0, 0.7); k.pv = clamp(A.w * 0.12, -0.5, 0.5); return;
     }
-    const f = k.fly; if (!f) return false; if (left < TRICK.EYE) st = u = 0;      // he sees the water coming and straightens up by himself, as far as there is time to
-    const go = (a, w, want) => want ? [a, w + (want - w) * min(1, TRICK.PUSH * dt)] : [a, w + (TRICK.STOP * TRICK.STOP * (turnOf(a, w) - a) - 2 * TRICK.STOP * w) * dt];
-    let r = go(f.tw, f.wv, abs(st) > 0.3 ? -Math.sign(st) * TRICK.SPIN : 0); f.wv = clamp(r[1], -TRICK.SPIN, TRICK.SPIN); f.tw += f.wv * dt;
-    r = go(f.tf, f.fv, abs(u) > 0.3 && !A.u ? -Math.sign(u) * TRICK.FLIP : 0); f.fv = clamp(r[1], -TRICK.FLIP, TRICK.FLIP); f.tf += f.fv * dt;
-    return true;
-  }
-  // back on the water: straight enough and he rides on the way it points, otherwise over it goes
-  function touchdown(k) {
-    const f = k.fly, tw = wrapA(f.tw), tf = wrapA(f.tf); k.fly = k.arrows = null;
-    if (abs(tw) < TRICK.SIDE && abs(tf) < TRICK.OVER) { k.psi += tw; k.pit = clamp(k.pit + tf, -0.6, 0.8); k.pv = 0; return; }
-    const over = abs(tf) > Math.PI / 2, a = k.psi + tw, side = -k.vx * cos(a) + k.vz * sin(a); k.pit = clamp(over ? wrapA(Math.PI - tf) - k.pit : k.pit + tf, -1, 1); k.vx *= 0.6; k.vz *= 0.6;
-    k.flip = { t: over ? 0.75 : 0, how: 'side', dir: Math.sign(side) || 1, h: 1, tw: wrapA(tw + (over ? Math.PI : 0)), why: over ? 'The ski landed upside down' : abs(tf) > TRICK.OVER ? 'The ski landed on its end' : 'The ski landed sideways' };
-  }
-  // the ski as it looks right now, part way through a trick
-  function seen(k) {
-    const f = k.fly, F = k.flip, tw = f ? f.tw : F && F.tw ? F.tw * (1 - step(0.1, 1.1, F.up || 0)) : 0, tf = f ? f.tf : 0; if (!tw && !tf) return k;
-    const o = Object.create(k), H = TRICK.H, top = (a, p) => [-sin(p) * sin(a), cos(p), -sin(p) * cos(a)], a = top(k.psi, k.pit), b = top(k.psi + tw, k.pit + tf);
-    o.psi = k.psi + tw; o.pit = k.pit + tf; if (f) { o.x = k.x + H * (a[0] - b[0]); o.y = k.y + H * (a[1] - b[1]); o.z = k.z + H * (a[2] - b[2]); } return o;
+    k.flip = { t: 0, how: 'trick', dir: Math.sign(k.rol) || 1, h: 1, from: k.rol, id: A.id, why: miss > 1.0 && left > 0 ? 'short' : miss > 1.0 ? 'over' : abs(yaw) >= 1.1 ? 'side' : 'nose' };
   }
 
   /* ---------- the ski in the surf ----------
@@ -348,7 +366,7 @@
     const p = parts(x, z, t); return p.c > 0.35 && p.s > -0.8 && p.s < 1.25 * p.H + 0.9 ? p.H : p.q > 0.35 && p.c <= 0.35 && p.s > -0.3 && p.s < reach(p) * 1.15 && p.br > 0.5 ? p.H * 1.1 : 0;
   }
   function surf(k, dt, t) {
-    if (k.flip) return null; k.free = max(0, (k.free || 0) - dt); k.spared = max(0, (k.spared || 0) - dt); k.over = max(0, (k.over || 0) - dt);      // over: bouncing across the top of one it has got the better of
+    if (k.flip) return k.flip.t < dt && k.flip.how === 'trick' ? 'side' : null; if (k.trick) return null; k.free = max(0, (k.free || 0) - dt); k.spared = max(0, (k.spared || 0) - dt); k.over = max(0, (k.over || 0) - dt);      // over: bouncing across the top of one it has got the better of
     const h = whiteAt(k.x, k.z, t), p = parts(k.x, k.z, t), f = foamOf(p, p.s); k.wash += (clamp(f, 0, 1) - k.wash) * min(1, dt / 0.12); let hit = null;
     if (h > 0.30 && !k.inWhite && k.y < height(k.x, k.z, t) + 0.9) {
       const face = -cos(k.psi), u = -k.vz, can = plow(u); k.inWhite = 1; hit = 'shove';
@@ -371,18 +389,18 @@
   function rolled(k, dt, t) {
     const F = k.flip, h = height(k.x, k.z, t), f = foam(k.x, k.z, t); F.t += dt; k.thr = 0; k.rate *= 1 - 2 * dt; k.psi -= k.rate * dt; k.wash += (f - k.wash) * min(1, dt / 0.2); k.air = 0; k.slam = 0;
     const u = W.C * h / (W.D + h); k.vz += ((f > 0.25 ? 0.44 * W.C : u) - k.vz) * min(1, 1.4 * dt); k.vx *= 1 - 0.9 * dt; k.x += k.vx * dt; k.z += k.vz * dt; k.V = hypot(k.vx, k.vz);
-    if (F.up === undefined && F.t > 2.4 && (f < 0.25 && whiteAt(k.x, k.z, t) < 0.6 || F.t > 9)) F.up = 0;
+    if (F.up === undefined && !F.keep && F.t > 2.4 && (f < 0.25 && whiteAt(k.x, k.z, t) < 0.6 || F.t > 9)) F.up = 0;
     const over = F.dir * Math.PI; if (F.up !== undefined) F.up += dt;
-    const roll = F.up === undefined ? min(1, F.t / 0.75) : max(0, 1 - F.up / 1.1), e = roll * roll * (3 - 2 * roll);
+    const from = F.from || 0, roll = F.up === undefined ? min(1, F.t / (F.from === undefined ? 0.75 : 0.4)) : max(0, 1 - F.up / 1.1), e = roll * roll * (3 - 2 * roll);
     if (F.how === 'back' && F.up === undefined) { k.pit += (0 - k.pit) * min(1, dt * (F.t > 0.5 ? 4 : 0)); if (F.t < 0.5) k.pit = min(1.4, k.pit + 4.5 * dt); } else k.pit += (0 - k.pit) * min(1, 3 * dt);
-    k.rol = over * e + 0.10 * sin(t * 3.1) * (1 - e); k.y += (h + (F.t < 0.6 ? 0.9 * sin(F.t / 0.6 * Math.PI) : 0) - 0.08 * e - k.y) * min(1, 9 * dt); k.vy = 0; k.pv = k.rv = 0;
+    k.rol = (F.up === undefined ? from * (1 - e) : 0) + over * e + 0.10 * sin(t * 3.1) * (1 - e); k.y += (h + (F.t < 0.6 && F.from === undefined ? 0.9 * sin(F.t / 0.6 * Math.PI) : 0) - 0.08 * e - k.y) * min(1, 9 * dt); k.vy = 0; k.pv = k.rv = 0;
     if (F.up > 1.5) { k.flip = null; k.spared = 9; k.rol = k.pit = 0; k.inWhite = 1; }
   }
 
   /* ---------- rope ---------- */
   const ROPE = 11;
   function rope(k, r) {
-    const kx = k.x - S.TAIL * sin(k.psi), kz = k.z - S.TAIL * cos(k.psi), ky = k.y + 0.75;
+    const kx = k.x - S.TAIL * sin(k.psi), kz = k.z - S.TAIL * cos(k.psi), ky = k.y + S.TIE;
     const hx = r.x + 0.45 * sin(r.psi), hz = r.z + 0.45 * cos(r.psi), hy = r.y + 0.35 + 0.7 * r.stand;
     const dx = kx - hx, dy = ky - hy, dz = kz - hz, d = hypot(dx, dy, dz) + 1e-6;
     const rate = ((k.vx - r.vx) * dx + (k.vz - r.vz) * dz) / d;
@@ -419,7 +437,7 @@
       g.rider = newRider(x, z, psi, g.t); g.ski = newSki(x + fx * n, z + fz * n, psi, g.t);
       g.boat = { x: x + fx * 4.2 + fz * 4.9 * q, z: z + fz * 4.2 - fx * 4.9 * q, psi, len: 4.5, half: 1.5 };
     }
-    setLevel(g, level); g.rope = rope(g.ski, g.rider); g.on = true;
+    setLevel(g, level); g.rope = rope(g.ski, g.rider); g.on = true; if (o && o.solo) { g.mode = 'solo'; g.on = false; g.rope.T = 0; }
     return g;
   }
 
@@ -462,16 +480,14 @@
   const GRAB = { near: 3.4, V: 5 };
   // How long a wave of this height keeps him under: 3 seconds for a small one, 6 for a giant.
   const pinned = H => 3 + 3 * clamp((H - 1.5) / 7.5, 0, 1);
-  const swimmer = g => g.swim || [g.rider.x, g.rider.z];
-  // Where this piece of sea is on the reef: metres either side of the peak, metres shoreward of it.
-  const reefX = x => mod(x + W.XP / 2, W.XP) - W.XP / 2, reefZ = z => mod(z + W.P / 2, W.P) - W.P / 2;
+  const swimmer = g => { const s = g.swim || [g.rider.x, g.rider.z]; return [s[0], min(s[1], shoreZ(s[0]) - 14)]; };      // never past waist deep
   // The outside, beyond where waves start to break: the only place to drop him in.
-  function outBack(x, z, t) { const p = parts(x, z, t); return reefZ(z) < W.B0 - 34 * W.k && foamOf(p, p.s) < 0.05; }
+  function outBack(x, z, t) { const p = parts(x, z, t); return z < W.B0 - 34 * W.k && foamOf(p, p.s) < 0.05; }
   // Seconds until whitewater or a throwing lip next comes through a place, looking `ahead` seconds on.
-  function danger(x, z, t, ahead) { for (let a = 0; a <= ahead; a += 0.4) { const p = parts(x, z, t + a); if (foamOf(p, p.s) > 0.22 && p.H > 0.5 || p.e > 0.72 && p.s > -1.5 && p.s < p.w && p.d < 5 * W.k) return a; } return ahead; }
+  function danger(x, z, t, ahead) { for (let a = 0; a <= ahead; a += 0.4) { const p = parts(x, z, t + a); if (foamOf(p, p.s) > 0.22 && p.H > max(0.5, 0.5 * W.k) || p.e > 0.72 && p.s > -1.5 && p.s < p.w && p.d < 5 * W.k) return a; } return ahead; }
   // The channel beside the break, level with a place: the nearest water that no wave breaks in.
   function safeSpot(x, z, side) {
-    const xr = reefX(x), zr = reefZ(z), clear = zr < W.B0 - 15 * W.k || zr > 306 * W.k, run = clamp(zr - W.B0, 0, 315 * W.k) / W.C, open = clear ? 0 : run * W.PEEL * 1.14 + W.off + 24 * W.k, back = W.both || clear ? open : 84 * W.k;
+    const xr = x, clear = z < W.B0 - 15 * W.k || z > 306 * W.k, run = clamp(z - W.B0, 0, 315 * W.k) / W.C, open = clear ? 0 : run * W.PEEL * 1.14 + W.off + 24 * W.k, back = W.both || clear ? open : 84 * W.k;
     const l = min(xr, -open), r = max(xr, back), sd = side || (xr - l <= r - xr ? -1 : 1);      // a one-way wave leaves deep water close behind the peak
     return [x - xr + (sd < 0 ? l : r), z];
   }
@@ -550,15 +566,14 @@
   function rescue(g, dt, inp) {
     const k = g.ski, s = swimmer(g), d = hypot(s[0] - k.x, s[1] - k.z), u = clamp(inp.gas || 0, -1, 1), st = clamp(inp.steer || 0, -1, 1);
     g.phaseT += dt; g.over += dt; g.idle = u || abs(st) > 0.05 ? 0 : g.idle + dt; g.waiting = false;
-    if (inp.tricks) stunt(k, dt, g.t, st, u);
-    if (k.flip || k.fly) { /* upside down or in the middle of a trick: nothing to steer */ }
+    if (k.flip) { /* upside down: nothing to steer */ }
     else if (g.dropping) {                                            // ease to a stop, then he slides off the back with the handle
       k.steer = 0; k.thr += ((k.V > 2 ? -0.3 : 0) - k.thr) * min(1, dt / 0.2);
       if (k.V < 2.6) return void drop(g);
     } else if (g.self && g.idle > 1.4 && g.phase === 'fetch') fetch(g, dt);      // self: only the tests let the ski drive itself
     else if (g.self && g.phase === 'carry' && g.idle > (g.due < 7 ? 0.5 : 2.5) && !outBack(k.x, k.z, g.t)) away(k, dt, g, g.t);
     else trigger(k, u, st, dt);
-    stepSki(k, dt, g.t, null, g.phase === 'carry' ? 85 : 0); const hit = surf(k, dt, g.t); if (hit) g.skiHit = hit;
+    bars(k, u, dt); k.free2 = g.phase === 'fetch' && !g.self ? 2 : 0; stepSki(k, dt, g.t, null, g.phase === 'carry' ? 85 : 0); const hit = surf(k, dt, g.t); if (hit) g.skiHit = hit;
     if (g.boat) bump(g.boat, k, 0.9);
     if (k.flip && g.phase === 'carry') { g.phase = 'fetch'; g.phaseT = 0; g.idle = 0; g.dropping = false; g.swim = [k.x + 1.5 * k.flip.dir, k.z + 1.2]; g.spill = { x: g.swim[0], z: g.swim[1] }; g.plan = null; }      // over he goes too
     follow(g);
@@ -569,6 +584,14 @@
     g.canDrop = g.phase === 'carry' && !g.dropping && !k.flip && g.phaseT > 0.8 && outBack(k.x, k.z, g.t);
     if (inp.release && g.canDrop) { g.dropping = true; g.canDrop = false; }
   }
+  // Just the ski and the waves: nobody on the rope, nobody to fetch.
+  function solo(g, dt, inp) {
+    const k = g.ski, r = g.rider, u = clamp(inp.gas || 0, -1, 1); g.over += dt; k.free2 = 1; bars(k, u, dt); trigger(k, u, clamp(inp.steer || 0, -1, 1), dt);
+    stepSki(k, dt, g.t, null, 0); const hit = surf(k, dt, g.t); if (hit) g.skiHit = hit; if (g.boat && !k.flip && !k.trick) bump(g.boat, k, 0.9);
+    r.x = k.x; r.z = k.z; r.y = k.y; r.vx = k.vx; r.vz = k.vz; r.vy = 0; r.V = r.flow = k.V; r.psi = k.trick ? k.trick.go : k.psi; r.th = r.ph = 0; r.air = r.fall = r.land = null; r.wet = 1; r.w = 0; r.foam = 0; r.skid = 0; r.duck = 0;
+  }
+  // Down is also how he pulls back on the bars. free2: 1 with nobody else about, 2 on the way to a pick-up, 0 with somebody on the rope or the sled
+  function bars(k, u, dt) { k.pullIn = -u; k.press = u < -0.3 ? (k.press || 0) + dt : 0; k.back = u < -0.3 ? 0.18 : max(0, (k.back || 0) - dt); }
   // A thumb throttle: squeeze and it goes, let go and it settles, pull back and it brakes.
   function trigger(k, u, st, dt) { k.thr = clamp(k.thr + clamp((u > 0 ? 0.95 * u : u < 0 ? -0.35 : 0) - k.thr, -2.6 * dt, 1.7 * dt), -0.35, 1); k.steer = st; }
   // Back on the rope: he is in the water behind the sled, handle in hand, and the slack pays out as the ski moves off.
@@ -582,8 +605,9 @@
   const NOTCH = 1, PULL = 330;
   function stepGame(g, dt, inp) {
     const k = g.ski, r = g.rider, lv = g.lv; g.t += dt;
+    if (g.mode === 'solo') return solo(g, dt, inp);
     if (g.mode === 'rescue') return rescue(g, dt, inp);
-    if (inp.tricks && g.on && stunt(k, dt, g.t, inp.steer || 0, inp.gas || 0)) inp = { ...inp, gas: 0 };
+    k.free2 = 0;
     r.calm = lv.calm; r.forgive = lv.forgive; r.damp = lv.damp; r.shaky = lv.wob;
     if (g.on) {
       // a held key moves the lever and it stays where you leave it; once he flies, the driver's finger feathers it to keep the speed you let go at
@@ -611,7 +635,7 @@
     }
     const es = g.on ? { x: -rp.x, z: -rp.z } : null;
     stepSki(k, dt, g.t, es);
-    if (g.on) { const hit = surf(k, dt, g.t); if (hit) g.skiHit = hit; if (k.flip) r.down = k.flip.why || 'The whitewater rolled the ski'; }
+    if (g.on) { const hit = surf(k, dt, g.t); if (hit) g.skiHit = hit; if (k.flip) r.down = 'The whitewater rolled the ski'; }
     const bx = k.x - r.x, bz = k.z - r.z, bd = hypot(bx, bz) + 1e-6;
     if (bd < 2.4) {                                                 // hull meets board: the ski slides round him, never through him
       const nx = bx / bd, nz = bz / bd, vn = min(0, (k.vx - r.vx) * nx + (k.vz - r.vz) * nz);
@@ -622,7 +646,7 @@
 
     if (g.mode === 'down') {
       r.vx *= 1 - 2 * dt; r.vz *= 1 - 2 * dt; r.x += r.vx * dt; r.z += r.vz * dt;
-      const h = height(r.x, r.z, g.t); r.y += (h - 0.25 - r.y) * min(1, 5 * dt);
+      r.z = min(r.z, shoreZ(r.x) - 14); const h = height(r.x, r.z, g.t); r.y += (h - 0.25 - r.y) * min(1, 5 * dt);
       return;
     }
 
@@ -665,13 +689,14 @@
       g.still = r.V < 0.95 * F.VS && r.wet > 0.5 ? g.still + dt : 0;
       if (r.wet < 0.1) g.carry += (push(r) - g.carry) * min(1, dt / 0.4);
       if (r.foam > 0.2 && r.wet < 0.5) g.foamed = g.rideT;
-      if (g.still > 0.8) r.down = g.rideT > 40 && abs(parts(r.x, r.z, g.t).zp) > 225 * W.k ? 'Rode it all the way' : g.foamed > g.rideT - 6 ? 'Caught by the whitewater' : !g.let && g.rideT < 8 ? 'Let go with no wave' : g.carry < 0.8 ? 'Ran out of speed' : 'Touched down and stuck';
+      if (g.still > 0.8) r.down = g.rideT > 40 && parts(r.x, r.z, g.t).zp > 225 * W.k ? 'Rode it all the way' : g.foamed > g.rideT - 6 ? 'Caught by the whitewater' : !g.let && g.rideT < 8 ? 'Let go with no wave' : g.carry < 0.8 ? 'Ran out of speed' : 'Touched down and stuck';
     }
     stepRider(r, dt, g.t, g.mode === 'ride' ? effort(g, dt, inp) : er);
     if (g.mode === 'ride' && !r.down && r.skid > lv.skid) { r.skid = 0; r.down = 'Turned too hard at speed'; }
     if (g.mode === 'tow') r.skid = 0;
     if (g.mode === 'ride' && !r.down) barrel(g, dt); r.tube = g.inTube ? 0.4 + 0.6 * g.tubeDeep : 0;
     if (g.mode === 'ride' && !r.down && g.rideT > 0.25 && r.dep < 0.02) breach(g, inp);
+    if (!r.down && r.z > W.ZS - 60 && r.y - F.MAST < ground(r.x, r.z)) r.down = 'Ran out of water at the beach';
     if (r.down) down(g);
   }
   function down(g) { const r = g.rider; g.mode = 'down'; g.why = r.down; g.wasRide = !g.on; if (g.on) g.over = 0; g.on = false; g.downT = g.t; }
@@ -778,6 +803,6 @@
     return r.w * (1 - max(0, r.dep || 0) / W.D) * CL / (V * (F.CD0 + F.K * CL * CL + 1.2 / RHO * F.AIR / F.S));
   }
 
-  const API = { LEVELS, setLevel, BASE, setGear, G, RHO, MPH, W, F, S, ROPE, BAND, SPOTS, setSpot(id) { setSpot(id); setGear(kitNow); }, prof, lull, reach, thick, lip, foamOf, OFF, HOL, FAST, PH, NW, HEAD, parts, height, foam, water, newRider, stepRider, newSki, stepSki, stunt, seen, TRICK, setSki, surf, plow, whiteAt, startRescue, pinned, outBack, GRAB, safeSpot, danger, reefX, reefZ, SKI: S, SKI0, rope, newGame, stepGame, pilot, trim, hold, push, clamp, mix, step, SIZE, waveId, JUMP };
+  const API = { LEVELS, setLevel, BASE, setGear, G, RHO, MPH, W, F, S, ROPE, BAND, SPOTS, setSpot(id) { setSpot(id); setGear(kitNow); }, prof, lull, reach, thick, lip, foamOf, OFF, HOL, FAST, PH, NW, HEAD, parts, height, foam, water, newRider, stepRider, newSki, stepSki, setSki, surf, plow, whiteAt, startRescue, pinned, outBack, GRAB, safeSpot, danger, shoreZ, ground, floor: floor2, SKI: S, SKI0, rope, newGame, stepGame, pilot, trim, hold, push, clamp, mix, step, SIZE, waveId, JUMP };
   if (typeof module !== 'undefined') module.exports = API; else root.Phys = API;
 })(typeof window !== 'undefined' ? window : globalThis);

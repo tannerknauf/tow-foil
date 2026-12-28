@@ -4,7 +4,7 @@
   const GROUPS = [['board', 'Board'], ['wing', 'Front wing'], ['mast', 'Mast'], ['tail', 'Tail'], ['ski', 'Jet ski'], ['paint', 'Colors']];
   const PAINT = [['colour', 'Board'], ['suit', 'Wetsuit']];
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-  const STATS = ['lift', 'speed', 'turn', 'pump', 'glide', 'steady', 'height'], SKI = ['pull', 'top', 'bite', 'rope', 'plow', 'bed'];
+  const STATS = ['lift', 'speed', 'turn', 'pump', 'glide', 'steady', 'height'], SKI = ['pull', 'top', 'bite', 'rope', 'plow', 'bed', 'trick'];
 
   /* ---- silhouettes, in centimetres; every option in a group shares one scale ---- */
   const path = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'z';
@@ -31,6 +31,7 @@
   }
   // Ski and sled from the side, nose to the right.
   function skiArt(p) {
+    if (p.id === 'stand') { const s = p.sled.len * 34; return `<path d="M-24 6V-3L-20 -6H20L30 -14L46 -14L70 1L62 11L44 17H-20z"/><path d="M40 -12L8 -34M2 -36L14 -32" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/><rect x="${-28 - s}" y="8" width="${s}" height="8" rx="4" opacity=".7"/>`; }
     const L = p.id === 'rescue' ? 1.10 : p.id === 'sport' ? 0.96 : 1, s = p.sled.len * 34, x = v => (22 + v * 31 * L).toFixed(1), y = v => (13 - v * 31).toFixed(1), line = q => 'M' + q.map(v => x(v[0]) + ' ' + y(v[1])).join('L') + 'z';
     const back = p.id === 'sport' ? [[-1.2, .42], [-.8, .59], [-.68, .60]] : [[-1.1, .34], [-1.2, .80], [-1.1, .81], [-1, .70], [-.7, .69]];
     return `<path d="${line([[-1.75, .10], [-1.74, .19], [-1.2, .32], ...back, [-.62, .64], [-.42, .64], [-.28, .55], [0, .53], [.22, .58], [.34, .74], [.32, .90], [.2, .90], [.2, .95], [.44, .96], [.52, .70], [.7, .85], [1.1, .64], [1.5, .44], [1.78, .24], [1.78, .09], [1.55, .04], [1.2, -.12], [.7, -.24], [-1.62, -.24]])}"/><path d="${line([[-1.7, .105], [.3, .13], [.6, .11], [1.7, .10], [1.7, .125], [.6, .26], [.3, .165], [-1.7, .135]])}" fill="#0d2b36" opacity=".55"/><rect x="${22 - 57 * L - s}" y="11" width="${s}" height="8" rx="4" opacity=".7"/>`;
@@ -52,7 +53,12 @@
 .lok-panel button{font:inherit;font-stretch:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;min-height:44px;min-width:44px;touch-action:manipulation}
 .lok-panel button:focus-visible{outline:2px solid #fff;outline-offset:3px;position:relative;z-index:2}
 .lok-panel h2{font-size:28px;line-height:1.1;font-weight:700;font-stretch:122%;letter-spacing:-.02em;flex:none}
-.lok-best{flex:none}
+.lok-best{flex:none}.lok-shop .lok-best,.lok-panel:not(.lok-shop) .lok-purse{display:none}
+.lok-purse{flex:none;font-size:16px;line-height:21px}.lok-purse b{font-size:21px;font-weight:700;margin-right:8px;color:#ffd9a0}
+.lok-panel .lok-buy{padding:0 22px;border-radius:3px;background:#ffd9a0;color:#07141b;text-shadow:none;font-weight:700;font-stretch:108%;font-size:17px;white-space:nowrap}.lok-panel .lok-buy:hover{background:#ffe6c0}.lok-panel .lok-buy[aria-disabled=true]{background:rgba(255,255,255,.16);color:#fff;cursor:default}
+.lok-opt.lok-sale .lok-tag{visibility:inherit;color:#ffd9a0;padding-left:0}.lok-opt.lok-sale .lok-tag::before{content:attr(data-price)}
+.lok-panel .lok-opt.lok-sale[aria-checked=true] .lok-tag{background:var(--hot,#ff5c2b);color:#fff;padding-left:7px}.lok-panel .lok-opt.lok-sale[aria-checked=true] .lok-tag::before{content:"Trying"}
+.lok-sw.lok-sale i{opacity:.55}
 .lok-places{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:470px}
 .lok-panel .lok-places button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:7px 13px 8px;border-radius:3px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5);line-height:1.15;text-align:left}
 .lok-places b{font-weight:700;font-size:17px;font-stretch:112%}.lok-places span{font-size:14px;white-space:nowrap}
@@ -94,6 +100,7 @@
 .lok-sws{display:flex;gap:1px}
 .lok-panel .lok-sw{width:44px;height:44px;padding:9px;border-radius:50%}
 .lok-sws[data-group=skin] .lok-sw{flex:0 1 44px;min-width:0;padding:9px 0}.lok-sws[data-group=skin]{max-width:100%}.lok-sws[data-group=skin] i{margin:0 auto}.lok-sws[data-group=skin] .lok-cur::after{left:calc(50% - 3px)}
+.lok-paint[hidden]{display:none}
 .lok-sw i{display:block;width:26px;height:26px;border-radius:50%}
 .lok-sw:hover i{box-shadow:0 0 0 2px rgba(255,255,255,.6)}
 .lok-sw[aria-checked=true] i{box-shadow:0 0 0 3px rgba(4,18,26,1),0 0 0 5px #fff}
@@ -121,6 +128,7 @@
 @media (min-width:760px) and (min-height:640px){.lok-panel{gap:18px;--art:50px}.lok-body{gap:20px}.lok-stats{grid-template-columns:1fr;gap:12px}.lok-stat{grid-template-columns:112px 1fr 76px 44px;align-items:center;gap:12px;font-size:16px}.lok-stat .lok-bar{grid-column:2;grid-row:1}.lok-stat em,.lok-stat u{text-align:right}.lok-note{font-size:17px;min-height:46px}.lok-opt b{font-size:16px}}
 @media (max-width:759.98px){.lok-best p{display:none}.lok-panel .lok-places button{min-height:44px;padding:4px 10px}.lok-places b{font-size:15px}.lok-places span{font-size:13px}}
 @media (min-width:760px) and (min-height:640px) and (max-height:840px){.lok-panel{gap:11px;--art:34px;padding-top:26px;padding-bottom:24px}.lok-panel h2{font-size:34px}.lok-body{gap:9px}.lok-stats{gap:6px}.lok-opt svg{flex:none!important}.lok-panel .lok-done{height:46px}.lok-note{min-height:40px}}
+@media (min-width:760px) and (min-height:640px){.lok-paint:has([data-group=skin]){flex-wrap:nowrap}.lok-paint:has([data-group=skin]) p{flex:1 1 0;min-width:0}.lok-sws[data-group=skin]{flex:0 0 266px;min-width:0}#lok-p-ski{gap:4px}.lok-sws[data-group=skin] .lok-sw{flex:1 1 0}.lok-sws[data-group=skin] i{width:24px;height:24px}}
 @media (min-width:760px) and (max-height:639.98px){.lok-panel{--art:24px;gap:8px}.lok-segs{gap:0 13px}.lok-panel .lok-seg{font-size:15px}.lok-panel h2{font-size:26px}.lok-body{gap:6px}.lok-best p{display:none}.lok-vs{min-height:20px}.lok-vs .vs-say{display:none}.lok-stats{gap:6px 20px}}
 @media (max-width:759.98px){.lok-panel{max-height:74%;--art:24px;gap:6px}.lok-body{gap:6px}.lok-opt svg{flex:none!important}.lok-vs{min-height:20px}.lok-vs .vs-say{display:none}.lok-stats{gap:7px 20px}}
 @media (max-width:480px){.lok-segs{gap:0 13px}.lok-panel .lok-seg{font-size:15px}.lok-opts{gap:8px}.lok-panel .lok-opt{font-size:13px}.lok-panel{padding-left:14px;padding-right:14px}}
@@ -142,17 +150,19 @@
     const style = doc.createElement('style'); style.textContent = CSS;
     const el = doc.createElement('section'); el.className = 'lok-panel'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Locker');
-    el.innerHTML = `<h2>Locker</h2>
+    el.innerHTML = `<h2>Locker</h2><p class="lok-purse" aria-live="polite"></p>
 <div class="lok-best" role="group" aria-label="Optimal kit for each place"><div class="lok-places">${(cb.spots || []).map(s => `<button type="button" data-best="${s.id}"><b>Optimal</b><span>${esc(s.name)}</span></button>`).join('')}</div><p aria-live="polite"></p></div>
 <div class="lok-segs" role="tablist" aria-label="Part to change">${GROUPS.map(([k, n]) => `<button type="button" class="lok-seg" role="tab" data-tab="${k}" aria-controls="lok-p-${k}">${n}</button>`).join('')}</div>
 <div class="lok-body"><div class="lok-pages">${GROUPS.map(page).join('')}</div>
 <div class="lok-stats"><p class="lok-vs"></p>${[...STATS, ...SKI].map(k => `<div class="lok-stat${SKI.includes(k) ? ' lok-forski' : ''}" data-stat="${k}"><span></span><em></em><u></u><div class="lok-bar" role="meter" aria-valuemin="0" aria-valuemax="100"><div class="lok-well"><div class="lok-lost"></div><div class="lok-won"></div><div class="lok-fill"></div></div><i class="lok-was"></i></div></div>`).join('')}
 </div></div>
-<div class="lok-acts"><button type="button" class="lok-std">Standard kit</button><button type="button" class="lok-done">Done</button></div>`;
+<div class="lok-acts"><button type="button" class="lok-std">Standard kit</button><button type="button" class="lok-buy" hidden></button><button type="button" class="lok-done">Done</button></div>`;
     host.appendChild(style); host.appendChild(el);
     const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
     for (const b of $$('[data-id]')) b.dataset.name0 = b.getAttribute('aria-label');
-    const std = $('.lok-std'), done = $('.lok-done'), tabs = $$('.lok-seg');
+    const std = $('.lok-std'), done = $('.lok-done'), buy = $('.lok-buy'), fmt = v => v.toLocaleString('en-US'); let shop = null;      // shop: in the campaign the gear has to be bought. {shells, owns(k, id), price(k, id), buy(k, id)}
+    const wants = () => !shop ? [] : (tab === 'paint' ? ['colour', 'suit'] : tab === 'ski' ? sel.ski === 'stand' ? ['ski'] : ['ski', 'skin'] : [tab]).filter(k => !shop.owns(k, sel[k])), cost = () => wants().reduce((a, k) => a + shop.price(k, sel[k]), 0);
+    const tabs = $$('.lok-seg');
     let open = false, tab = 'board', sel = G.clean(null), current = sel;   // current = what he was riding when the locker opened
     const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]), std0 = () => ({ ...G.DEFAULT, rider: sel.rider, fits: sel.fits });      // standard kit, same person
 
@@ -184,7 +194,11 @@
         $('.lok-vs').innerHTML = tab === 'paint' ? '' : !changed.length ? `<span class="vs-say">Your current ${WORD[tab]}: <b>${esc(old[tab].name)}</b></span><span>Pick another to compare</span>`
           : `<span class="vs-say">${one ? `<b>${esc(p[one].name)}</b> against your current <b>${esc(old[one].name)}</b>` : 'This kit against your <b>current kit</b>'}</span>` + `<span><i class="k-now"></i>Current</span><span><i class="k-up"></i>Better</span><span><i class="k-dn"></i>Worse</span>`;
       }
+      $('[data-group=skin]').parentNode.hidden = sel.ski === 'stand';      // the stand-up has its own colours
       std.setAttribute('aria-disabled', String(same(sel, std0())));
+      el.classList.toggle('lok-shop', !!shop);
+      for (const g of $$('[data-group]')) for (const b of g.children) { const sale = !!shop && !shop.owns(g.dataset.group, b.dataset.id), c = sale ? shop.price(g.dataset.group, b.dataset.id) : 0; b.classList.toggle('lok-sale', sale); const t = b.querySelector('.lok-tag'); if (t) t.dataset.price = fmt(c); if (sale) b.setAttribute('aria-label', b.dataset.name0 + ', ' + fmt(c) + ' shells'); }
+      if (shop) { const c = cost(), can = c <= shop.shells; $('.lok-purse').innerHTML = `<b>${fmt(shop.shells)} shells</b>Earn more on waves`; buy.hidden = !c; buy.textContent = can ? `Buy for ${fmt(c)}` : `Costs ${fmt(c)}, you need ${fmt(c - shop.shells)} more`; buy.setAttribute('aria-disabled', String(!can)); } else buy.hidden = true;
     }
     function pick(next) {
       next = G.clean(next); if (same(next, sel)) return;
@@ -192,12 +206,14 @@
     }
     const tell = () => { if (cb.tab) cb.tab(tab); };
     const show = k => { if (k !== tab) { tab = k; render(); tell(); $('.lok-body').scrollTop = 0; } };
-    const finish = () => { if (open) { api.close(); if (typeof cb.close === 'function') cb.close(); } };
+    const finish = () => { if (open) { if (shop) { const own = { ...sel }; for (const k in own) if (!shop.owns(k, own[k])) own[k] = shop.owns(k, current[k]) ? current[k] : G.DEFAULT[k]; if (!same(own, sel)) { sel = own; if (cb.change) cb.change({ ...sel }); } }      // what he did not buy goes back on the rack
+      api.close(); if (typeof cb.close === 'function') cb.close(); } };
 
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b === done) finish();
       else if (b === std) pick(std0());
+      else if (b === buy) { if (shop && cost() <= shop.shells) { for (const k of wants()) { shop.buy(k, sel[k]); current = { ...current, [k]: sel[k] }; } if (cb.bought) cb.bought(); render(); done.focus({ preventScroll: true }); } }
       else if (b.dataset.best) pick({ ...sel, ...G.optimal(b.dataset.best, cb.level ? cb.level() : 'medium') });
       else if (b.dataset.tab) show(b.dataset.tab);
       else pick({ ...sel, [b.parentNode.dataset.group]: b.dataset.id });
@@ -207,7 +223,7 @@
       if (!open || e.ctrlKey || e.metaKey || e.altKey) return;
       e.stopImmediatePropagation();
       const f = el.contains(doc.activeElement) ? doc.activeElement : null, key = e.key;
-      if (key === 'Escape' || (key === 'Enter' && f !== std && !(f && (f.dataset.best || f.dataset.tab && f.dataset.tab !== tab)))) { e.preventDefault(); if (!e.repeat) finish(); return; }
+      if (key === 'Escape' || (key === 'Enter' && f !== std && f !== buy && !(f && (f.dataset.best || f.dataset.tab && f.dataset.tab !== tab)))) { e.preventDefault(); if (!e.repeat) finish(); return; }
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[key];
       if (step || key === 'Home' || key === 'End') {
         const row = f && (f.dataset.tab || f.dataset.id) ? [...f.parentNode.children] : null;
@@ -222,9 +238,9 @@
 
     const api = {
       get isOpen() { return open; },
-      open() {
-        if (open) return;
-        sel = G.clean(typeof cb.current === 'function' ? cb.current() : null); current = sel; open = true; tell();
+      open(first) {
+        if (open) return; if (first) tab = first;
+        sel = G.clean(typeof cb.current === 'function' ? cb.current() : null); current = sel; shop = cb.shop ? cb.shop() : null; open = true; tell();
         render(); el.hidden = false; $('.lok-body').scrollTop = 0; tabs.find(t => t.dataset.tab === tab).focus({ preventScroll: true });
       },
       close() { open = false; el.hidden = true; },

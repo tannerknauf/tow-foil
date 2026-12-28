@@ -11,7 +11,7 @@
   // How loud and close the breaking water is, and which side it is on, for a listener at x,z facing psi.
   // Adds up the three nearest crests, so nothing jumps when parts() switches from one wave to the next.
   function surf(x, z, psi, t) {
-    const side = mod(x + W.XP / 2, W.XP) - W.XP / 2 > 0 ? -1 : 1;  // the break is towards the peak
+    const side = x > 0 ? -1 : 1;  // the break is towards the peak
     let lev = 0, pan = 0, near = 999;
     for (let i = -1; i < 2; i++) {
       const p = P.parts(x, z + i * W.L, t);
@@ -110,6 +110,10 @@
       jump() { shot('bandpass', 500, 2200, 0.5, 0.05, 0.12, 0, 0.8); shot('tone', 150, 320, 0.14, 0.02, 0.06); },
       land() { shot('lowpass', 1500, 260, 0.8, 0.006, 0.14); shot('tone', 95, 48, 0.4, 0.006, 0.07); },
       pump() { shot('bandpass', 420, 1300, 0.3, 0.09, 0.07, 0, 0.9); shot('tone', 95, 60, 0.16, 0.01, 0.05); },
+      trick(m) { const f = 392 * Math.pow(2, Math.min(10, Math.max(0, (m || 1) - 1) * 1.6) / 12); shot('tone', f, f * 1.005, 0.13, 0.006, 0.07); shot('tone', f * 1.5, f * 1.5, 0.09, 0.006, 0.10, 0.05); },      // climbs with the multiplier
+      bank() { for (let i = 0; i < 3; i++) shot('tone', [392, 494, 587][i], [392, 494, 587][i], 0.13, 0.008, 0.09, i * 0.07); },
+      goal() { for (let i = 0; i < 4; i++) shot('tone', [392, 494, 587, 784][i], [392, 494, 587, 784][i], 0.15, 0.01, 0.16, i * 0.09); },
+      buy() { shot('tone', 660, 660, 0.12, 0.004, 0.05); shot('tone', 990, 990, 0.12, 0.004, 0.12, 0.07); },
       up() { shot('tone', 294, 296, 0.16, 0.05, 0.16); shot('tone', 440, 443, 0.14, 0.05, 0.22, 0.11); },
       warn() { shot('tone', 233, 220, 0.24, 0.012, 0.05); shot('tone', 233, 220, 0.24, 0.012, 0.05, 0.16); },
     };
@@ -133,7 +137,7 @@
 
     function frame(g, push) {
       const k = g.ski, r = g.rider, now = n.ctx.currentTime, ride = g.mode === 'ride', down = g.mode === 'down' || g.mode === 'rescue';
-      const onSki = !!g.on || g.mode === 'rescue' || (down && !g.wasRide), me = onSki ? k : r;
+      const onSki = !!g.on || g.mode === 'rescue' || g.mode === 'solo' || (down && !g.wasRide), me = onSki ? k : r;
       const over = max(0, num(g.over, 0)), hush = onSki ? 1 : 1 - 0.55 * exp(-over / 1.4);   // the world comes back slowly
       const kV = clamp(num(k.V, 0), 0, 25), rV = clamp(num(r.V, 0), 0, 20), wet = clamp(num(r.wet, 0), 0, 1);
       lastUp = Date.now(); bedOn = true; to(n.bed.gain, 1, 0, 1, 0.08);
@@ -202,12 +206,12 @@
         if (!live() || !g || !g.ski || !g.rider) return;
         try { frame(g, push === undefined ? P.push(g.rider) : push); } catch (e) { /* sound must never stop the game */ }
       },
-      event(name) {
+      event(name, how) {
         if (!live() || !Object.prototype.hasOwnProperty.call(EV, name)) return;
         const t = n.ctx.currentTime;                                // safe to call every frame
         if (t - num(tEv[name], -9) < (name === 'warn' ? 0.7 : 0.3)) return;
         tEv[name] = t;
-        try { EV[name](); } catch (e) { /* ignore */ }
+        try { EV[name](how); } catch (e) { /* ignore */ }
       },
       setMuted(b) { muted = !!b; if (n) try { to(n.master.gain, muted ? 0 : MASTER, 0, 1, 0.04); } catch (e) { /* ignore */ } },
       get muted() { return muted; },

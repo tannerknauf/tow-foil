@@ -31,8 +31,9 @@
   // The jet skis. Each tows its own rescue sled. phys goes to physics.js; the rest is the look.
   PARTS.ski = [
     { id: 'tow', name: 'Tow 3-seat', good: 'Smoothest tow by far: he can hold on for ages.', bad: 'Average speed, turns and whitewater.', phys: {}, sled: { len: 2.0, half: 0.50 } },
-    { id: 'sport', name: 'Sport 2-seat', good: 'Fastest, quickest and turns tightest.', bad: 'Jerks the rope, rolls easily, tiny sled.', phys: { M: 335, THRUST: 8900, TURN: 1.28, TAIL: 1.3, PLOW: 0.7, JERK: 1.6, REST: 0.9, REACH: 2.9 }, sled: { len: 1.75, half: 0.45 } },
-    { id: 'rescue', name: 'Rescue XL', good: 'Beats whitewater. Easiest pick-ups.', bad: 'Slowest, turns wide, throws a bumpy wake.', phys: { M: 520, THRUST: 8200, TURN: 0.78, TAIL: 1.56, PLOW: 2.1, DRAG: 1.32, JERK: 1.2, REST: 0.8, WAKE: 0.6, REACH: 4.8 }, sled: { len: 2.3, half: 0.57 } },
+    { id: 'sport', name: 'Sport 2-seat', good: 'Fastest, quickest and turns tightest.', bad: 'Jerks the rope, rolls easily, tiny sled.', phys: { M: 335, THRUST: 8900, TURN: 1.28, TAIL: 1.3, PLOW: 0.7, JERK: 1.6, REST: 0.9, REACH: 2.9, FLIP: 5.5, POP: 1.1 }, sled: { len: 1.75, half: 0.45 } },
+    { id: 'rescue', name: 'Rescue XL', good: 'Beats whitewater. Easiest pick-ups.', bad: 'Slowest, turns wide, throws a bumpy wake.', phys: { M: 520, THRUST: 8200, TURN: 0.78, TAIL: 1.56, PLOW: 2.1, DRAG: 1.32, JERK: 1.2, REST: 0.8, WAKE: 0.6, REACH: 4.8, FLIP: 3.9, POP: 0.3 }, sled: { len: 2.3, half: 0.57 } },
+    { id: 'stand', name: 'Stand-up', good: 'Made for tricks: pops high and goes round fast.', bad: 'Weakest tow, small sled, poor in whitewater.', phys: { M: 290, THRUST: 6100, TURN: 1.34, TAIL: 1.15, PLOW: 0.55, JERK: 1.5, REST: 0.95, REACH: 2.7, FLIP: 7.6, POP: 2.4, TIE: 0.40, MID: 0.6 }, sled: { len: 1.6, half: 0.42 } },
   ];
   const COLOURS = [
     { id: 'sun', name: 'Sunflower', a: [1, 0.81, 0.2], b: [1, 0.35, 0.24] }, { id: 'coral', name: 'Coral', a: [1, 0.35, 0.24], b: [1, 0.96, 0.9] },
@@ -113,7 +114,7 @@
     const s = { ...P.SKI0, ...k.phys }; let v = 0; for (let i = 0; i < 60; i++) v = 0.5 * v + 0.5 * sqrt(max(0, (s.THRUST / s.DRAG - 28 * v) / 24));
     const n = (x, a, b) => max(0.05, min(1, (x - a) / (b - a)));
     return { pull: { label: 'Acceleration', v: n(s.THRUST / s.M, 12, 27.5) }, top: { label: 'Top speed', v: n(v, 12.5, 19.5), num: Math.round(v * P.MPH), unit: 'mph' }, bite: { label: 'Turning', v: n(s.TURN, 0.55, 1.35) },
-      rope: { label: 'Smooth rope', v: n(sqrt(s.REST / s.JERK) - 0.3 * s.WAKE, 0.1, 1.85) }, plow: { label: 'In whitewater', v: n(sqrt(s.PLOW), 0.45, 1.55) }, bed: { label: 'Sled', v: n(s.REACH, 2.2, 5.1), num: Math.round(k.sled.len * 3.281 * 10) / 10, unit: 'ft' } };
+      rope: { label: 'Smooth rope', v: n(sqrt(s.REST / s.JERK) - 0.3 * s.WAKE, 0.1, 1.85) }, plow: { label: 'In whitewater', v: n(sqrt(s.PLOW), 0.45, 1.55) }, bed: { label: 'Sled', v: n(s.REACH, 2.2, 5.1), num: Math.round(k.sled.len * 3.281 * 10) / 10, unit: 'ft' }, trick: { label: 'Tricks', v: n(s.FLIP + 0.5 * s.POP, 2.8, 9) } };
   }
   function use(sel) { const p = parts(sel); P.setGear(derive(sel)); P.setSki(p.ski.phys); return p; }
   const API = { PARTS, COLOURS, SKINS, RIDERS, FITS, DEFAULT, OPTIMAL, optimal, clean, parts, derive, stats, use };
