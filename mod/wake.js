@@ -110,7 +110,7 @@
       update(g, dt) {
         now += dt > 0 && dt < 1 ? dt : 0;
         if (g && g.ski) laySki(g.ski);
-        if (g && g.rider) layRider(g.rider, g.mode === 'down' || g.mode === 'rescue');
+        if (g && g.rider) layRider(g.rider, g.mode === 'down' || g.mode === 'rescue' || g.mode === 'solo');
         ski.trim(now); rid.trim(now);
         c = 0; ribbon(ski, churn); ribbon(ski, armL); ribbon(ski, armR); ribbon(rid, slit);
         w.count = c; w.triangles = c / 3;

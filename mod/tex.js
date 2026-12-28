@@ -48,7 +48,7 @@
     return { data: out, hOverS: rh / rs };                             // height in metres when the slope has an r.m.s. of 1
   }
 
-  /* ---- foam: sheets of bubbles that tear into lace. r = how soon it breaks up, g = billows, soft round heaps upon heaps, b = soft lumps, a = streaks ---- */
+  /* ---- foam: sheets of bubbles that tear into lace. r = how soon it breaks up, g = billows, torn heaps with sharp folds between them, b = soft lumps, a = streaks ---- */
   function cells(n, m, seed) {                                       // distance to the nearest two of m x m jittered points, on a tile
     const rand = seeded(seed), P = new Float32Array(m * m * 2); for (let i = 0; i < P.length; i++) P[i] = rand(); const out = new Float32Array(n * n);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -73,13 +73,14 @@
     return out;
   }
   function foam(n = 512) {
-    const out = new Uint8Array(n * n * 4), wx = smooth(n, 6, 5), wy = smooth(n, 6, 6), c1 = cells(n, 9, 11), c2 = cells(n, 21, 12), c3 = cells(n, 52, 13), s1 = smooth(n, 5, 21), s2 = smooth(n, 13, 22), s3 = smooth(n, 31, 23), s4 = smooth(n, 71, 24), h1 = heaps(n, 6, 31, 1.15), h2 = heaps(n, 14, 32, 1.1), h3 = heaps(n, 34, 33, 1.05);
+    const out = new Uint8Array(n * n * 4), wx = smooth(n, 6, 5), wy = smooth(n, 6, 6), c1 = cells(n, 9, 11), c2 = cells(n, 21, 12), c3 = cells(n, 52, 13), s1 = smooth(n, 5, 21), s2 = smooth(n, 13, 22), s3 = smooth(n, 31, 23), s4 = smooth(n, 71, 24), h1 = smooth(n, 7, 31), h2 = smooth(n, 15, 32), h3 = smooth(n, 33, 33), h4 = smooth(n, 80, 34);
     const at = (F, x, y) => F[((y % n + n) % n | 0) * n + ((x % n + n) % n | 0)];
+    const heap = (F, x, y) => sqrt(abs(2 * at(F, x, y) - 1));       // rounded on top, a sharp fold where one meets the next
     for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const i = y * n + x, dx = (wx[i] - 0.5) * 62, dy = (wy[i] - 0.5) * 62, a = at(c1, x + dx, y + dy), b = at(c2, x + 0.6 * dx, y + 0.6 * dy), c = at(c3, x + 0.3 * dx, y);
       const web = 1 - min(1, 1.9 * a) * 0.52 - min(1, 1.7 * b) * 0.31 - min(1, 1.4 * c) * 0.17;           // 1 on the threads, 0 in the middle of the holes
       const lump = 0.45 * s1[i] + 0.28 * s2[i] + 0.17 * s3[i] + 0.10 * s4[i];
-      out[o++] = 255 * max(0, min(1, 0.78 * web + 0.44 * (lump - 0.28))); out[o++] = 255 * max(0, min(1, 0.52 * h1[i] + 0.31 * h2[i] + 0.17 * h3[i])); out[o++] = 255 * lump; out[o++] = 255 * (0.5 * s2[i] + 0.3 * s3[i] + 0.2 * s4[i]);
+      out[o++] = 255 * max(0, min(1, 0.78 * web + 0.44 * (lump - 0.28))); out[o++] = 255 * max(0, min(1, 0.36 * heap(h1, x + dx, y + dy) + 0.29 * heap(h2, x + 1.1 * dy, y + 1.1 * dx) + 0.21 * heap(h3, x + 0.7 * dx, y - 0.7 * dy) + 0.14 * heap(h4, x, y))); out[o++] = 255 * lump; out[o++] = 255 * (0.5 * s2[i] + 0.3 * s3[i] + 0.2 * s4[i]);
     }
     return out;
   }
@@ -87,8 +88,8 @@
   /* ---- bubbles: r = how far each one domes up, g = the bright skin round its edge, b = big ones only, a = fine froth between them ---- */
   function bubbles(n = 512) {
     const rand = seeded(91), H = new Float32Array(n * n), E = new Float32Array(n * n), T = new Float32Array(n * n), fine = heaps(n, 74, 92, 0.72), grit = heaps(n, 33, 93, 0.70);
-    for (let q = 0; q < 5200; q++) {                                   // big ones first, small ones crowd into the gaps
-      const big = q < 150, r = big ? 11 + 13 * rand() ** 1.6 : q < 900 ? 5 + 5.5 * rand() : 1.9 + 2.8 * rand(), cx = rand() * n, cy = rand() * n; if (!big && H[floor(cy) * n + floor(cx)] > 0.02) continue;
+    for (let q = 0; q < 9000; q++) {                                   // big ones first, small ones crowd into the gaps
+      const big = q < 60, r = big ? 5 + 5 * rand() ** 2 : q < 700 ? 3 + 2.5 * rand() : 1.3 + 1.7 * rand(), cx = rand() * n, cy = rand() * n; if (!big && H[floor(cy) * n + floor(cx)] > 0.02) continue;
       for (let y = Math.ceil(cy - r); y <= cy + r; y++) for (let x = Math.ceil(cx - r); x <= cx + r; x++) {
         const d = ((x - cx) ** 2 + (y - cy) ** 2) / (r * r); if (d >= 1) continue; const i = (y % n + n) % n * n + (x % n + n) % n, h = sqrt(1 - d); if (h * r < T[i]) continue;
         T[i] = h * r; H[i] = h; E[i] = max(0, min(1, (sqrt(d) - 0.70) / 0.22)) * min(1, (1 - d) * 9);
