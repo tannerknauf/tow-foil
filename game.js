@@ -12,7 +12,7 @@
   const ctl = { gas: 0, steer: 0, fwd: 0, lean: 0, release: false, pump: false }; let pumpReq = false;
 
   // The campaign: its progress, the tricks he does, this run of a mission, and the tutorial while it lasts
-  let campaign = false, run = null, lesson = null, wantLevel = null, result = null, fresher = [], sheet = [], ended = null, after = null; const R = F.rivals;
+  let campaign = false, glory = null, run = null, lesson = null, wantLevel = null, result = null, fresher = [], sheet = [], ended = null, after = null; const R = F.rivals;
   let solo = store.get('solo', '0') === '1', today = false; const alone = () => campaign ? playing ? !!(run && run.m.solo) : !!(lobby && lobby.solo) : solo, onJet = m => m === 'rescue' || m === 'solo';      // free play with nobody on the rope
   const career = F.campaign.create(store, () => { if (lobby && !playing) { lobby.mission = career.next(); if (campaign && !inLocker) { useKit(mine(career.kit())); toSpot(lobby.spot); } } }), tricks = F.tricks.create(); let lobby = null;
   const screens = F.screens.create(ui, {
@@ -51,10 +51,10 @@
     if (g.rideT > old + 0.5) { store.set('best.' + P.W.id, g.rideT.toFixed(1)); showBest(); if (old) f.push(['Longest yet', 'last best ' + clock(old)]); } else if (!Z) f.push([clock(old), 'your longest here']);
     return f;
   }
-  const showBars = () => { const on = playing && !inLocker && opt.bars; board.setVisible(playing && !inLocker); hud.setVisible(on && g.mode !== 'rescue'); radar.setVisible(on); };
+  const showBars = () => { const on = playing && !inLocker && opt.bars && !show; board.setVisible(playing && !inLocker && !show); hud.setVisible(on && g.mode !== 'rescue'); radar.setVisible(on); };
   const touch = F.touch.create(ui, input, { release() { if (playing && !paused && (g.mode === 'tow' || g.mode === 'rescue')) releaseReq = true; }, recentre() { input.centre(); }, pump() { pumpReq = true; } });
   const board = F.scoreboard.create(ui, { skip() { if (lesson) { career.learn(true); goHome(); } } });
-  let hud = F.hud.create(ui); const radar = F.radar.create(ui), coach = F.coach.create(), cam = F.camera.create();
+  let hud = F.hud.create(ui); const radar = F.radar.create(ui), coach = F.coach.create(), cam = F.camera.create(), field = F.field.create();
   const wake = F.wake.create(), dots = F.particles.create(2600), gpu = (() => { const gl = E.gl, x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); })(), software = /swiftshader|llvmpipe|softpipe|basic render|software/i.test(gpu), Q = F.quality.create({ software });
   cam.view(opt.camera, true); if (opt.graphics !== 'auto') Q.set(opt.graphics); hud.setVisible(false); radar.setVisible(false);
 
@@ -92,6 +92,7 @@
   const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, shop: () => campaign ? career : null, landed: () => career.tricks, page: () => campaign ? career.page : null, bought() { audio.event('buy'); }, tab(k) { lockSki = k === 'ski'; } });
   let lockSki = false;
   const riders = F.riders.create(ui, { current: () => kit.rider, pick(id) { useKit({ ...kit, rider: id }); }, fit: id => kit.fits[id], wear(id, f) { useKit({ ...kit, fits: { ...kit.fits, [id]: f } }); }, role: id => { const c = cast(); return id === c.rider ? 'Riding' : id === c.driver ? 'Drives the jet ski' : 'On the boat'; }, close: closeLocker });
+  const crowd = F.podium.podium(ui, { current: () => kitParts.rider.id, close: closeLocker });      // the crew on the dock when something big is won
   M.deck = E.makeMesh(F.riders.deck());
   // The ski, its handlebars and the sled on its strap. m: where the ski is; afloat: the sled follows the water
   const mSled = new Float32Array(16); let sledPsi = null, sledTh = 0, sledY = 0, sledT = 0;
@@ -120,10 +121,10 @@
   }
   // Everyone on the dock, side by side, turned so the sun is on their faces. A narrow screen looks at the picked one, with the others either side.
   let ridX = null;
-  function drawRiders(dt) {
+  function drawRiders(dt, riders) {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), s = Q.scale, t = g.t, as = w / h, slim = w <= 700, ids = F.gear.RIDERS.map(r => r.id), n = ids.length, gap = 1.12, X = i => (i - (n - 1) / 2) * gap;
-    const cz = -340 * P.W.k, by = 2.3 + 1.3 * (P.W.H0 - 0.95), fov = 0.5, want = slim ? X(ids.indexOf(riders.id)) : 0; ridX = ridX === null || !slim ? want : ridX + (want - ridX) * Math.min(1, dt * 7);
-    const d = Math.max(1.32, (slim ? 0.62 : 1.85) / as) / Math.tan(fov / 2), cy = by + 0.76;
+    const cz = -340 * P.W.k, by = 2.3 + 1.3 * (P.W.H0 - 0.95), fov = 0.5, want = slim && riders !== crowd ? X(ids.indexOf(riders.id)) : 0; ridX = ridX === null || !slim ? want : ridX + (want - ridX) * Math.min(1, dt * 7);
+    const top = riders === crowd, d = Math.max(1.32, (slim && !top ? 0.62 : 1.85) / as) / Math.tan(fov / 2) * (top ? 1.3 : 1), cy = by + (top ? 1.12 : 0.76);
     const L = F.spots.now.sun, a = Math.atan2(L[0], L[2]) + 0.6, fx = Math.sin(a), fz = Math.cos(a), spot = (x, y, z) => [x * fz + z * fx, y, cz - x * fx + z * fz];      // spot: across the dock, up, towards the camera
     E.begin({ pos: spot(ridX, cy + 0.42, d), target: spot(ridX, cy, 0), roll: 0, fov, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
     E.matrix(m3, 0, by, cz, a, 0, 0); E.draw(M.deck, m3);
@@ -133,7 +134,7 @@
   }
   // The kit turning in the air over the sea, on the side the panel leaves free.
   function drawLocker(dt) {
-    if (inLocker === riders) return drawRiders(dt);
+    if (inLocker === riders || inLocker === crowd) return drawRiders(dt, inLocker);
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), s = Q.scale, wide = w >= 760, t = g.t;
     spin += dt * 0.5; const mast = kitParts.mast.m, cx = 0, cz = -340 * P.W.k, cy = 2.75 + mast * 0.5 + 1.3 * (P.W.H0 - 0.95), d = (wide ? 3.3 : 4.2) * (0.8 + mast * 0.3), off = wide ? 0.62 : 0, up = wide ? 0 : -0.75;
     E.begin({ pos: [cx - off, cy + 0.75 + up * 0.2, cz - d], target: [cx - off, cy - 0.1 + up, cz], roll: 0, fov: 0.85, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
@@ -154,11 +155,20 @@
   function leaveWave() { if (run && run.heat && g.mode === 'ride' && !R.over(run.heat)) { const f = tricks.facts(); career.rideEnd(run, { ...f, marks: F.tricks.marks(f.pts) }, level); } }
   // keep: the same run goes on from the boat, as it does in a heat
   function fresh(keep) {
+    field.reset();
     setPaused(false); ended = after = result = null; fresher = []; spun = false; tricks.reset(); board.reset(); if (!keep || !run) { run = deal(); sheet = []; }
-    if (playing) lightUp(run && (run.m.light || run.id === 'tour' && run.heat.through === 1) ? 'gold' : opt.light); if (run && run.heat && !run.waves.length) audio.event('horn', 1);
+    endShow(); if (playing) lightUp(run && (run.m.light || run.id === 'tour' && run.heat.through === 1) ? 'gold' : opt.light); if (run && run.heat && !run.waves.length) audio.event('horn', 1); const look = !keep && run && run.heat && !run.waves.length;
     g = P.newGame(level, playing || !g ? { boat: true, side: Math.random() < 0.5 ? -1 : 1, wave: Math.random(), solo: alone() } : undefined); acc = 0; pumpReq = false; ui.classList.remove('go'); ui.classList.add('towing'); tumble = driver = null; lift = null; screens.cue(''); screens.marks([]); lastMode = 'tow'; releaseReq = false; g.look = 0;
     wake.reset(); coach.reset && coach.reset(); dots.clear(); cam.reset(g); screens.hideDown();
+    if (look) { const f = field.show(g, run.heat), q = R.who(f.id); show = { pos: null }; document.body.classList.add('is-tv'); tv.open({ over: `${run.m.name}, ${F.spots.LOOKS[P.W.id].name}`, name: q.name, line: `${q.from}. ${q.line}` }); showBars(); }
   }
+  // A heat opens with a rival on the first wave, seen from the water
+  let show = null; const tv = F.podium.caption(ui, () => endShow());
+  function filming(dt) {
+    const o = field.rider.r, d = show.d || (show.d = Math.sign(o.x - P.OFF[P.waveId(o.z, g.t)]) || -1), far = Math.max(1, 1.25 / (canvas.clientWidth / canvas.clientHeight)), p = [o.x + d * 9.5 * far, 0, o.z + 11 * far], a = show.pos, m = a ? Math.min(1, dt * 2.6) : 1; show.pos = a ? a.map((v, i) => v + (p[i] - v) * m) : p;
+    const y = Math.max(P.height(show.pos[0], show.pos[2], g.t) + 1.5, o.y + 0.5); show.y = show.y === undefined ? y : show.y + (y - show.y) * Math.min(1, dt * 4);
+  }
+  function endShow() { if (!show) return; show = null; document.body.classList.remove('is-tv'); tv.close(); field.finish(); cam.reset(g); showBars(); canvas.focus({ preventScroll: true }); }
   function play() {
     if (playing) return;
     if (campaign && !today && (lobby.mode === 'tour' ? !career.learned : lobby.mission === 'learn')) { wantLevel = level; setMode('easy'); lesson = F.tutorial.create(); }
@@ -167,10 +177,12 @@
   // Back to the dock.
   function goHome() {
     if (!playing || inLocker) return;
+    endShow();
     if (!after) { leaveWave(); if (run && run.id === 'tour' && R.over(run.heat) && !run.end) career.tourEnd(level); }
     const book = after === 'book', back = today; today = false; playing = false; ended = after = run = null; if (lesson) { lesson = null; setMode(wantLevel || 'medium'); } setPaused(false); input.unlock(); releaseReq = pumpReq = false; document.body.classList.remove('playing'); ui.classList.remove('go', 'towing');
     lightUp(opt.light); tumble = driver = null; lift = null; screens.cue(''); g = P.newGame(level); homeStart(); wake.reset(); dots.clear(); screens.hideDown(); screens.showStart(); hud.setVisible(false); radar.setVisible(false); audio.event('up'); canvas.focus({ preventScroll: true });
     if (back) setGame(lobby.mode); else if (campaign) { lobby.mission = career.next(); toSpot(lobby.spot); } lobby.show(true); board.setVisible(false); if (book) openPage(locker, 'book');
+    if (glory) { crowd.say(glory); glory = null; openPage(crowd); audio.event('horn', 2); }
   }
   // Space after a fall: over to the ski, which goes and gets him.
   let pinnedBy = -1, lift = null, late = 0, driver = null;
@@ -255,6 +267,7 @@
         screens.showDown('', false, 'You know every control. Next: ten tricks to find, and five missions that pay for new gear.', null, { head: 'Tutorial done', got: pay ? [`Shells earned<span>${F.scoreboard.SHELL}+${F.scoreboard.num(pay)}</span>`] : [], only: 'See the tricks', bare: true });
       }
     }
+    if (field.update(g, run && run.heat || null, dt)) audio.event('bank'); if (show) { if (field.rider) { tv.score(field.rider.score); filming(dt); } else endShow(); }
     const f = { ...tricks.facts(), fast: g.fast || 0 }, of = run && run.m.waves || 0; board.update({ mode: g.mode, tricks, waves: lesson ? null : { list: of ? run.waves : sheet, live: g.mode === 'ride' ? F.tricks.marks(tricks.ride) : null, of, heat: run && run.heat }, lesson: say, title: run ? run.m.name : '', goals: goalList(f) }, dt);
     // A flipped ski is the end of the run, as it would be out there: he starts again at the boat.
     if (!ended && !after && g.ski.flip && g.mode !== 'ride') { ended = { t: 0 }; if (run && run.heat && !R.over(run.heat)) { const got = career.lose(run, level); goalHit(got); result = { f: null, all: [...(run.paid || []), ...got], cups: [] }; run.paid = []; ended.lost = true; heatOver(); } g.ski.flip.keep = true; screens.cue(''); screens.hideDown(); ui.classList.remove('go'); }
@@ -295,8 +308,9 @@
     const c = { got, home: homeWord(), facts: [[R.two(h.waves).toFixed(1), 'heat total'], ...t.filter(r => !r.me).map(r => [r.total.toFixed(1), r.name])], tip: R.story(h) + ' ' + quote, head: me.place === 1 ? 'You won the heat' : `${th} in the heat` };
     if (!e) { after = 'again'; c.only = 'Surf it again'; return c; }
     if (e.through) { after = 'again'; c.head = me.place === 1 ? 'You won the semi-final' : 'Through to the final'; c.only = 'On to the final'; return c; }
-    after = 'home'; c.only = 'Back to the tour'; const where = F.spots.LOOKS[e.spot].name; c.head = e.final ? me.place === 1 ? `You won ${where}` : `${th} at ${where}` : 'Out in the semi-final';
-    if (e.pay) c.got.push(`Prize money${pays(e.pay)}`); c.got.push(`${e.points} tour points. ${R.TH[e.rank]} of 8 ${e.seasonOver ? 'at the end of the season' : 'so far'}`);
+    after = 'home'; c.last = true; c.only = 'Back to the tour'; const where = F.spots.LOOKS[e.spot].name; c.head = e.final ? me.place === 1 ? `You won ${where}` : `${th} at ${where}` : 'Out in the semi-final';
+    if (e.pay) c.got.push(`Prize money${pays(e.pay)}`); c.got.push(`${F.scoreboard.num(e.points)} tour points. ${R.TH[e.rank]} of 8 ${e.seasonOver ? 'at the end of the season' : 'so far'}`);
+    if (e.champion) glory = { title: `${e.name} champion`, line: `Season ${e.season}. ${e.up ? `Next year: the ${career.tour.tier.name}.` : 'Nobody left to beat but yourself.'}`, button: 'Back to the tour' };
     if (e.seasonOver) c.got.push(e.champion ? `You are the ${e.name} champion` : `${R.who(e.board[0].id) ? R.who(e.board[0].id).name : 'You'} won the ${e.name}`); if (e.up) c.got.push(`You are going up to the ${career.tour.tier.name}`);
     for (const q of e.cups) c.got.push(cupLine(q)); return c;
   }
@@ -310,8 +324,8 @@
     let c = over ? heatCard(got) : { got, home: homeWord(), head: first && !whole ? 'Goal reached' : '' }; if (run && run.heat && !over) { c.tip = R.story(run.heat); c.keep = true; }
     else if (run && !over && !whole && run.id !== 'daily' && ['Rode it all the way', 'Ran out of water at the beach'].includes(g.why)) { const left = run.m.goals.filter((q, i) => !career.goals(run.id)[i]); if (left.length) c.tip = `Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}.`; }
     if (whole) {
-      const id = run.id; after = 'home'; if (id === 'daily') { const d = career.daily(); return { ...c, head: 'Challenge done', tip: d.streak > 1 ? `That is ${d.streak} days in a row. A new one tomorrow, and it pays more.` : 'A new one tomorrow. Do it two days in a row and it pays more.', only: 'Back to the lobby' }; }
-      if (id !== 'heat') { const C = F.campaign, n = C.MISSIONS[C.MISSIONS.findIndex(m => m.id === id) + 1], ch = n.ch !== run.m.ch && C.CHAPTERS.find(q => q.id === n.ch).name; got.push((ch ? ch + ' is open' : 'Next mission open') + (C.BOOK[id] ? ', and new tricks in the trick book' : '')); } c = { ...c, head: 'Mission complete', tip: F.campaign.AFTER[id], only: id === 'heat' ? 'Finish' : 'Next mission' };
+      const id = run.id; after = 'home'; c.last = true; if (id === 'daily') { const d = career.daily(); return { ...c, head: 'Challenge done', tip: d.streak > 1 ? `That is ${d.streak} days in a row. A new one tomorrow, and it pays more.` : 'A new one tomorrow. Do it two days in a row and it pays more.', only: 'Back to the lobby' }; }
+      if (id !== 'heat') { const C = F.campaign, n = C.MISSIONS[C.MISSIONS.findIndex(m => m.id === id) + 1], ch = n.ch !== run.m.ch && C.CHAPTERS.find(q => q.id === n.ch).name; got.push((ch ? ch + ' is open' : 'Next mission open') + (C.BOOK[id] ? ', and new tricks in the trick book' : '')); } c = { ...c, head: 'Mission complete', tip: F.campaign.AFTER[id], ...(id === 'heat' && (glory = { title: 'You did it', line: 'From a borrowed boat to the cliff at Nazar\u00e9. Dane is saving you a seat at breakfast.', button: 'Back to the lobby' }), {}), only: id === 'heat' ? 'Finish' : 'Next mission' };
     }
     return c;
   }
@@ -321,7 +335,8 @@
     acc = Math.min(acc + dt, 0.05);
     while (acc >= DT) {
       acc -= DT;
-      if (playing && !bot) {
+      if (show) { ctl.gas = ctl.steer = ctl.fwd = ctl.lean = 0; ctl.sx = ctl.sy = undefined; ctl.release = ctl.pump = releaseReq = pumpReq = false; }
+      else if (playing && !bot) {
         ctl.gas = clamp(input.gas + (input.touchGas || 0), -1, 1); ctl.steer = clamp(input.steer + (input.touchSteer || 0), -1, 1);
         ctl.fwd = input.fwd; ctl.lean = input.lean; ctl.sx = input.dot.x; ctl.sy = input.dot.y; ctl.release = releaseReq; ctl.tricks = true; if (releaseReq && g.mode === 'rescue' && !g.canDrop && g.phase === 'carry') late = 1.6; ctl.pump = pumpReq;
       } else { ctl.sx = ctl.sy = undefined; ctl.tricks = false; auto(g, ctl, DT); }
@@ -410,6 +425,14 @@
     }
     for (const o of F.scenery.place(g, g.t, cam.pos)) { E.matrix(m2, o.x, o.y, o.z, o.psi || 0, o.th || 0, o.ph || 0, o.s || 1); if (o.mirror) { m2[0] *= -1; m2[1] *= -1; m2[2] *= -1; } E.draw(M[o.mesh], m2); }
   }
+  // The one riding the wave in front, with his name and the score so far over his head
+  const m4 = new Float32Array(16), m5 = new Float32Array(16); let tagged = false;
+  function rival() {
+    const o = playing && field.rider; if (!o) { if (tagged) { tagged = false; screens.marks([]); } return; }
+    const r = o.r, far = Math.hypot(r.x - cam.pos[0], r.z - cam.pos[2]), who = cast(), id = o.body !== who.rider || o.body === 'caitlin' ? o.body : o.body === 'tanner' ? 'grayson' : 'tanner', deck = kitParts.board.thick + 0.007;
+    if (show || far < 420) { E.matrix(m4, r.x, r.y, r.z, r.psi, r.th, r.ph); E.draw(M.board, m4); E.draw(M.foil, m4, true); const b = F.rider.pose(r, { t: g.t, suit: o.suit }); b.hair = windy(r.V, g.t); E.matrix(m5, m4[12] + m4[4] * deck, m4[13] + m4[5] * deck, m4[14] + m4[6] * deck, r.psi, r.th, r.ph, tall(id)); human(b, m5, { id, wet: 1, suit: o.suit }); }
+    if (show) { screens.marks([]); return; } const w = canvas.clientWidth, h = canvas.clientHeight, q = E.project([r.x, r.y + 2.3 + far * 0.012, r.z]); tagged = true; screens.marks(q && q[0] > 0.05 && q[0] < 0.95 && q[1] > 0.08 && q[1] < 0.8 ? [{ id: 'foe', x: q[0] * w, y: q[1] * h, text: o.score.toFixed(1), sub: o.foe.name }] : []);
+  }
   // How he stands, crouches or hangs off the rope right now. Returns where his eyes are.
   const sway = {};
   function pose(g) {
@@ -441,11 +464,14 @@
     const fell = aim(dt, w / h), k = g.ski, r = g.rider;
     if (kickT < 0.7 && !calmView && opt.shake) { kickT += dt; const a = kick * Math.exp(-7 * kickT); cam.pos[1] += a * Math.sin(kickT * 34); cam.target[1] += a * 0.7 * Math.sin(kickT * 34 + 0.8); }   // a jolt when he hits the water
     cam.clock = g.t; cam.rush = opt.shake && !calmView && g.mode !== 'down' ? P.step(7.5, 12.5, g.on || onJet(g.mode) ? k.V : r.V) * (cam.kind === 'drone' ? 0 : 1) : 0;
-    E.begin(cam, g.t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
-    figures(g, fell);
+    let view = cam; if (show && show.pos && field.rider) {           // from the water in front of him, on a long lens
+      const o = field.rider.r, d = show.d, [x, , z] = show.pos; view = { pos: [x, Math.max(show.y, P.height(x, z, g.t) + 0.7), z], target: [o.x - d * 1.2, o.y + 0.9, o.z], up: null, roll: 0, fov: 0.72, clock: g.t, rush: 0 };
+    }
+    E.begin(view, g.t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
+    figures(g, fell); rival();
     // shadows follow the two of them; a tighter box, and so a sharper shadow, once he is on his own
     const fx = onJet(g.mode) ? k.x : g.on ? (r.x + k.x) / 2 : fell ? fell.head[0] : r.x, fz = onJet(g.mode) ? k.z : g.on ? (r.z + k.z) / 2 : fell ? fell.head[2] : r.z;
-    E.finish({ focus: { x: fx, y: P.height(fx, fz, g.t) + 0.6, z: fz, r: g.on || g.mode === 'rescue' ? 13 : 7.5 }, wake, dots });
+    E.finish({ focus: view !== cam ? { x: field.rider.r.x, y: field.rider.r.y, z: field.rider.r.z, r: 6 } : { x: fx, y: P.height(fx, fz, g.t) + 0.6, z: fz, r: g.on || g.mode === 'rescue' ? 13 : 7.5 }, wake, dots });
   }
 
   let tempo = 1; const px1 = new Uint8Array(4);
@@ -475,7 +501,7 @@
       dots.clear(); wake.reset(); for (let i = 0; i < (o.spray ?? 60); i++) { dots.fromGame(g, 0.02); dots.step(0.02, g.t, P.height, WIND); }
       cam.reset(g, 1.6); const real = cam.update, fin = cam.finish; cam.finish = () => {};
       cam.update = () => { cam.pos = [x + sd * o.eye[0], o.eye[1], cz + o.eye[2]]; cam.target = [x + sd * o.at[0], o.at[1], cz + o.at[2]]; cam.fov = o.fov || 0.9; cam.roll = 0; cam.up = null; }; draw(1 / 60); cam.update = real; cam.finish = fin; return [x, cz, g.t, P.SIZE[n], P.HOL[n]].map(v => +v.toFixed(2)).join(' ');
-    }, dots, wake, get err() { return err; } };
+    }, dots, wake, field, get err() { return err; } };
   const honours = F.honours.create(ui, { career, open() { input.unlock(); }, close() { canvas.focus({ preventScroll: true }); } });
   // The lobby: Campaign, Tour or Free Play
   lobby = F.lobby.create(ui, { career, spots: Object.fromEntries(F.spots.IDS.map(id => { const q = P.SPOTS[id], ft = a => Math.round(a * (q.H0 + q.H1) * 3.281); return [id, { name: F.spots.LOOKS[id].name, size: `${ft(q.low)} to ${ft(q.high)} ft` }]; })),

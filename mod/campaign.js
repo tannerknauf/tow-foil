@@ -42,7 +42,7 @@
       { text: 'Stay on one wave for 45 seconds', pay: 500, ok: f => f.time >= 45, now: f => floor(min(45, f.time)) + ' of 45 s' },
       { text: 'Reach 35 mph on the foil', pay: 300, ok: f => f.fast * 2.237 >= 35, now: f => floor(f.fast * 2.237) + ' mph' },
       { text: 'Score 4,000 on one wave', pay: 400, ok: f => f.pts >= 4000, now: f => n0(min(4000, f.pts)) } ] },
-    { id: 'heat', ch: 'three', spot: 'nazare', name: 'The heat', tell: 'The whole village is up on the cliff. Four surfers, three waves each. This is the one they will remember.', heat: { ids: ['dane', 'rui', 'jonah'], base: 2.9 }, waves: 3, light: 'gold', goals: [
+    { id: 'heat', ch: 'three', spot: 'nazare', name: 'The heat', tell: 'The whole village is up on the cliff. Four surfers, three waves each. This is the one they will remember.', heat: { ids: ['dane', 'rui', 'jonah'], base: 2.6 }, waves: 3, light: 'gold', goals: [
       { text: 'Win the heat', pay: 1500, ok: (f, r) => won(r, 1) },
       { text: 'One wave scored 6.5 or better', pay: 400, ok: (f, r) => count(r, 6.5) > 0 },
       { text: 'Reach a \u00d74 multiplier', pay: 300, ok: f => f.mult >= 4, now: f => '\u00d7' + f.mult } ] },

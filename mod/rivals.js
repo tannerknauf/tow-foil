@@ -38,7 +38,8 @@
   // They are always one wave ahead of him, so he knows what he needs before his last one
   const seen = h => min(h.n, h.waves.length + 1);
   function table(h) {
-    const k = seen(h), rows = h.foes.map(f => { const s = f.all.slice(0, k); return { id: f.id, name: f.name, me: false, total: two(s), top: top(s), last: s[k - 1] }; });
+    const k = seen(h), rows = h.foes.map(f => { const s = f.all.slice(0, h.hold === f.id ? k - 1 : k);      // hold: he is still riding this one
+      return { id: f.id, name: f.name, me: false, total: two(s), top: top(s), last: s[s.length - 1] }; });
     rows.push({ id: 'me', name: 'You', me: true, total: two(h.waves), top: top(h.waves), last: h.waves[h.waves.length - 1] });
     rows.sort((a, b) => b.total - a.total || b.top - a.top || (a.me ? -1 : 1)); rows.forEach((r, i) => { r.place = i + 1; }); return rows;
   }
@@ -50,9 +51,12 @@
   const TH = ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
   // One line on where the heat stands, said as he sees it
   function story(h) {
+    if (h.hold && !over(h)) return `${who(h.hold).name.split(' ')[0]} is on a wave.`; const said = h.news && h.news.n === h.waves.length && !over(h) ? `${who(h.news.id).name.split(' ')[0]} scored a ${h.news.v.toFixed(1)}. ` : ''; return said + stand(h, !!said);
+  }
+  function stand(h, said) {
     const t = table(h), me = t.find(r => r.me), left = h.n - h.waves.length, best = t.find(r => !r.me), goal = h.through > 1 ? 'top ' + h.through : 'the lead', x = needs(h), first = n => n.split(' ')[0];
     if (!left) return me.place === 1 ? (me.total > best.total ? `You beat ${first(best.name)} by ${(me.total - best.total).toFixed(1)}.` : `A tie with ${first(best.name)}, and yours was the better wave.`) : me.place <= h.through ? `${TH[me.place]}, and through.` : `${TH[me.place]}. ${(t.filter(r => !r.me)[h.through - 1].total - me.total).toFixed(1)} short.`;
-    const last = left === 1 ? 'your last wave' : 'your next wave'; if (!h.waves.length) return `${first(best.name)} opens with a ${best.total.toFixed(1)}.`;
+    const last = left === 1 ? 'your last wave' : 'your next wave'; if (!h.waves.length) return said ? 'Your turn.' : `${first(best.name)} opens with a ${best.total.toFixed(1)}.`;
     const gap = (me.total - best.total).toFixed(1); if (!x) return me.place === 1 ? `${gap === '0.0' ? `Level with ${first(best.name)}, but your best wave is better.` : `You lead by ${gap}.`} ${left === 1 ? 'One wave left' : left + ' waves left'} for everyone.` : `${TH[me.place]}, and that is enough for now.`;
     return x === Infinity ? `One wave cannot do it: you need two good ones for ${goal}.` : `You need a ${x.toFixed(1)} on ${last} for ${goal}.`;
   }
