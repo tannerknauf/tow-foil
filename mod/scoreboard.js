@@ -1,4 +1,4 @@
-// What he is earning, on screen: the move he is doing, the line it belongs to, the ride so far, the mission's goals, and the tutorial's card.
+// What he is earning, on screen: the table of wave scores, the move he is doing, the line it belongs to, the ride so far, the mission's goals, and the tutorial's card.
 (function (root) {
   const T = root.Foil.tricks, num = v => Math.round(v).toLocaleString('en-US'), x = v => '\u00d7' + (v % 1 ? v.toFixed(1) : v);
   const SHELL = '<svg class="shell" viewBox="0 0 20 18" aria-hidden="true"><path d="M10 17 1.2 8.6A9 9 0 0 1 18.8 8.6Z" fill="#ffd9a0"/><path d="M10 16.4 3.2 5.6M10 16.4 7.2 2.8M10 16.4 12.8 2.8M10 16.4 16.8 5.6" stroke="#c97a3a" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg>';
@@ -7,6 +7,17 @@
 .sb-root{position:absolute;inset:0;pointer-events:none;color:#fff;font:500 16px/1.3 Archivo,'Helvetica Neue',Arial,sans-serif;font-stretch:88%;font-variant-numeric:tabular-nums;--h:clamp(64px,17vh,140px)}
 .sb-root *{box-sizing:border-box;margin:0}.sb-root [hidden]{display:none!important}
 .sb-top{position:absolute;left:clamp(16px,2.6vw,38px);top:66px;width:min(370px,44vw)}
+.sb-waves{width:max-content;margin-bottom:12px;padding:9px 13px 10px;border-radius:3px;background:rgba(4,18,26,.72);text-shadow:none}
+.sb-waves table{width:100%;border-collapse:collapse;font-size:15px;line-height:20px}
+.sb-waves caption{text-align:left;padding-bottom:5px;font-weight:600;white-space:nowrap}.sb-waves caption>span{display:flex;align-items:baseline;justify-content:space-between;gap:22px}
+.sb-waves caption b{font-size:26px;line-height:28px;font-weight:700;font-stretch:112%}.sb-waves caption small{margin-left:5px;font-size:14px;font-weight:500}
+.sb-waves th{font-weight:600;text-align:left;padding:2px 14px 2px 0;white-space:nowrap}.sb-waves th span{display:none}
+.sb-waves td{padding:2px 0;white-space:nowrap}.sb-waves td:last-child{text-align:right;padding-left:16px}
+.sb-waves td b{display:inline-block;min-width:42px;padding:0 6px;border-radius:2px;text-align:right;font-weight:600}
+.sb-waves .sb-in td b{background:#fff;color:#07141b;font-weight:700}.sb-waves .sb-now{color:#ffd9a0}.sb-waves .sb-out{color:rgba(255,255,255,.78)}
+.sb-waves .sb-pop td b{animation:sb-pop .5s cubic-bezier(.2,.8,.3,1)}
+.sb-waves p{margin-top:6px;font-size:14px;line-height:18px}.sb-riding .sb-waves p{display:none}
+.is-down .sb-waves.sb-side{position:fixed;top:66px;right:clamp(16px,2.6vw,38px)}
 .sb-goals h3{font-size:18px;line-height:1.2;font-weight:700;font-stretch:112%;margin-bottom:5px}
 .sb-goals p{display:grid;grid-template-columns:18px 1fr auto;gap:0 7px;font-size:15px;line-height:19px;padding:2px 0}
 .sb-goals i{width:13px;height:13px;margin-top:3px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8)}
@@ -35,19 +46,35 @@
 .touch .sb-score{bottom:auto;top:270px;left:16px}
 @media (min-width:560px){.touch .sb-top{top:150px;left:76px}.touch .sb-score{top:205px;left:76px}}
 @media (max-height:600px){.sb-goals h3{display:none}.sb-goals p{font-size:14px;line-height:17px;padding:1px 0}.sb-card{padding:9px 13px}.sb-card b{font-size:20px}.sb-card p{font-size:15px;line-height:19px}.sb-live{font-size:23px}.sb-line{margin-top:3px;font-size:16px}.sb-sum{margin-top:4px}.sb-top{top:58px}.sb-score{bottom:calc(var(--h) + 172px)}}
+/* phones: the same scores in one strip, the counting ones still boxed */
+.touch .sb-waves{padding:5px 9px 6px;margin-bottom:7px}.touch .sb-waves table,.touch .sb-waves tbody,.touch .sb-waves tr{display:flex;align-items:center}.touch .sb-waves tbody{gap:11px}.touch .sb-waves tr{gap:5px}
+.touch .sb-waves table{font-size:14px;line-height:19px;gap:13px}.touch .sb-waves caption{display:block;padding:0}.touch .sb-waves caption>span{gap:6px}.touch .sb-waves caption b{font-size:19px;line-height:20px}.touch .sb-waves caption small,.touch .sb-waves p,.touch .sb-waves td:not(:last-child),.touch .sb-waves th i{display:none}
+.touch .sb-waves th,.touch .sb-waves td,.touch .sb-waves td:last-child{padding:0}.touch .sb-waves th span{display:inline}.touch .sb-waves td b{min-width:0;padding:0 5px}
+.touch .sb-score{top:314px}.touch.is-down .sb-top,.is-down .touch .sb-top{top:62px;left:16px}
+@media (min-width:560px){.touch .sb-score{top:236px}}
+@media (max-height:600px){.sb-waves{padding:6px 10px 7px;margin-bottom:6px}.sb-waves table{font-size:14px;line-height:17px}.sb-waves caption{padding-bottom:2px}.sb-waves caption b{font-size:20px;line-height:22px}.sb-waves th,.sb-waves td{padding-top:1px;padding-bottom:1px}.sb-waves p{display:none}}
 @keyframes sb-pop{from{transform:scale(1.12)}}
 @media (prefers-reduced-motion:reduce){.sb-root *{animation:none!important;transition:none!important}}`;
+
+  // The wave scores the way surfing is judged: every wave out of 10, and the best two added up. list: scores so far; live: the wave he is on, or null; of: waves in the heat, 0 for as many as he likes.
+  function sheet(list, live, of) {
+    const order = list.map((v, i) => i).sort((a, b) => list[b] - list[a] || a - b), two = order.slice(0, 2), low = two.length > 1 ? list[two[1]] : -1, top = list.length ? list[order[0]] : -1, n = list.length;
+    const rows = list.map((v, i) => ({ n: i + 1, v, cls: two.includes(i) ? 'sb-in' : 'sb-out', say: i === two[0] ? 'Best, counts' : i === two[1] ? 'Counts' : 'Not counted' }));
+    if (live !== null) rows.push({ n: n + 1, v: live, cls: 'sb-now', say: n && live > top ? 'Riding, new best' : n < 2 ? 'Riding now' : live > low ? 'Riding, will count' : low < 9.9 ? `Needs ${(low + 0.1).toFixed(1)} to count` : 'Riding now' });
+    for (let i = rows.length; i < (of || (live === null ? n + 1 : 0)); i++) rows.push({ n: i + 1, v: null, cls: 'sb-out', say: i === n ? 'Up next' : 'To ride' });
+    return { total: two.reduce((a, i) => a + list[i], 0), rows: rows.length > 4 ? rows.filter(r => r.cls === 'sb-in' || r.n >= n) : rows };      // a long session: the two that count, the last one and this one
+  }
 
   function create(host, cb) {
     const doc = host.ownerDocument, st = doc.createElement('style'); st.textContent = CSS; host.appendChild(st);
     const el = doc.createElement('div'); el.className = 'sb-root'; el.hidden = true;
-    el.innerHTML = `<div class="sb-top"><div class="sb-card" role="status" hidden><small><span></span><button type="button" data-own>Skip tutorial</button></small><b></b><p></p><kbd></kbd><div class="sb-dots"><i></i></div></div><div class="sb-goals" hidden><h3></h3><div></div></div></div>
+    el.innerHTML = `<div class="sb-top"><div class="sb-card" role="status" hidden><small><span></span><button type="button" data-own>Skip tutorial</button></small><b></b><p></p><kbd></kbd><div class="sb-dots"><i></i></div></div><div class="sb-waves" hidden><table><caption></caption><tbody></tbody></table><p></p></div><div class="sb-goals" hidden><h3></h3><div></div></div></div>
 <div class="sb-score" aria-hidden="true"><div class="sb-live sb-off">.</div><div class="sb-line sb-off">.</div><div class="sb-time"><i></i></div><div class="sb-sum"><b>0</b> points<span></span></div></div>`;
     host.appendChild(el);
-    const $ = s => el.querySelector(s), card = $('.sb-card'), goals = $('.sb-goals'), rows = goals.lastChild, live = $('.sb-live'), line = $('.sb-line'), time = $('.sb-time'), bar = time.firstChild, sum = $('.sb-sum'), score = $('.sb-score');
+    const $ = s => el.querySelector(s), card = $('.sb-card'), waves = $('.sb-waves'), goals = $('.sb-goals'), rows = goals.lastChild, live = $('.sb-live'), line = $('.sb-line'), time = $('.sb-time'), bar = time.firstChild, sum = $('.sb-sum'), score = $('.sb-score');
     card.querySelector('button').addEventListener('click', e => { e.target.blur(); if (cb && cb.skip) cb.skip(); });
     const set = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; if (k === 'html') e.innerHTML = v; else if (k === 'text') e.textContent = v; else if (k === 'cls') e.className = v; else e.hidden = v; } };
-    let flash = null, shown = 0;
+    let flash = null, shown = 0, had = 0;
     return {
       setVisible(b) { set(el, 'hidden', !b); },
       // a move just finished, or a line was banked or lost
@@ -63,6 +90,15 @@
         if (l) { card.classList.toggle('sb-good', !!l.good); set(card.querySelector('span'), 'text', `Tutorial ${Math.min(l.n + (l.good ? 0 : 1), l.of)} of ${l.of}`); set(card.querySelector('b'), 'text', l.title); set(card.querySelector('p'), 'text', l.good ? 'Got it.' : l.text || ''); const k = card.querySelector('kbd'); set(k, 'hidden', !l.key || !!l.good); if (l.key) set(k, 'text', l.key); card.querySelector('.sb-dots i').style.width = 100 * l.n / l.of + '%'; }
         set(goals, 'hidden', !v.goals || !!l);
         if (v.goals && !l) { set(goals.firstChild, 'text', v.title); let main = v.goals.findIndex(g => !g.ok); if (main < 0) main = 0; set(rows, 'html', v.goals.map((g, i) => `<p class="${g.ok ? 'sb-ok' : ''}${g.fresh ? ' sb-new' : ''}${i === main ? ' sb-main' : ''}"><i></i><span>${g.text}</span><em>${g.fresh ? '+' + num(g.fresh) + ' ' + SHELL : g.ok ? '' : g.now || ''}</em></p>`).join('')); }
+        // the wave scores; beside the card after a ride if there is no room above it
+        const Q = v.waves, down = doc.getElementById('down-card'); set(waves, 'hidden', !Q || !!l);
+        if (Q && !l) {
+          const t = sheet(Q.list, Q.live, Q.of), pop = Q.list.length > had ? Q.list.length : 0; if (Q.list.length !== had) { had = Q.list.length; waves._pop = pop; }
+          set(waves.querySelector('caption'), 'html', `<span>${Q.of ? 'Heat total' : 'Best two waves'}<span><b>${t.total.toFixed(1)}</b><small>of 20</small></span></span>`);
+          set(waves.querySelector('tbody'), 'html', t.rows.map(r => `<tr class="${r.cls}${r.n === waves._pop ? ' sb-pop' : ''}"><th scope="row"><i style="font-style:normal">Wave </i><span>W</span>${r.n}</th><td>${r.say}</td><td><b>${r.v === null ? '\u2013' : r.v.toFixed(1)}</b></td></tr>`).join(''));
+          set(waves.lastChild, 'text', `Your best 2 ${Q.of ? 'of ' + Q.of + ' ' : ''}waves add up. Each is out of 10.`);
+          const open = !!down && !down.hidden; if (open !== waves._open) { waves._open = open; waves.classList.remove('sb-side'); if (open && down.offsetTop < waves.getBoundingClientRect().bottom + 8) waves.classList.add('sb-side'); }
+        }
         // the ride
         set(score, 'hidden', !riding); if (!riding) { flash = null; return; }
         if (flash && (flash.t -= dt) <= 0) flash = null;
@@ -75,5 +111,5 @@
       },
     };
   }
-  (root.Foil = root.Foil || {}).scoreboard = { create, SHELL, num };
+  (root.Foil = root.Foil || {}).scoreboard = { create, sheet, SHELL, num };
 })(typeof window !== 'undefined' ? window : globalThis);

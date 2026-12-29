@@ -12,7 +12,7 @@
   const ctl = { gas: 0, steer: 0, fwd: 0, lean: 0, release: false, pump: false }; let pumpReq = false;
 
   // The campaign: its progress, the tricks he does, this run of a mission, and the tutorial while it lasts
-  let campaign = false, run = null, lesson = null, wantLevel = null, result = null, fresher = [], ended = null, after = null;
+  let campaign = false, run = null, lesson = null, wantLevel = null, result = null, fresher = [], sheet = [], ended = null, after = null;
   let solo = store.get('solo', '0') === '1'; const alone = () => solo && !campaign, onJet = m => m === 'rescue' || m === 'solo';      // free play with nobody on the rope
   const career = F.campaign.create(store, () => { if (lobby) { lobby.mission = career.next(); if (campaign && !playing && !inLocker) { useKit(mine(career.kit())); toSpot(lobby.spot); } } }), tricks = F.tricks.create(); let lobby = null;
   const screens = F.screens.create(ui, {
@@ -46,7 +46,7 @@
   const showBest = () => { for (const id of F.spots.IDS) { const b = record(id); screens.best(id, b ? 'Your longest ride: ' + clock(b) : ''); } };
   function rideFacts() {
     if (!g.wasRide || !(g.rideT > 3)) return null;
-    const old = record(P.W.id), far = (g.far || 0) * 3.281, Z = result && result.f, f = [...(Z ? [[F.scoreboard.num(Z.pts), 'points' + (Z.plus ? ', streak +' + Math.round(Z.plus * 100) + '%' : '')], [Z.marks.toFixed(1), 'out of 10'], ...(Z.best ? [[Z.best.name, 'best move, ' + F.scoreboard.num(Z.best.pts)]] : [])] : []), [clock(g.rideT), 'ride'], ...(Z ? [] : [[far > 2640 ? (far / 5280).toFixed(1) + ' mi' : Math.round(far / 10) * 10 + ' ft', 'distance']]), [Math.round((g.fast || 0) * P.MPH) + ' mph', 'top speed']];
+    const old = record(P.W.id), far = (g.far || 0) * 3.281, Z = result && result.f, f = [...(Z ? [[F.scoreboard.num(Z.pts), 'points' + (Z.plus ? ', streak +' + Math.round(Z.plus * 100) + '%' : '')], [Z.marks.toFixed(1), 'wave score'], ...(Z.best ? [[Z.best.name, 'best move, ' + F.scoreboard.num(Z.best.pts)]] : [])] : []), [clock(g.rideT), 'ride'], ...(Z ? [] : [[far > 2640 ? (far / 5280).toFixed(1) + ' mi' : Math.round(far / 10) * 10 + ' ft', 'distance']]), [Math.round((g.fast || 0) * P.MPH) + ' mph', 'top speed']];
     if (g.tubeBest > 0.7) f.push([g.tubeBest.toFixed(1) + ' s', 'in the barrel']);
     if (g.rideT > old + 0.5) { store.set('best.' + P.W.id, g.rideT.toFixed(1)); showBest(); if (old) f.push(['Longest yet', 'last best ' + clock(old)]); } else if (!Z) f.push([clock(old), 'your longest here']);
     return f;
@@ -147,7 +147,7 @@
   }
 
   function fresh() {
-    setPaused(false); ended = after = result = null; fresher = []; spun = false; tricks.reset(); board.reset(); run = playing && campaign && !lesson ? career.begin(lobby.mission) : null;
+    setPaused(false); ended = after = result = null; fresher = []; sheet = []; spun = false; tricks.reset(); board.reset(); run = playing && campaign && !lesson ? career.begin(lobby.mission) : null;
     g = P.newGame(level, playing || !g ? { boat: true, side: Math.random() < 0.5 ? -1 : 1, wave: Math.random(), solo: alone() } : undefined); acc = 0; pumpReq = false; ui.classList.remove('go'); ui.classList.add('towing'); tumble = driver = null; lift = null; screens.cue(''); screens.marks([]); lastMode = 'tow'; releaseReq = false; g.look = 0;
     wake.reset(); coach.reset && coach.reset(); dots.clear(); cam.reset(g); screens.hideDown();
   }
@@ -229,7 +229,7 @@
     for (const e of tricks.events) {
       board.event(e);
       if (e.type === 'trick') audio.event('trick', e.mult); else if (e.type === 'bank' && e.n > 1) audio.event('bank');
-      else if (e.type === 'end') { result = { f: e.final, o: null }; if (campaign && !lesson) { result.o = career.rideEnd(run, e.final, level); result.all = [...(run ? run.paid || [] : []), ...result.o.got]; if (run) run.paid = []; goalHit(result.o.got); } }
+      else if (e.type === 'end') { result = { f: e.final, o: null }; if (!lesson) sheet.push(e.final.marks); if (campaign && !lesson) { result.o = career.rideEnd(run, e.final, level); result.all = [...(run ? run.paid || [] : []), ...result.o.got]; if (run) run.paid = []; goalHit(result.o.got); } }
     }
     tricks.events.length = 0;
     if (run && g.mode === 'ride') { const got = career.live(run, tricks.facts(), level); if (got.length) { run.paid = [...(run.paid || []), ...got]; goalHit(got); } }
@@ -241,7 +241,8 @@
         screens.showDown('', false, 'You know every control. Next: ten tricks to find, and five missions that pay for new gear.', null, { head: 'Tutorial done', got: pay ? [`Shells earned<span>${F.scoreboard.SHELL}+${F.scoreboard.num(pay)}</span>`] : [], only: 'See the tricks', bare: true });
       }
     }
-    const f = tricks.facts(); board.update({ mode: g.mode, tricks, lesson: say, title: run ? run.m.name : '', goals: run ? run.m.goals.map((q, i) => { const n = fresher.find(z => z.i === i); return { text: q.text, ok: run.hit[i] || !!career.goals(run.id)[i], now: q.now ? q.now(f, run) : '', fresh: n ? n.pay : 0 }; }) : null }, dt);
+    if (run && g.mode === 'tow') career.again(run);
+    const f = tricks.facts(), of = run && run.m.waves || 0; board.update({ mode: g.mode, tricks, waves: lesson ? null : { list: of ? run.waves : sheet, live: g.mode === 'ride' ? F.tricks.marks(tricks.ride) : null, of }, lesson: say, title: run ? run.m.name : '', goals: run ? run.m.goals.map((q, i) => { const n = fresher.find(z => z.i === i); return { text: q.text, ok: run.hit[i] || !!career.goals(run.id)[i], now: q.now ? q.now(f, run) : '', fresh: n ? n.pay : 0 }; }) : null }, dt);
     // A flipped ski is the end of the run, as it would be out there: he starts again at the boat.
     if (!ended && g.ski.flip && g.mode !== 'ride') { ended = { t: 0 }; g.ski.flip.keep = true; screens.cue(''); screens.hideDown(); ui.classList.remove('go'); }
     if (ended && (ended.t += dt) > 2.2 && !ended.shown) { ended.shown = true; input.unlock(); tricks.streak = 0; { const w = g.ski.flip && g.ski.flip.why, t = g.ski.flip && DOWN[g.ski.flip.tip]; screens.showDown(w || '', false, t || 'The run ends here. Take whitewater straight on and with speed, or go round the end of it.', null, { head: w ? '' : 'You flipped the ski', only: 'Back to the boat', home: campaign && !lesson }); } }
@@ -269,7 +270,6 @@
     if (!g.wasRide || !result) return { home: campaign && !lesson }; const { f, o, all } = result, S = F.scoreboard, got = [], pay = v => `<span>${S.SHELL}+${S.num(v)}</span>`; result = null;
     if (o) {
       for (const q of all) got.push(`${q.text}${pay(q.pay)}`); for (const q of o.found) got.push(`First ${q.name.toLowerCase()}${pay(q.pay)}`); if (o.points) got.push(`${S.num(f.pts)} points${pay(o.points)}`);
-      if (run && run.m.waves) got.unshift(`Wave ${run.waves.length} of ${run.m.waves}: best two add up to ${o.total.toFixed(1)}`);
       if (run && all.some(q => q.whole)) got.push(run.id === 'heat' ? 'Campaign finished: every trick is open' : 'Next mission open, and new tricks in the trick book');
       else if (run && all.some(q => q.first)) got.push(`${career.goals(run.id).filter(Boolean).length} of 3 goals done`);
     } else if (f.streak > 1) got.push(`${f.streak} good waves in a row: next one pays +${Math.round(100 * Math.min(5, f.streak) * 0.1)}%`);

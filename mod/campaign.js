@@ -25,7 +25,7 @@
       { text: 'Stay up for 1.2 seconds', pay: 250, ok: f => f.air >= 1.2, now: f => f.air.toFixed(1) + ' s' },
       { text: 'Land a 360 or a backflip', pay: 400, ok: f => has(f, 'spin') || has(f, 'backflip') } ] },
     { id: 'heat', spot: 'nazare', name: 'The heat', waves: 3, goals: [
-      { text: 'Best 2 of 3 waves add up to 8.0', pay: 1000, ok: (f, r) => r.waves.length > 1 && total(r) >= 8, now: (f, r) => total(r).toFixed(1) + ' after ' + r.waves.length + (r.waves.length === 1 ? ' wave' : ' waves') },
+      { text: 'Best 2 of 3 waves add up to 8.0', pay: 1000, ok: (f, r) => r.waves.length > 1 && total(r) >= 8 },
       { text: 'One wave scored 6.5 or better', pay: 400, ok: (f, r) => r.waves.some(w => w >= 6.5) },
       { text: 'Reach a \u00d74 multiplier', pay: 300, ok: f => f.mult >= 4, now: f => '\u00d7' + f.mult } ] },
   ];
@@ -64,7 +64,7 @@
     let cloud = null, timer = null, busy = false;
     const api = {
       get shells() { return s.shells; }, get learned() { return s.learned; }, get tricks() { return s.tricks; }, get best() { return s.best; }, get marks() { return s.marks; },
-      owns, price, buy, kit, wear, goals, finished, open, next, page, begin, live, rideEnd, learn, save, link,
+      owns, price, buy, kit, wear, goals, finished, open, next, page, begin, again, live, rideEnd, learn, save, link,
     };
     function save() { s.seq++; try { store.set('campaign', JSON.stringify(s)); } catch (e) { /* full or blocked: carry on in memory */ } push(); }
     function push() { if (!cloud) return; clearTimeout(timer); timer = setTimeout(async () => { if (busy) return push(); busy = true; try { await cloud.set(JSON.parse(JSON.stringify(s))); } catch (e) { /* tried again at the next save */ } busy = false; }, 1200); if (timer.unref) timer.unref(); }
@@ -96,6 +96,8 @@
 
     // One run of a mission, from the boat until the ski flips or he goes home.
     function begin(id) { const m = M(id); return m ? { id, m, waves: [], hit: m.goals.map(() => false), shells: 0 } : null; }
+    // Another heat, once every wave of this one is ridden
+    function again(run) { if (run && run.m.waves && run.waves.length >= run.m.waves) { run.waves = []; run.hit = run.hit.map(() => false); } }
     const facts = f => ({ time: f.time || 0, turns: f.turns || 0, linked: f.linked || 0, longest: f.longest || 0, mult: f.mult || 1, bestLine: f.bestLine || 0, pts: f.pts || 0, air: f.air || 0, tube: f.tube || 0, done: f.done || {} });
     // Looks over the goals; pays for each one once a run. Returns the ones just reached.
     function check(run, f, level) {
@@ -108,7 +110,7 @@
     function rideEnd(run, f, level) {
       const o = { got: [], found: [], points: 0 }; s.waves++; for (const id in f.done) { if (!s.tricks[id]) { const pay = earn(FOUND[id] || 0); o.found.push({ id, name: T.TRICKS[id].name, pay }); } s.tricks[id] = (s.tricks[id] || 0) + f.done[id]; }
       o.points = earn(min(MOST, floor(f.pts / PER)) * (PAY[level] || 1)); o.record = f.pts > s.best && s.best > 0; s.best = max(s.best, f.pts); s.marks = max(s.marks, f.marks);
-      if (run && run.m.waves) { if (run.waves.length >= run.m.waves) { run.waves = []; run.hit = run.hit.map(() => false); } run.waves.push(f.marks); o.total = total(run); o.left = run.m.waves - run.waves.length; }
+      if (run && run.m.waves) { again(run); run.waves.push(f.marks); o.total = total(run); o.left = run.m.waves - run.waves.length; }
       o.got = check(run, f, level); o.shells = o.points + o.found.reduce((a, b) => a + b.pay, 0); save(); return o;
     }
     return api;
