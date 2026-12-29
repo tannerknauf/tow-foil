@@ -48,7 +48,7 @@
     skin('lime', 'Lime', '#a6dd1f', '#17181a', '#3e4a24', '#101214'), skin('orange', 'Orange', '#ff6a1c', '#17181a', '#5c3420', '#101214'), skin('yellow', 'Lifeguard yellow', '#ffc72b', '#26282b', '#3a3c40', '#d8261f'),
   ];
   const RIDERS = [{ id: 'grayson', name: 'Grayson' }, { id: 'tanner', name: 'Tanner' }, { id: 'caitlin', name: 'Caitlin' }];
-  const FITS = [{ id: 'classic', name: 'Wetsuit' }, { id: 'blackout', name: 'Blackout' }, { id: 'outlaw', name: 'Outlaw' }, { id: 'ronin', name: 'Ronin' }, { id: 'street', name: 'Street' }];      // the pieces of each are listed in blender/clothes.py
+  const FITS = [{ id: 'classic', name: 'Wetsuit' }, { id: 'shorty', name: 'Shorty' }, { id: 'boards', name: 'Board shorts' }, { id: 'rash', name: 'Rash guard' }];      // the pieces of each are listed in blender/surf.py
   const DEFAULT = { rider: 'tanner', board: 'tow', wing: 'allround', mast: 'm80', tail: 'mid', ski: 'tow', skin: 'gold', colour: 'sun', suit: 'coral' };
   // The best board, wing, mast and tail for each spot and difficulty: 'board wing mast tail'. Found by riding the kits that suit each
   // skill on that spot's waves with a simulated rider of that skill. Easy goes by how long the rides last, Hard mostly by how far and fast they go.
