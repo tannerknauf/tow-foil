@@ -89,7 +89,7 @@
     const id = kitParts.ski.id, skin = kitParts.skin; if (skiId !== id + skin.id) { skiId = id + skin.id; for (const n of ['hull', 'bars', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.jetski.hull(id, skin)); M.bars = E.makeMesh(F.jetski.bars(skin)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
   }
   useKit(mine(kit));
-  const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, shop: () => campaign ? career : null, landed: () => career.tricks, bought() { audio.event('buy'); }, tab(k) { lockSki = k === 'ski'; } });
+  const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, shop: () => campaign ? career : null, landed: () => career.tricks, page: () => campaign ? career.page : null, bought() { audio.event('buy'); }, tab(k) { lockSki = k === 'ski'; } });
   let lockSki = false;
   const riders = F.riders.create(ui, { current: () => kit.rider, pick(id) { useKit({ ...kit, rider: id }); }, fit: id => kit.fits[id], wear(id, f) { useKit({ ...kit, fits: { ...kit.fits, [id]: f } }); }, role: id => { const c = cast(); return id === c.rider ? 'Riding' : id === c.driver ? 'Drives the jet ski' : 'On the boat'; }, close: closeLocker });
   M.deck = E.makeMesh(F.riders.deck());
@@ -270,6 +270,7 @@
     if (o) {
       for (const q of all) got.push(`${q.text}${pay(q.pay)}`); for (const q of o.found) got.push(`First ${q.name.toLowerCase()}${pay(q.pay)}`); if (o.points) got.push(`${S.num(f.pts)} points${pay(o.points)}`);
       if (run && run.m.waves) got.unshift(`Wave ${run.waves.length} of ${run.m.waves}: best two add up to ${o.total.toFixed(1)}`);
+      if (run && all.some(q => q.main && q.first)) got.push('New tricks in the trick book');
     } else if (f.streak > 1) got.push(`${f.streak} good waves in a row: next one pays +${Math.round(100 * Math.min(5, f.streak) * 0.1)}%`);
     const main = o && all.find(q => q.main); return { got, home: campaign && !lesson, head: main ? (main.first ? 'Mission complete' : 'Goal reached') : '' };
   }

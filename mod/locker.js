@@ -55,6 +55,7 @@
 .lok-book>p{font-size:15px;line-height:20px;margin-bottom:6px;text-wrap:pretty}
 .lok-trick{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:baseline;padding:9px 0;border-top:1px solid rgba(255,255,255,.2)}
 .lok-trick b{font-size:17px;font-weight:700}.lok-trick b i{font-style:normal;font-weight:600;font-size:14px;color:#a6f0b8;margin-left:9px;white-space:nowrap}.lok-trick em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}.lok-trick p{grid-column:1/-1;font-size:15px;line-height:20px;text-wrap:pretty}
+.lok-panel .lok-how{padding:10px 12px;margin-bottom:14px;border-radius:3px;background:rgba(255,255,255,.12);font-size:15px;line-height:20px}.lok-shut b,.lok-shut em{opacity:.6}.lok-shut p{color:#ffd9a0}
 .lok-read .lok-best,.lok-read .lok-segs,.lok-read .lok-body,.lok-read .lok-std,.lok-read .lok-buy,.lok-read .lok-purse{display:none!important}
 .lok-skis .lok-best{display:none}.lok-sws[data-group=skin]{margin-top:-4px}
 .lok-panel:not(.lok-skis) .lok-forski,.lok-skis .lok-stat:not(.lok-forski){display:none}
@@ -178,8 +179,10 @@
     // Every trick there is, what it pays and how to do it
     function write() {
       const T = root.Foil.tricks, got = cb.landed ? cb.landed() : {}, touch = host.classList.contains('touch'), say = s => esc(touch ? s.replace(/\bDown\b/g, 'Less gas').replace(/\bUp\b(?= right)/g, 'More gas') : s);
-      const line = (t, n) => `<div class="lok-trick"><b>${esc(t.name)}${n ? `<i>Landed ${fmt(n)}</i>` : ''}</b><em>${fmt(t.base)}+</em><p>${say(t.how)}</p></div>`;
-      book.innerHTML = `<h3>On the foil</h3><p>Hold a move longer and lean harder to earn more. Link different moves to build a multiplier, up to \u00d78.</p>` + T.IDS.map(id => line(T.TRICKS[id], got[id])).join('') + `<h3>On the jet ski</h3><p>${touch ? '' : 'Arrow keys. '}What you do going up the wave decides the trick. In Free Play, pick Just the ski.</p>` + Object.values(T.JET).filter(t => t.how).map(t => line(t, 0)).join('');
+      const page = cb.page && cb.page(); let open = 0, all = 0;                                  // in the campaign: what has to be finished before a trick opens
+      const line = (id, t, n) => { const by = page ? page(id) : ''; all++; if (!by) open++; return `<div class="lok-trick${by ? ' lok-shut' : ''}"><b>${esc(t.name)}${n ? `<i>Landed ${fmt(n)}</i>` : ''}</b><em>${by ? 'Locked' : fmt(t.base) + '+'}</em><p>${by ? `Finish \u201c${esc(by)}\u201d to unlock` : say(t.how)}</p></div>`; };
+      const pages = `<h3>On the foil</h3><p>Hold a move longer and lean harder to earn more. Link different moves to build a multiplier, up to \u00d78.</p>` + T.IDS.map(id => line(id, T.TRICKS[id], got[id])).join('') + `<h3>On the jet ski</h3><p>${touch ? '' : 'Arrow keys. '}What you do going up the wave decides the trick. In Free Play, pick Just the ski.</p>` + Object.keys(T.JET).filter(id => T.JET[id].how).map(id => line('ski:' + id, T.JET[id], 0)).join('');
+      book.innerHTML = `<p class="lok-how">${page ? (open < all ? `<b>${open} of ${all} unlocked.</b> Tricks unlock as you finish the tutorial and each mission. Land a foil trick early and it unlocks right away.` : `<b>All ${all} unlocked.</b> You finished the campaign\u2019s trick book.`) : 'Every trick is open in Free Play. In the Campaign, they unlock as you finish missions.'}</p>` + pages;
     }
     function read(on) { reading = on; if (on) { write(); book.scrollTop = 0; } book.hidden = !on; el.classList.toggle('lok-read', on); for (const m of modes) { const y = !!m.dataset.mode === on; m.setAttribute('aria-selected', String(y)); m.tabIndex = y ? 0 : -1; } }
     let open = false, tab = 'board', sel = G.clean(null), current = sel;   // current = what he was riding when the locker opened

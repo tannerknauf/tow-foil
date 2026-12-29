@@ -32,6 +32,13 @@
   const total = r => r.waves.slice().sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
   const LESSON = { id: 'learn', spot: 'napali', name: 'Learn to ride', pay: 500 };
 
+  // The trick book opens up as he goes: what finishing each one adds. A trick is always open before a mission asks for it. 'ski:' is on the jet ski.
+  // Bottom and top turns are open from the start, and landing a trick opens it early.
+  const BOOK = {
+    learn: ['snap', 'air', 'ski:jump'], first: ['tip', 'ski:spin'], rail: ['cutback', 'roundhouse', 'ski:flip'], back: ['spin', 'backflip', 'ski:roll', 'ski:front'],
+    air: ['barrel', 'ski:cork', 'ski:spin2', 'ski:flip2'], heat: ['ski:front2', 'ski:flip3'],
+  };
+
   // The shop. The standard kit is his from the start.
   const PRICES = {
     board: { pocket: 800, mid: 700 }, wing: { cruiser: 900, glider: 1100, racer: 1400 }, mast: { m65: 400, m95: 600 }, tail: { big: 400, small: 500 },
@@ -57,7 +64,7 @@
     let cloud = null, timer = null, busy = false;
     const api = {
       get shells() { return s.shells; }, get learned() { return s.learned; }, get tricks() { return s.tricks; }, get best() { return s.best; }, get marks() { return s.marks; },
-      owns, price, buy, kit, wear, goals, finished, open, next, begin, live, rideEnd, learn, save, link,
+      owns, price, buy, kit, wear, goals, finished, open, next, page, begin, live, rideEnd, learn, save, link,
     };
     function save() { s.seq++; try { store.set('campaign', JSON.stringify(s)); } catch (e) { /* full or blocked: carry on in memory */ } push(); }
     function push() { if (!cloud) return; clearTimeout(timer); timer = setTimeout(async () => { if (busy) return push(); busy = true; try { await cloud.set(JSON.parse(JSON.stringify(s))); } catch (e) { /* tried again at the next save */ } busy = false; }, 1200); if (timer.unref) timer.unref(); }
@@ -83,6 +90,8 @@
     function finished(id) { return !!goals(id)[0]; }
     function open(id) { if (id === 'learn') return true; const i = MISSIONS.findIndex(m => m.id === id); return s.learned && (i === 0 || finished(MISSIONS[i - 1].id)); }      // one at a time, in order
     function next() { if (!s.learned) return 'learn'; const m = MISSIONS.find(m => !finished(m.id)); return m ? m.id : MISSIONS[MISSIONS.length - 1].id; }
+    // the trick book: '' when the trick is open, otherwise the name of what has to be finished first
+    function page(id) { const by = Object.keys(BOOK).find(m => BOOK[m].includes(id)); if (!by || s.tricks[id] || (by === 'learn' ? s.learned : finished(by))) return ''; return by === 'learn' ? LESSON.name : M(by).name; }
     function learn(skip) { if (s.learned) return 0; s.learned = true; const c = skip ? 0 : earn(LESSON.pay); save(); return c; }
 
     // One run of a mission, from the boat until the ski flips or he goes home.
@@ -104,6 +113,6 @@
     }
     return api;
   }
-  const API = { create, MISSIONS, LESSON, PRICES, FOUND, PAY, tidy, total };
+  const API = { create, MISSIONS, LESSON, PRICES, BOOK, FOUND, PAY, tidy, total };
   if (nd) module.exports = API; else (root.Foil = root.Foil || {}).campaign = API;
 })(typeof window !== 'undefined' ? window : globalThis);
