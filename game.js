@@ -89,7 +89,7 @@
     const id = kitParts.ski.id, skin = kitParts.skin; if (skiId !== id + skin.id) { skiId = id + skin.id; for (const n of ['hull', 'bars', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.jetski.hull(id, skin)); M.bars = E.makeMesh(F.jetski.bars(skin)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
   }
   useKit(mine(kit));
-  const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, shop: () => campaign ? career : null, bought() { audio.event('buy'); }, tab(k) { lockSki = k === 'ski'; } });
+  const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, shop: () => campaign ? career : null, landed: () => career.tricks, bought() { audio.event('buy'); }, tab(k) { lockSki = k === 'ski'; } });
   let lockSki = false;
   const riders = F.riders.create(ui, { current: () => kit.rider, pick(id) { useKit({ ...kit, rider: id }); }, fit: id => kit.fits[id], wear(id, f) { useKit({ ...kit, fits: { ...kit.fits, [id]: f } }); }, role: id => { const c = cast(); return id === c.rider ? 'Riding' : id === c.driver ? 'Drives the jet ski' : 'On the boat'; }, close: closeLocker });
   M.deck = E.makeMesh(F.riders.deck());
@@ -108,9 +108,9 @@
     E.matrix(mSled, h[0], nose, h[2], sledPsi, sledTh, clamp(0.8 * Math.atan(l - r) + 0.25 * turn, -0.35, 0.35)); E.draw(M.sled, mSled);
   }
   // page: the locker or the riders page
-  function openPage(page) {
+  function openPage(page, at) {
     if (inLocker) return; inLocker = page; spin = 0.6; input.unlock(); screens.setBlocked(true); document.body.classList.add('locker');
-    hud.setVisible(false); radar.setVisible(false); page.open(page === locker && alone() ? 'ski' : ''); if (alone()) lockSki = true;
+    hud.setVisible(false); radar.setVisible(false); page.open(at || (page === locker && alone() ? 'ski' : '')); if (alone()) lockSki = true;
   }
   function closeLocker() {                                           // a new kit starts a new tow
     if (!inLocker) return; const page = inLocker; if (campaign) { career.wear(kit); lobby.render(); } inLocker = null; document.body.classList.remove('locker'); page.close(); screens.setBlocked(false);
@@ -161,7 +161,7 @@
     if (!playing || inLocker) return;
     const book = after === 'book'; playing = false; ended = after = run = null; if (lesson) { lesson = null; setMode(wantLevel || 'medium'); } setPaused(false); input.unlock(); releaseReq = pumpReq = false; document.body.classList.remove('playing'); ui.classList.remove('go', 'towing');
     tumble = driver = null; lift = null; screens.cue(''); g = P.newGame(level); homeStart(); wake.reset(); dots.clear(); screens.hideDown(); screens.showStart(); hud.setVisible(false); radar.setVisible(false); audio.event('up'); canvas.focus({ preventScroll: true });
-    if (campaign) { lobby.mission = career.next(); toSpot(lobby.spot); } lobby.show(true); board.setVisible(false); if (book) lobby.openBook();
+    if (campaign) { lobby.mission = career.next(); toSpot(lobby.spot); } lobby.show(true); board.setVisible(false); if (book) openPage(locker, 'book');
   }
   // Space after a fall: over to the ski, which goes and gets him.
   let pinnedBy = -1, lift = null, late = 0, driver = null;
@@ -244,19 +244,22 @@
     const f = tricks.facts(); board.update({ mode: g.mode, tricks, lesson: say, title: run ? run.m.name : '', goals: run ? run.m.goals.map((q, i) => { const n = fresher.find(z => z.i === i); return { text: q.text, ok: run.hit[i], now: q.now ? q.now(f, run) : '', fresh: n ? n.pay : 0 }; }) : null }, dt);
     // A flipped ski is the end of the run, as it would be out there: he starts again at the boat.
     if (!ended && g.ski.flip && g.mode !== 'ride') { ended = { t: 0 }; g.ski.flip.keep = true; screens.cue(''); screens.hideDown(); ui.classList.remove('go'); }
-    if (ended && (ended.t += dt) > 2.2 && !ended.shown) { ended.shown = true; input.unlock(); tricks.streak = 0; { const w = g.ski.flip && g.ski.flip.how !== 'trick' && g.ski.flip.why, t = g.ski.flip && DOWN[g.ski.flip.why]; screens.showDown(w || '', false, w ? undefined : t || 'The run ends here. Take whitewater straight on and with speed, or go round the end of it.', null, { head: w ? '' : 'You flipped the ski', only: 'Back to the boat', home: campaign && !lesson }); } }
+    if (ended && (ended.t += dt) > 2.2 && !ended.shown) { ended.shown = true; input.unlock(); tricks.streak = 0; { const w = g.ski.flip && g.ski.flip.why, t = g.ski.flip && DOWN[g.ski.flip.tip]; screens.showDown(w || '', false, t || 'The run ends here. Take whitewater straight on and with speed, or go round the end of it.', null, { head: w ? '' : 'You flipped the ski', only: 'Back to the boat', home: campaign && !lesson }); } }
   }
   // Just the ski: the same points and lines, and the run lasts until it goes over.
-  const DOWN = { short: 'Not all the way round. Leave the wave with more speed, or hold Down for longer.', over: 'Too far round. Let go of Down sooner.', side: 'It came down sideways. Let go of Down sooner to straighten up.', nose: 'It came down nose first. Press Up to slow the turn.' };
+  const DOWN = {      // what went wrong with the flip
+    weak: 'Not enough from the wave. Hit the steepest part with more speed, and lean back as you climb it.', short: 'So close. Keep holding the arrow until it is nearly round.',
+    over: 'Too far round. Let go of the arrow sooner, and it opens up and levels out.', side: 'Let go of the arrow sooner, so it has time to swing back straight.',
+  };
   function scoreJet(dt) {
     for (const e of tricks.events) { board.event(e); if (e.type === 'trick') audio.event('trick', e.mult); else if (e.type === 'bank' && e.n > 1) audio.event('bank'); else if (e.type === 'over') result = { f: e.final }; } tricks.events.length = 0;
     board.update({ mode: 'solo', tricks, lesson: null, title: '', goals: null }, dt); const k = g.ski; g.fast = Math.max(g.fast || 0, k.V);
-    if (!!k.trick !== spun) { spun = !!k.trick; if (spun) audio.event('jump'); }
-    if (!ended && k.flip) { ended = { t: 0, why: k.flip.why }; k.flip.keep = true; }
+    const up = !!(k.fly && k.fly.on); if (up !== spun) { spun = up; if (spun) audio.event('jump'); }
+    if (!ended && k.flip) { ended = { t: 0, why: k.flip.why, tip: k.flip.tip }; k.flip.keep = true; }
     if (ended && (ended.t += dt) > 2 && !ended.shown) {
       ended.shown = true; const f = result ? result.f : null, N = F.scoreboard.num; result = null; const old = +store.get('jet', 0) || 0, facts = f ? [[N(f.pts), 'points'], ...(f.best ? [[f.best.name, 'best trick, ' + N(f.best.pts)]] : []), ...(f.air ? [[f.air.toFixed(1) + ' s', 'longest in the air']] : []), [Math.round(f.fast * P.MPH) + ' mph', 'top speed']] : null;
       if (f && f.pts > old) { store.set('jet', f.pts); if (old) facts.push(['Your best', 'last best ' + N(old)]); }
-      const his = /^The ski/.test(ended.why || '') ? ended.why : ''; let tip = his ? undefined : DOWN[ended.why] || 'Take whitewater straight on and with speed, or go round the end of it.'; if (tip && ui.classList.contains('touch')) tip = tip.replace(/Down/g, 'Less gas').replace('Press Up', 'Press More gas');
+      const his = ended.why || ''; let tip = DOWN[ended.tip] || 'Take whitewater straight on and with speed, or go round the end of it.'; if (ui.classList.contains('touch')) tip = tip.replace(/the arrow/g, 'the button');
       screens.showDown(his, false, tip, facts, { head: his ? '' : 'You flipped the ski', only: 'Back to the boat' });
     }
   }
@@ -297,7 +300,7 @@
     { const k = g.ski, near = Math.hypot(k.x - g.rider.x, k.z - g.rider.z) < 60 || g.on || onJet(g.mode);
       if (k.slam > 0.15 && near) { dots.burst(k.x, P.height(k.x, k.z, g.t), k.z, 0.8 + 1.6 * k.slam, k.vx * 0.6, 0.3, k.vz * 0.6); if (g.on || onJet(g.mode)) { kick = 0.05 + 0.13 * k.slam; kickT = 0; audio.event('land'); } k.slam = 0; }
       if (g.skiHit) { const h = g.skiHit; g.skiHit = null; dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, h === 'punch' ? 2.2 : 3.4, k.vx * 0.4, 1.2, k.vz * 0.4); kick = h === 'punch' ? 0.16 : 0.30; kickT = 0; audio.event('splash'); }
-      if (k.flip && !driver) { if (k.flip.why && k.flip.how !== 'trick' && near) { dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, 3.2, k.vx * 0.4, 1.2, k.vz * 0.4); kick = 0.26; kickT = 0; audio.event('splash'); } driver = F.tumble.create({ goofy: false }); driver.start({ x: k.x, y: k.y + (k.flip.how === 'trick' ? 0.3 : 0.6), z: k.z, psi: k.psi, th: 0, ph: 0.3 * k.flip.dir, vx: k.vx * 0.8 + 1.5 * k.flip.dir, vy: 2.4, vz: k.vz * 0.9, stand: 1 }, 'Tipped over sideways'); }
+      if (k.flip && !driver) { if (k.flip.why && near) { dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, 3.2, k.vx * 0.4, 1.2, k.vz * 0.4); kick = 0.26; kickT = 0; audio.event('splash'); } driver = F.tumble.create({ goofy: false }); driver.start({ x: k.x, y: k.y + (k.flip.why ? 0.3 : 0.6), z: k.z, psi: k.psi, th: 0, ph: 0.3 * k.flip.dir, vx: k.vx * 0.8 + 1.5 * k.flip.dir, vy: 2.4, vz: k.vz * 0.9, stand: 1 }, 'Tipped over sideways'); }
       if (driver) { driver.look = [k.x, k.z]; { const h = driver.pose().head, x = k.x - h[0], z = k.z - h[2], d = Math.hypot(x, z); if (d > 1.7) { const m = Math.min(1, dt * (0.6 + 1.5 * Math.max(0, d - 1.7))) * (d - 1.7) / d; driver.tug(x * m, z * m); } } driver.step(dt, g.t, P.height, P.foam); for (const e of driver.events) dots.burst(e.x, e.y, e.z, e.power, 0, 1, 0); driver.events.length = 0; if (!k.flip || k.flip.up > 1.05) driver = null; } }
     if (g.spill) { tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.shown = true; tumble.start({ x: g.spill.x, y: g.ski.y + 0.4, z: g.spill.z, psi: g.ski.psi, th: 0, ph: 0.4, vx: g.ski.vx, vy: 2, vz: g.ski.vz, stand: 0.6 }, 'Dragged through whitewater'); tumT = 0; lift = null; g.spill = null; audio.event('splash'); }
     if (g.mode === 'rescue') {
@@ -408,7 +411,7 @@
     requestAnimationFrame(frame);
     const ms = now - last; last = now; if (paused || document.hidden) return;
     Q.frame(ms); if (Q.changed || Q.fresh) { Q.fresh = false; E.setGrid(Q.gridN); E.setDetail(Q.tier); }
-    let dt = clamp(ms / 1000, 0, 0.05); { const air = playing && (g.rider.air || g.mode === 'solo' && g.ski.trick); tempo += ((air ? 0.8 : 1) - tempo) * Math.min(1, dt * 6); if (playing) dt *= tempo; }   // time stretches a little in the air
+    let dt = clamp(ms / 1000, 0, 0.05); { const air = playing && (g.rider.air || g.mode === 'solo' && g.ski.fly && g.ski.fly.on); tempo += ((air ? 0.8 : 1) - tempo) * Math.min(1, dt * 6); if (playing) dt *= tempo; }   // time stretches a little in the air
     try { if (inLocker) { g.t += dt; drawLocker(dt); } else if (!playing) { g.t += dt; drawHome(dt); touch.update('down', false); } else { update(dt); draw(dt); }
       if (Q.probe) { let best = 1e9; const done = () => E.gl.readPixels(0, 0, 1, 1, E.gl.RGBA, E.gl.UNSIGNED_BYTE, px1); done(); for (let i = 0; i < (best > 200 ? 1 : 3) && (i === 0 || best < 60); i++) { const t = performance.now(); if (inLocker) drawLocker(0); else if (!playing) drawHome(0); else draw(0); done(); best = Math.min(best, performance.now() - t); } Q.report(best); last = performance.now(); } } catch (e) { if (!err) { err = e; console.error(e); screens.showError('Something broke: ' + e.message); } }
   }
@@ -433,7 +436,7 @@
     }, dots, wake, get err() { return err; } };
   // The lobby: Campaign or Free Play
   lobby = F.lobby.create(ui, { career, spots: Object.fromEntries(F.spots.IDS.map(id => { const q = P.SPOTS[id], ft = a => Math.round(a * (q.H0 + q.H1) * 3.281); return [id, { name: F.spots.LOOKS[id].name, size: `${ft(q.low)} to ${ft(q.high)} ft` }]; })),
-    level: () => level, solo: () => solo, setSolo(b) { solo = b; store.set('solo', b ? 1 : 0); }, mode: setGame, mission() { toSpot(lobby.spot); } });
+    level: () => level, book() { openPage(locker, 'book'); }, solo: () => solo, setSolo(b) { solo = b; store.set('solo', b ? 1 : 0); }, mode: setGame, mission() { toSpot(lobby.spot); } });
   function setGame(m) {
     campaign = m === 'campaign'; store.set('game', m); let own; try { own = JSON.parse(store.get('kit', 'null')); } catch (e) { own = null; }
     useKit(mine(campaign ? career.kit() : own)); toSpot(campaign ? lobby.spot : store.get('spot', 'napali'));

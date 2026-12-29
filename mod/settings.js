@@ -11,7 +11,7 @@
     ['bars', 'Bars and map', null],
     ['shake', 'Camera shake', null],
   ];
-  const KEYS = [['Arrows', 'Drive the jet ski'], ['In the air', 'Hold an arrow to spin or flip it'], ['Space', 'Let go, then pump'], ['Trackpad', 'Lean the foiler'], ['V', 'Change camera'], ['C', 'Centre the finger'], ['P', 'Pause'], ['H', 'Home']];
+  const KEYS = [['Arrows', 'Drive the jet ski'], ['Up a wave', 'Hold Down or carve to flip or spin'], ['Space', 'Let go, then pump'], ['Trackpad', 'Lean the foiler'], ['V', 'Change camera'], ['C', 'Centre the finger'], ['P', 'Pause'], ['H', 'Home']];
   const DEFAULTS = { mode: 'medium', camera: 'third', stance: 'regular', sound: true, feel: 'normal', graphics: 'auto', light: 'day', bars: true, shake: true };
 
   const CSS = `

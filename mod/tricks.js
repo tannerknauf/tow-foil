@@ -7,29 +7,29 @@
 
   // base: for doing it at all; rate: points a second for a full lean at a good speed
   const TRICKS = {
-    bottom: { name: 'Bottom turn', base: 60, rate: 170, how: 'Low on the wave, lean and swing back up along it.' },
-    top: { name: 'Top turn', base: 80, rate: 210, how: 'High on the wave, lean the other way and drop back down the face.' },
-    snap: { name: 'Snap', base: 260, rate: 260, how: 'A quick, hard top turn right under the crest.' },
-    cutback: { name: 'Cutback', base: 300, rate: 280, how: 'Out ahead of the foam, keep a top turn going until you point back at it.' },
-    roundhouse: { name: 'Roundhouse cutback', base: 700, rate: 300, how: 'Straight after a cutback, turn all the way back down the line.' },
-    tip: { name: 'Tip-out carve', base: 250, rate: 420, how: 'Ride high and lean hard, so the wingtip slices out of the water.' },
-    barrel: { name: 'Barrel', base: 500, rate: 520, how: 'Tuck in just behind the falling lip on a big, hollow wave. Longer and deeper pays more.' },
-    air: { name: 'Straight air', base: 450, rate: 520, how: 'Get past the jump mark, then pull a little way back and let go of the pull in the air.' },
-    spin: { name: 'Air 360', base: 1300, rate: 700, how: 'Jump out of a turn. The turn carries on into a flat spin.' },
-    backflip: { name: 'Backflip', base: 1600, rate: 800, how: 'Get past the jump mark, then pull straight back, hard.' },
+    bottom: { name: 'Bottom turn', base: 60, rate: 170, how: 'Drop to the bottom of the wave, then lean and swing back up the face.' },
+    top: { name: 'Top turn', base: 80, rate: 210, how: 'Up near the top, lean the other way and drop back down the face.' },
+    snap: { name: 'Snap', base: 260, rate: 260, how: 'A quick, hard top turn right under the crest. Lean fast and far.' },
+    cutback: { name: 'Cutback', base: 300, rate: 280, how: 'Get out ahead of the foam, then hold a top turn until you point back at it.' },
+    roundhouse: { name: 'Roundhouse cutback', base: 700, rate: 300, how: 'Right after a cutback, turn all the way back the other way.' },
+    tip: { name: 'Tip-out carve', base: 250, rate: 420, how: 'Ride high and lean hard until the wingtip slices out of the water.' },
+    barrel: { name: 'Barrel', base: 500, rate: 520, how: 'On a big, hollow wave, tuck in just behind the falling lip and stay in there.' },
+    air: { name: 'Straight air', base: 450, rate: 520, how: 'Get your speed past the jump mark, then pull back a little to leave the water.' },
+    spin: { name: 'Air 360', base: 1300, rate: 700, how: 'Jump while you are still turning. The turn carries on into a flat spin.' },
+    backflip: { name: 'Backflip', base: 1600, rate: 800, how: 'Get your speed past the jump mark, then pull straight back, hard.' },
   };
   // On the jet ski, with nobody on the rope
   const JET = {
-    jump: { name: 'Jump', base: 100, rate: 260, how: 'Leave a wave with speed and come down level.' },
-    roll: { name: 'Barrel roll', base: 1100, rate: 500, how: 'Take the wave at a slant, so one side is high, and pull back.' },
-    spin: { name: 'Flat 360', base: 1200, rate: 500, how: 'Be turning as you leave the wave and pull back, or hold Left or Right in the air.' },
-    flip: { name: 'Backflip', base: 1300, rate: 700, how: 'Straight up the face, nose high, and pull back.' },
-    front: { name: 'Front flip', base: 1500, rate: 700, how: 'Let go of the gas as you leave, then hold Up in the air.' },
-    cork: { name: 'Corkscrew', base: 1700, rate: 700, how: 'A bit of a turn or a slant on the way up, and pull back.' },
-    flip2: { name: 'Double backflip', base: 4200, rate: 900, how: 'Off a big one, keep pulling back all the way round.' },
-    spin2: { name: 'Flat 720', base: 3000, rate: 600, how: '' },
-    front2: { name: 'Double front flip', base: 4600, rate: 900, how: '' },
-    flip3: { name: 'Triple backflip', base: 9000, rate: 900, how: '' },
+    jump: { name: 'Jump', base: 100, rate: 260, how: 'Hit a wave with speed, get air and come down level.' },
+    roll: { name: 'Barrel roll', base: 1100, rate: 500, how: 'Hit the wave at a slant, so one side is higher, and hold Down on the way up.' },
+    spin: { name: 'Flat 360', base: 1200, rate: 500, how: 'Carve into the lip and keep holding that arrow in the air. Let go before you land.' },
+    flip: { name: 'Backflip', base: 1300, rate: 700, how: 'Go straight up a steep face and hold Down on the way up. Let go before you land.' },
+    front: { name: 'Front flip', base: 1500, rate: 700, how: 'Come off the gas on the way up, then punch Up right at the lip and hold it.' },
+    cork: { name: 'Corkscrew', base: 1700, rate: 700, how: 'Carve up the face and hold Down at the same time, so it flips and spins together.' },
+    flip2: { name: 'Double backflip', base: 4200, rate: 900, how: 'Off a big, steep wave with lots of speed, hold Down all the way through two flips.' },
+    spin2: { name: 'Flat 720', base: 3000, rate: 600, how: 'Carve hard off a big wave and hold the arrow for two full spins.' },
+    front2: { name: 'Double front flip', base: 4600, rate: 900, how: 'A front flip off a really big wave, held all the way through two.' },
+    flip3: { name: 'Triple backflip', base: 9000, rate: 900, how: 'Needs the Stand-up, the biggest wave you can find and full speed.' },
   };
   const IDS = Object.keys(TRICKS), AIRS = ['air', 'spin', 'backflip'], TURNS = ['bottom', 'top', 'snap', 'cutback', 'roundhouse', 'tip'];
   const LINK = 2.8, TOP = 8, STALE = [1, 0.8, 0.65, 0.5, 0.4];       // seconds to start the next move; highest multiplier; the same move again is worth less
@@ -61,11 +61,11 @@
     }
 
     // Just the ski: a trick is worth more the longer it stays up. The next wave is a while away, so the line waits for it.
-    const jetId = (id, n) => n > 1 && JET[id + n] ? id + n : id, whirl = f => Math.abs(f.tw) > 0.8 && Math.abs(f.tf) > 0.8 ? jetId('cork') : Math.abs(f.tf) > Math.abs(f.tw) ? jetId(f.tf > 0 ? 'flip' : 'front', round(Math.abs(f.tf) / 2 / PI)) : jetId('spin', round(Math.abs(f.tw) / 2 / PI));
+    const jetId = (id, n) => n > 1 && JET[id + n] ? id + n : id, whirl = f => { const w = abs(f.tw), v = abs(f.tf), r = abs(f.tr), n = a => round(a / 2 / PI); return (w > 1.3) + (v > 1.3) + (r > 1.3) > 1 ? 'cork' : v >= w && v >= r ? jetId(f.tf > 0 ? 'flip' : 'front', n(v)) : r >= w ? 'roll' : jetId('spin', n(w)); };
     const jetPts = (id, t, top) => JET[id].base + JET[id].rate * t + 60 * max(0, top - 1);
     function jet(g, dt) {
       const k = g.ski; if (!s.on) { if (s.final) return s; clear(); s.on = s.ski = true; s.link = 1.8 * P.W.L / P.W.C; } s.t += dt; s.time = g.over; s.live = null;
-      if (k.trick) { const A = k.trick, id = jetId(A.id, A.turns); s.live = { id, name: JET[id].name, pts: jetPts(id, A.t, A.top) }; } else if (k.fly && Math.max(Math.abs(k.fly.tw), Math.abs(k.fly.tf)) > 0.8) { const id = whirl(k.fly); s.live = { id, name: JET[id].name, pts: jetPts(id, k.leapt, k.leapTop) }; } else if (k.leapt > 0.75) s.live = { id: 'jump', name: JET.jump.name, pts: jetPts('jump', k.leapt, k.leapTop) };
+      if (k.fly && k.fly.on) { const id = whirl(k.fly); s.live = { id, name: JET[id].name, pts: jetPts(id, k.leapt, k.leapTop) }; } else if (k.leapt > 0.75) s.live = { id: 'jump', name: JET.jump.name, pts: jetPts('jump', k.leapt, k.leapTop) };
       if (k.did) { const d = k.did, id = jetId(d.id, d.turns); k.did = null; s.air = max(s.air, d.t); s.high = max(s.high, d.top); add(id, jetPts(id, d.t, d.top) * (d.clean && d.turns ? 1.25 : 1), { clean: d.clean && d.turns > 0 }); }
       if (k.flip) { s.live = null; bank(false); s.final = { pts: round(s.ride / 10) * 10, count: s.count, best: s.best, bestLine: s.bestLine, mult: s.topMult, air: s.air, high: s.high, time: g.over, fast: g.fast || 0 }; s.on = false; s.events.push({ type: 'over', final: s.final }); }
       else if (s.line && !s.live) { s.line.t -= dt; if (s.line.t <= 0) bank(true); }

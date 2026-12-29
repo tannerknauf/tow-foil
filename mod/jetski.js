@@ -154,15 +154,16 @@
 
   const SEAT = .665, FOOT = .0;                                            // how high his hips are, and how far forward his feet
   function driverPose(k, t, lookBack, id) {
-    const on = id === 'stand', PIVOT = pivot(id), A = k && k.trick, tuck = A ? clamp(.55 + .45 * num(A.u, 0), 0, 1) * Math.min(1, A.t / .15) : k && k.fly ? .5 : 0;
+    const on = id === 'stand', PIVOT = pivot(id), A = k && k.fly, tuck = A ? num(A.tuck, 0) : 0, coil = A || !k ? 0 : clamp(Math.abs(num(k.wind, 0)), 0, 1);      // tucked in the air, coiled on the way up to it
+   
     k = k || {}; t = num(t, 0);
     const look = clamp(num(lookBack, 0), 0, 1), V = Math.max(0, num(k.V, 0)), air = clamp(num(k.air, 0), 0, 1), st = steerOf(k);
-    const lean = st * (.3 + .7 * Math.min(1, V / 4.5)), fast = Math.min(1, V / 8), up = (on ? .03 : .13) * air - (on ? .24 : .10) * tuck;
+    const lean = st * (.3 + .7 * Math.min(1, V / 4.5)), fast = Math.min(1, V / 8), up = (on ? .03 : .13) * air - (on ? .24 : .10) * tuck - (on ? .16 : .07) * coil;
     const buzz = .006 * fast * (1 - air) * Math.sin(t * 17), breath = .004 * Math.sin(t * 1.9);
     const limbs = [], balls = [];
     const limb = (a, b, r0, r1, c) => limbs.push({ a, b, r0, r1, c: c.slice() }), ball = (p, r, c) => balls.push({ p, r, c: c.slice() });
 
-    const hip = on ? [-.11 * lean, .885 + up + buzz - .03 * fast, -1.0 - .05 * tuck - .03 * fast] : [-.05 * lean, SEAT + up + buzz, -.15 + .05 * air];
+    const hip = on ? [-.11 * lean, .885 + up + buzz - .03 * fast, -1.0 - .05 * tuck - .10 * coil - .03 * fast] : [-.05 * lean, SEAT + up + buzz, -.15 + .05 * air - .07 * coil];
     const twist = -.18 * st + .5 * look;                                     // looks over the left shoulder, right hand stays on the throttle
     const chest = [-.17 * lean + .02 * look, hip[1] + .37 - .02 * fast - .02 * Math.abs(lean) + breath, hip[2] + .13 + .05 * fast + .03 * air - .05 * look + (on ? .07 + .06 * fast : 0)];
     const footAt = s => on ? [s * .165, .135, s > 0 ? -.74 : -.98] : [s * .335, .172, FOOT], knees = s => on ? [s * .30, .1, 1] : [s * .55, .25, 1];

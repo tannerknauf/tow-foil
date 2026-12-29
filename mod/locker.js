@@ -47,12 +47,22 @@
   const CSS = `
 .lok-panel{position:fixed;z-index:18;left:0;right:0;bottom:0;max-height:62%;display:flex;flex-direction:column;gap:8px;padding:26px 18px 14px;background:linear-gradient(to top,rgba(4,18,26,.90) 72%,rgba(4,18,26,.55) 90%,transparent);color:#fff;pointer-events:auto;font:500 15px/1.3 Archivo,'Helvetica Neue',Arial,sans-serif;font-stretch:88%;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none;animation:lok-in .24s ease-out;--art:30px}
 .lok-panel[hidden],.lok-panel [hidden]{display:none!important}
+.lok-head{display:flex;align-items:baseline;justify-content:space-between;gap:0 22px;flex:none}.lok-modes{display:flex;gap:20px}
+.lok-panel .lok-mode{position:relative;font-size:18px;font-weight:600;opacity:.74;white-space:nowrap}.lok-mode:hover{opacity:1}.lok-panel .lok-mode[aria-selected=true]{opacity:1;font-weight:700}
+.lok-mode[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:2.5px;background:var(--hot,#ff5c2b)}
+.lok-book{min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;margin:0 -10px;padding:0 10px 8px}
+.lok-book h3{margin:20px 0 4px;font-size:21px;font-weight:700;font-stretch:112%}.lok-book h3:first-child{margin-top:4px}
+.lok-book>p{font-size:15px;line-height:20px;margin-bottom:6px;text-wrap:pretty}
+.lok-trick{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:baseline;padding:9px 0;border-top:1px solid rgba(255,255,255,.2)}
+.lok-trick b{font-size:17px;font-weight:700}.lok-trick b i{font-style:normal;font-weight:600;font-size:14px;color:#a6f0b8;margin-left:9px;white-space:nowrap}.lok-trick em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}.lok-trick p{grid-column:1/-1;font-size:15px;line-height:20px;text-wrap:pretty}
+.lok-read .lok-best,.lok-read .lok-segs,.lok-read .lok-body,.lok-read .lok-std,.lok-read .lok-buy,.lok-read .lok-purse{display:none!important}
 .lok-skis .lok-best{display:none}.lok-sws[data-group=skin]{margin-top:-4px}
 .lok-panel:not(.lok-skis) .lok-forski,.lok-skis .lok-stat:not(.lok-forski){display:none}
 .lok-hue .lok-stats{display:none}
 .lok-panel *{box-sizing:border-box;margin:0}
 .lok-panel button{font:inherit;font-stretch:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;min-height:44px;min-width:44px;touch-action:manipulation}
 .lok-panel button:focus-visible{outline:2px solid #fff;outline-offset:3px;position:relative;z-index:2}
+.lok-book:focus-visible{outline:none}
 .lok-panel h2{font-size:28px;line-height:1.1;font-weight:700;font-stretch:122%;letter-spacing:-.02em;flex:none}
 .lok-best{flex:none}.lok-shop .lok-best,.lok-panel:not(.lok-shop) .lok-purse{display:none}
 .lok-purse{flex:none;font-size:16px;line-height:21px}.lok-purse b{font-size:21px;font-weight:700;margin-right:8px;color:#ffd9a0}
@@ -129,6 +139,7 @@
 @media (max-width:759.98px){.lok-best p{display:none}.lok-panel .lok-places button{min-height:44px;padding:4px 10px}.lok-places b{font-size:15px}.lok-places span{font-size:13px}}
 @media (min-width:760px) and (min-height:640px) and (max-height:840px){.lok-panel{gap:11px;--art:34px;padding-top:26px;padding-bottom:24px}.lok-panel h2{font-size:34px}.lok-body{gap:9px}.lok-stats{gap:6px}.lok-opt svg{flex:none!important}.lok-panel .lok-done{height:46px}.lok-note{min-height:40px}}
 @media (min-width:760px) and (max-height:639.98px){.lok-panel{--art:24px;gap:8px}.lok-segs{gap:0 13px}.lok-panel .lok-seg{font-size:15px}.lok-panel h2{font-size:26px}.lok-body{gap:6px}.lok-best p{display:none}.lok-vs{min-height:20px}.lok-vs .vs-say{display:none}.lok-stats{gap:6px 20px}}
+@media (max-width:759.98px){.lok-head{flex-wrap:wrap}.lok-head h2{flex:1 0 100%}.lok-read.lok-panel{top:0;max-height:none;background:rgba(4,18,26,.90)}.lok-panel .lok-mode{min-height:38px}}
 @media (max-width:759.98px){.lok-panel{max-height:74%;--art:24px;gap:6px}.lok-body{gap:6px}.lok-opt svg{flex:none!important}.lok-vs{min-height:20px}.lok-vs .vs-say{display:none}.lok-stats{gap:7px 20px}}
 @media (min-width:760px) and (max-height:430px){.lok-panel .lok-opt{font-size:12px;padding-left:6px;padding-right:4px}}
 @media (max-width:480px){.lok-segs{gap:0 13px}.lok-panel .lok-seg{font-size:15px}.lok-opts{gap:8px}.lok-panel .lok-opt{font-size:13px}.lok-panel{padding-left:14px;padding-right:14px}}
@@ -150,19 +161,27 @@
     const style = doc.createElement('style'); style.textContent = CSS;
     const el = doc.createElement('section'); el.className = 'lok-panel'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Locker');
-    el.innerHTML = `<h2>Locker</h2><p class="lok-purse" aria-live="polite"></p>
+    el.innerHTML = `<div class="lok-head"><h2>Locker</h2><div class="lok-modes" role="tablist" aria-label="Locker"><button type="button" class="lok-mode" role="tab" data-mode="">Gear</button><button type="button" class="lok-mode" role="tab" data-mode="1">Trick book</button></div></div><p class="lok-purse" aria-live="polite"></p>
 <div class="lok-best" role="group" aria-label="Optimal kit for each place"><div class="lok-places">${(cb.spots || []).map(s => `<button type="button" data-best="${s.id}"><b>Optimal</b><span>${esc(s.name)}</span></button>`).join('')}</div><p aria-live="polite"></p></div>
 <div class="lok-segs" role="tablist" aria-label="Part to change">${GROUPS.map(([k, n]) => `<button type="button" class="lok-seg" role="tab" data-tab="${k}" aria-controls="lok-p-${k}">${n}</button>`).join('')}</div>
 <div class="lok-body"><div class="lok-pages">${GROUPS.map(page).join('')}</div>
 <div class="lok-stats"><p class="lok-vs"></p>${[...STATS, ...SKI].map(k => `<div class="lok-stat${SKI.includes(k) ? ' lok-forski' : ''}" data-stat="${k}"><span></span><em></em><u></u><div class="lok-bar" role="meter" aria-valuemin="0" aria-valuemax="100"><div class="lok-well"><div class="lok-lost"></div><div class="lok-won"></div><div class="lok-fill"></div></div><i class="lok-was"></i></div></div>`).join('')}
 </div></div>
+<div class="lok-book" tabindex="0" aria-label="Trick book" hidden></div>
 <div class="lok-acts"><button type="button" class="lok-std">Standard kit</button><button type="button" class="lok-buy" hidden></button><button type="button" class="lok-done">Done</button></div>`;
     host.appendChild(style); host.appendChild(el);
     const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
     for (const b of $$('[data-id]')) b.dataset.name0 = b.getAttribute('aria-label');
     const std = $('.lok-std'), done = $('.lok-done'), buy = $('.lok-buy'), fmt = v => v.toLocaleString('en-US'); let shop = null;      // shop: in the campaign the gear has to be bought. {shells, owns(k, id), price(k, id), buy(k, id)}
     const wants = () => !shop ? [] : (tab === 'paint' ? ['colour', 'suit'] : tab === 'ski' ? ['ski', 'skin'] : [tab]).filter(k => !shop.owns(k, sel[k])), cost = () => wants().reduce((a, k) => a + shop.price(k, sel[k]), 0);
-    const tabs = $$('.lok-seg');
+    const tabs = $$('.lok-seg'), modes = $$('.lok-mode'), book = $('.lok-book'); let reading = false;
+    // Every trick there is, what it pays and how to do it
+    function write() {
+      const T = root.Foil.tricks, got = cb.landed ? cb.landed() : {}, touch = host.classList.contains('touch'), say = s => esc(touch ? s.replace(/\bDown\b/g, 'Less gas').replace(/\bUp\b(?= right)/g, 'More gas') : s);
+      const line = (t, n) => `<div class="lok-trick"><b>${esc(t.name)}${n ? `<i>Landed ${fmt(n)}</i>` : ''}</b><em>${fmt(t.base)}+</em><p>${say(t.how)}</p></div>`;
+      book.innerHTML = `<h3>On the foil</h3><p>Hold a move longer and lean harder to earn more. Link different moves to build a multiplier, up to \u00d78.</p>` + T.IDS.map(id => line(T.TRICKS[id], got[id])).join('') + `<h3>On the jet ski</h3><p>${touch ? '' : 'Arrow keys. '}What you do going up the wave decides the trick. In Free Play, pick Just the ski.</p>` + Object.values(T.JET).filter(t => t.how).map(t => line(t, 0)).join('');
+    }
+    function read(on) { reading = on; if (on) { write(); book.scrollTop = 0; } book.hidden = !on; el.classList.toggle('lok-read', on); for (const m of modes) { const y = !!m.dataset.mode === on; m.setAttribute('aria-selected', String(y)); m.tabIndex = y ? 0 : -1; } }
     let open = false, tab = 'board', sel = G.clean(null), current = sel;   // current = what he was riding when the locker opened
     const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]), std0 = () => ({ ...G.DEFAULT, rider: sel.rider, fits: sel.fits });      // standard kit, same person
 
@@ -211,6 +230,7 @@
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b === done) finish();
+      else if (b.dataset.mode !== undefined) read(!!b.dataset.mode);
       else if (b === std) pick(std0());
       else if (b === buy) { if (shop && cost() <= shop.shells) { for (const k of wants()) { shop.buy(k, sel[k]); current = { ...current, [k]: sel[k] }; } if (cb.bought) cb.bought(); render(); done.focus({ preventScroll: true }); } }
       else if (b.dataset.best) pick({ ...sel, ...G.optimal(b.dataset.best, cb.level ? cb.level() : 'medium') });
@@ -222,15 +242,16 @@
       if (!open || e.ctrlKey || e.metaKey || e.altKey) return;
       e.stopImmediatePropagation();
       const f = el.contains(doc.activeElement) ? doc.activeElement : null, key = e.key;
-      if (key === 'Escape' || (key === 'Enter' && f !== std && f !== buy && !(f && (f.dataset.best || f.dataset.tab && f.dataset.tab !== tab)))) { e.preventDefault(); if (!e.repeat) finish(); return; }
+      if (key === 'Escape' || (key === 'Enter' && f !== std && f !== buy && !(f && f.dataset.mode !== undefined && !!f.dataset.mode !== reading) && !(f && (f.dataset.best || f.dataset.tab && f.dataset.tab !== tab)))) { e.preventDefault(); if (!e.repeat) finish(); return; }
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[key];
+      if (reading && !(f && f.dataset.mode !== undefined && /Left|Right/.test(key)) && (step || ['Home', 'End', 'PageUp', 'PageDown', ' '].includes(key)) && !(key === ' ' && f && f !== book)) { e.preventDefault(); const h = book.clientHeight * 0.85; book.scrollTop += key === 'Home' ? -1e6 : key === 'End' ? 1e6 : key === 'PageUp' ? -h : key === 'PageDown' || key === ' ' ? h : step * 70; return; }
       if (step || key === 'Home' || key === 'End') {
-        const row = f && (f.dataset.tab || f.dataset.id) ? [...f.parentNode.children] : null;
+        const row = f && (f.dataset.tab || f.dataset.id || f.dataset.mode !== undefined) ? [...f.parentNode.children] : null;
         e.preventDefault(); if (!row) { if (!f) tabs.find(t => t.dataset.tab === tab).focus(); return; }
         const to = row[key === 'Home' ? 0 : key === 'End' ? row.length - 1 : (row.indexOf(f) + step + row.length) % row.length];
         to.focus(); to.click();
       } else if (key === 'Tab') {                                    // stay inside the panel
-        const list = $$('button').filter(b => b.tabIndex === 0 && win.getComputedStyle(b).visibility === 'visible'), i = list.indexOf(f), last = list.length - 1;
+        const list = $$('button,.lok-book').filter(b => b.tabIndex === 0 && b.offsetParent && win.getComputedStyle(b).visibility === 'visible'), i = list.indexOf(f), last = list.length - 1;
         if (i < 0 || (e.shiftKey ? i === 0 : i === last)) { e.preventDefault(); list[e.shiftKey ? last : 0].focus(); }
       } else if (key === ' ' && !f) e.preventDefault();
     }, true);
@@ -238,9 +259,9 @@
     const api = {
       get isOpen() { return open; },
       open(first) {
-        if (open) return; if (first) tab = first;
+        if (open) return; const bk = first === 'book'; if (first && !bk) tab = first;
         sel = G.clean(typeof cb.current === 'function' ? cb.current() : null); current = sel; shop = cb.shop ? cb.shop() : null; open = true; tell();
-        render(); el.hidden = false; $('.lok-body').scrollTop = 0; tabs.find(t => t.dataset.tab === tab).focus({ preventScroll: true });
+        render(); el.hidden = false; $('.lok-body').scrollTop = 0; read(bk); (bk ? book : tabs.find(t => t.dataset.tab === tab)).focus({ preventScroll: true });
       },
       close() { open = false; el.hidden = true; },
     };
