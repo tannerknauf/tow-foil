@@ -218,8 +218,8 @@
       }
       std.setAttribute('aria-disabled', String(same(sel, std0())));
       el.classList.toggle('lok-shop', !!shop);
-      for (const g of $$('[data-group]')) for (const b of g.children) { const sale = !!shop && !shop.owns(g.dataset.group, b.dataset.id), c = sale ? shop.price(g.dataset.group, b.dataset.id) : 0; b.classList.toggle('lok-sale', sale); const t = b.querySelector('.lok-tag'); if (t) t.dataset.price = fmt(c); if (sale) b.setAttribute('aria-label', b.dataset.name0 + ', ' + fmt(c) + ' shells'); }
-      if (shop) { const c = cost(), can = c <= shop.shells; $('.lok-purse').innerHTML = `<b>${fmt(shop.shells)} shells</b>Earn more on waves`; buy.hidden = !c; buy.textContent = can ? `Buy for ${fmt(c)}` : `Costs ${fmt(c)}, you need ${fmt(c - shop.shells)} more`; buy.setAttribute('aria-disabled', String(!can)); } else buy.hidden = true;
+      for (const g of $$('[data-group]')) for (const b of g.children) { const sale = !!shop && !shop.owns(g.dataset.group, b.dataset.id), c = sale ? shop.price(g.dataset.group, b.dataset.id) : 0; b.classList.toggle('lok-sale', sale); const t = b.querySelector('.lok-tag'); if (t) t.dataset.price = fmt(c); if (sale) b.setAttribute('aria-label', b.dataset.name0 + ', ' + (shop.prize(g.dataset.group, b.dataset.id) || fmt(c) + ' shells')); }
+      if (shop) { const c = cost(), won = wants().map(k => shop.prize(k, sel[k])).find(Boolean), can = !won && c <= shop.shells; $('.lok-purse').innerHTML = `<b>${fmt(shop.shells)} shells</b>Earn more on waves`; buy.hidden = !c && !won; buy.textContent = won ? won : can ? `Buy for ${fmt(c)}` : `Costs ${fmt(c)}, you need ${fmt(c - shop.shells)} more`; buy.setAttribute('aria-disabled', String(!can)); } else buy.hidden = true;
     }
     function pick(next) {
       next = G.clean(next); if (same(next, sel)) return;
@@ -235,7 +235,7 @@
       if (b === done) finish();
       else if (b.dataset.mode !== undefined) read(!!b.dataset.mode);
       else if (b === std) pick(std0());
-      else if (b === buy) { if (shop && cost() <= shop.shells) { for (const k of wants()) { shop.buy(k, sel[k]); current = { ...current, [k]: sel[k] }; } if (cb.bought) cb.bought(); render(); done.focus({ preventScroll: true }); } }
+      else if (b === buy) { if (shop && cost() <= shop.shells && !wants().some(k => shop.prize(k, sel[k]))) { for (const k of wants()) { shop.buy(k, sel[k]); current = { ...current, [k]: sel[k] }; } if (cb.bought) cb.bought(); render(); done.focus({ preventScroll: true }); } }
       else if (b.dataset.best) pick({ ...sel, ...G.optimal(b.dataset.best, cb.level ? cb.level() : 'medium') });
       else if (b.dataset.tab) show(b.dataset.tab);
       else pick({ ...sel, [b.parentNode.dataset.group]: b.dataset.id });

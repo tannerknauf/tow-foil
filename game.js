@@ -12,9 +12,9 @@
   const ctl = { gas: 0, steer: 0, fwd: 0, lean: 0, release: false, pump: false }; let pumpReq = false;
 
   // The campaign: its progress, the tricks he does, this run of a mission, and the tutorial while it lasts
-  let campaign = false, run = null, lesson = null, wantLevel = null, result = null, fresher = [], sheet = [], ended = null, after = null;
-  let solo = store.get('solo', '0') === '1'; const alone = () => solo && !campaign, onJet = m => m === 'rescue' || m === 'solo';      // free play with nobody on the rope
-  const career = F.campaign.create(store, () => { if (lobby) { lobby.mission = career.next(); if (campaign && !playing && !inLocker) { useKit(mine(career.kit())); toSpot(lobby.spot); } } }), tricks = F.tricks.create(); let lobby = null;
+  let campaign = false, run = null, lesson = null, wantLevel = null, result = null, fresher = [], sheet = [], ended = null, after = null; const R = F.rivals;
+  let solo = store.get('solo', '0') === '1', today = false; const alone = () => campaign ? playing ? !!(run && run.m.solo) : !!(lobby && lobby.solo) : solo, onJet = m => m === 'rescue' || m === 'solo';      // free play with nobody on the rope
+  const career = F.campaign.create(store, () => { if (lobby && !playing) { lobby.mission = career.next(); if (campaign && !inLocker) { useKit(mine(career.kit())); toSpot(lobby.spot); } } }), tricks = F.tricks.create(); let lobby = null;
   const screens = F.screens.create(ui, {
     start: play, restart, rescue, home() { goHome(); },
     locker() { openPage(locker); }, riders() { openPage(riders); }, settings() { openSettings(); }, spot(id) { toSpot(id); },
@@ -115,7 +115,7 @@
   function closeLocker() {                                           // a new kit starts a new tow
     if (!inLocker) return; const page = inLocker; if (campaign) { career.wear(kit); lobby.render(); } inLocker = null; document.body.classList.remove('locker'); page.close(); screens.setBlocked(false);
     hud.destroy(); hud = F.hud.create(ui);
-    showBars(); if (playing) fresh();
+    showBars(); if (playing) { if (after) return goHome(); fresh(!!(run && run.heat)); }
     canvas.focus({ preventScroll: true });
   }
   // Everyone on the dock, side by side, turned so the sun is on their faces. A narrow screen looks at the picked one, with the others either side.
@@ -146,31 +146,41 @@
     E.finish({ focus: { x: cx, y: cy, z: cz, r: 3.4 }, wake: null, dots: null });
   }
 
-  function fresh() {
-    setPaused(false); ended = after = result = null; fresher = []; sheet = []; spun = false; tricks.reset(); board.reset(); run = playing && campaign && !lesson ? career.begin(lobby.mission) : null;
+  // What he is about to play: a mission, the tour's next heat, or today's challenge
+  const deal = () => !playing || !campaign || lesson ? null : today ? career.dailyRun() : lobby.mode === 'tour' ? career.tourRun() : career.begin(lobby.mission);
+  // The light at this spot: golden for a final, otherwise what he picked in the settings
+  function lightUp(v) { if (F.spots.light !== v) { F.spots.light = v; E.setSpot(); useKit(kit); } }
+  // Leaving in the middle of a wave in a heat: it is scored as it stands
+  function leaveWave() { if (run && run.heat && g.mode === 'ride' && !R.over(run.heat)) { const f = tricks.facts(); career.rideEnd(run, { ...f, marks: F.tricks.marks(f.pts) }, level); } }
+  // keep: the same run goes on from the boat, as it does in a heat
+  function fresh(keep) {
+    setPaused(false); ended = after = result = null; fresher = []; spun = false; tricks.reset(); board.reset(); if (!keep || !run) { run = deal(); sheet = []; }
+    if (playing) lightUp(run && (run.m.light || run.id === 'tour' && run.heat.through === 1) ? 'gold' : opt.light); if (run && run.heat && !run.waves.length) audio.event('horn', 1);
     g = P.newGame(level, playing || !g ? { boat: true, side: Math.random() < 0.5 ? -1 : 1, wave: Math.random(), solo: alone() } : undefined); acc = 0; pumpReq = false; ui.classList.remove('go'); ui.classList.add('towing'); tumble = driver = null; lift = null; screens.cue(''); screens.marks([]); lastMode = 'tow'; releaseReq = false; g.look = 0;
     wake.reset(); coach.reset && coach.reset(); dots.clear(); cam.reset(g); screens.hideDown();
   }
   function play() {
     if (playing) return;
-    if (campaign && lobby.mission === 'learn') { wantLevel = level; setMode('easy'); lesson = F.tutorial.create(); }
-    playing = true; document.body.classList.add('playing'); screens.hideStart(); lobby.show(false); audio.start(); fresh(); showBars(); canvas.focus({ preventScroll: true });
+    if (campaign && !today && (lobby.mode === 'tour' ? !career.learned : lobby.mission === 'learn')) { wantLevel = level; setMode('easy'); lesson = F.tutorial.create(); }
+    if (today) toSpot(career.daily().spot); playing = true; document.body.classList.add('playing'); screens.hideStart(); lobby.show(false); audio.start(); fresh(); showBars(); canvas.focus({ preventScroll: true });
   }
   // Back to the dock.
   function goHome() {
     if (!playing || inLocker) return;
-    const book = after === 'book'; playing = false; ended = after = run = null; if (lesson) { lesson = null; setMode(wantLevel || 'medium'); } setPaused(false); input.unlock(); releaseReq = pumpReq = false; document.body.classList.remove('playing'); ui.classList.remove('go', 'towing');
-    tumble = driver = null; lift = null; screens.cue(''); g = P.newGame(level); homeStart(); wake.reset(); dots.clear(); screens.hideDown(); screens.showStart(); hud.setVisible(false); radar.setVisible(false); audio.event('up'); canvas.focus({ preventScroll: true });
-    if (campaign) { lobby.mission = career.next(); toSpot(lobby.spot); } lobby.show(true); board.setVisible(false); if (book) openPage(locker, 'book');
+    if (!after) { leaveWave(); if (run && run.id === 'tour' && R.over(run.heat) && !run.end) career.tourEnd(level); }
+    const book = after === 'book', back = today; today = false; playing = false; ended = after = run = null; if (lesson) { lesson = null; setMode(wantLevel || 'medium'); } setPaused(false); input.unlock(); releaseReq = pumpReq = false; document.body.classList.remove('playing'); ui.classList.remove('go', 'towing');
+    lightUp(opt.light); tumble = driver = null; lift = null; screens.cue(''); g = P.newGame(level); homeStart(); wake.reset(); dots.clear(); screens.hideDown(); screens.showStart(); hud.setVisible(false); radar.setVisible(false); audio.event('up'); canvas.focus({ preventScroll: true });
+    if (back) setGame(lobby.mode); else if (campaign) { lobby.mission = career.next(); toSpot(lobby.spot); } lobby.show(true); board.setVisible(false); if (book) openPage(locker, 'book');
   }
   // Space after a fall: over to the ski, which goes and gets him.
   let pinnedBy = -1, lift = null, late = 0, driver = null;
   function rescue() {
-    if (after) return goHome(); if (ended) return restart();      // the ski went over: back to the boat
+    if (after === 'again') { after = null; return restart(true); } if (after) return goHome(); if (ended) return restart();      // the ski went over: back to the boat
     if (!playing || paused || g.mode !== 'down' || !P.startRescue(g)) return;
     screens.hideDown(); lift = null; late = 0; sledPsi = null; if (g.moved) { wake.reset(); g.moved = false; } cam.reset2(); audio.event('up'); canvas.focus({ preventScroll: true });
   }
-  function restart() { if (!playing) return play(); fresh(); canvas.focus({ preventScroll: true }); }
+  // In a heat, back to the boat is not a new heat
+  function restart(anew) { if (!playing) return play(); if (after && anew !== true) return goHome(); if (anew !== true) leaveWave(); if (run && run.heat && run.id === 'tour' && R.over(run.heat) && anew !== true) return goHome(); fresh(anew !== true && !!(run && run.heat && !R.over(run.heat))); canvas.focus({ preventScroll: true }); }
 
   /* ---- homepage: waiting on the rope in the channel, on the inside, watching what comes through. Drag to look around ---- */
   let turn = 0, turnTo = 0, homeT = 0, drag = null; const hg = { mode: 'tow', on: true, t: 0, look: 1, pull: 0 };
@@ -206,7 +216,7 @@
         pin('w' + id, [x, q.H + 0.4 * K, z], { text: feet(A * (W.H0 + W.H1)) + ' ft', sub: A < 0.76 ? 'Small' : A < 1.1 ? 'Medium' : 'Big' });
       }
     }
-    const box = $('start-screen').querySelector(campaign ? '.lob-m[aria-checked=true] b' : '.scr-spot[aria-checked=true] b'), spots = $('start-screen').getBoundingClientRect(), menu = box && spots.width ? { t: spots.top, r: box.getBoundingClientRect().left + box.textContent.length * parseFloat(getComputedStyle(box).fontSize) * 0.56 } : null;      // never over the menu
+    const box = $('start-screen').querySelector(lobby && lobby.mode === 'tour' ? '.lob-tour h2' : campaign ? '.lob-m[aria-checked=true] b' : '.scr-spot[aria-checked=true] b'), spots = $('start-screen').getBoundingClientRect(), menu = box && spots.width ? { t: spots.top, r: box.getBoundingClientRect().left + box.textContent.length * parseFloat(getComputedStyle(box).fontSize) * 0.56 } : null;      // never over the menu
     if (menu) menu.r = Math.max(menu.r, ui.querySelector('.lob-modes').getBoundingClientRect().right + 10);
     const keep = []; for (const m of list) { for (let n = 0; n < 3 && keep.some(o => Math.abs(o.x - m.x) < 112 && Math.abs(o.y - m.y) < 56); n++) m.y -= 58; if (m.y > 60 && !(menu && m.x - 56 < menu.r && m.y > menu.t + 16) && !keep.some(o => Math.abs(o.x - m.x) < 112 && Math.abs(o.y - m.y) < 56)) keep.push(m); }
     screens.marks(keep); radar.setVisible(opt.bars && h > 470); radar.update(hg, 0);
@@ -229,10 +239,14 @@
     for (const e of tricks.events) {
       board.event(e);
       if (e.type === 'trick') audio.event('trick', e.mult); else if (e.type === 'bank' && e.n > 1) audio.event('bank');
-      else if (e.type === 'end') { result = { f: e.final, o: null }; if (!lesson) sheet.push(e.final.marks); if (campaign && !lesson) { result.o = career.rideEnd(run, e.final, level); result.all = [...(run ? run.paid || [] : []), ...result.o.got]; if (run) run.paid = []; goalHit(result.o.got); } }
+      else if (e.type === 'end') { result = { f: e.final, o: null }; if (!lesson) {
+        sheet.push(e.final.marks); const h = run && run.heat, last = h && h.waves.length === h.n - 1, was = last ? R.place(h) : 0;
+        if (campaign) { result.o = career.rideEnd(run, e.final, level); result.all = [...(run ? run.paid || [] : []), ...result.o.got]; if (run) run.paid = []; goalHit(result.o.got); }
+        result.cups = career.tally(e.final, P.W.id, last && { total: R.two(h.waves), won: R.place(h) === 1, late: was > 1 && R.place(h) === 1 }); heatOver();
+      } }
     }
     tricks.events.length = 0;
-    if (run && g.mode === 'ride') { const got = career.live(run, tricks.facts(), level); if (got.length) { run.paid = [...(run.paid || []), ...got]; goalHit(got); } }
+    if (run && g.mode === 'ride') { const got = career.live(run, { ...tricks.facts(), fast: g.fast || 0 }, level); if (got.length) { run.paid = [...(run.paid || []), ...got]; goalHit(got); } }
     for (const q of fresher) q.t -= dt; fresher = fresher.filter(q => q.t > 0);
     let say = null; if (lesson) {
       say = lesson.update({ g, input, tricks, view: cam.kind }, dt);
@@ -241,39 +255,65 @@
         screens.showDown('', false, 'You know every control. Next: ten tricks to find, and five missions that pay for new gear.', null, { head: 'Tutorial done', got: pay ? [`Shells earned<span>${F.scoreboard.SHELL}+${F.scoreboard.num(pay)}</span>`] : [], only: 'See the tricks', bare: true });
       }
     }
-    if (run && g.mode === 'tow') career.again(run);
-    const f = tricks.facts(), of = run && run.m.waves || 0; board.update({ mode: g.mode, tricks, waves: lesson ? null : { list: of ? run.waves : sheet, live: g.mode === 'ride' ? F.tricks.marks(tricks.ride) : null, of }, lesson: say, title: run ? run.m.name : '', goals: run ? run.m.goals.map((q, i) => { const n = fresher.find(z => z.i === i); return { text: q.text, ok: run.hit[i] || !!career.goals(run.id)[i], now: q.now ? q.now(f, run) : '', fresh: n ? n.pay : 0 }; }) : null }, dt);
+    const f = { ...tricks.facts(), fast: g.fast || 0 }, of = run && run.m.waves || 0; board.update({ mode: g.mode, tricks, waves: lesson ? null : { list: of ? run.waves : sheet, live: g.mode === 'ride' ? F.tricks.marks(tricks.ride) : null, of, heat: run && run.heat }, lesson: say, title: run ? run.m.name : '', goals: goalList(f) }, dt);
     // A flipped ski is the end of the run, as it would be out there: he starts again at the boat.
-    if (!ended && g.ski.flip && g.mode !== 'ride') { ended = { t: 0 }; g.ski.flip.keep = true; screens.cue(''); screens.hideDown(); ui.classList.remove('go'); }
-    if (ended && (ended.t += dt) > 2.2 && !ended.shown) { ended.shown = true; input.unlock(); tricks.streak = 0; { const w = g.ski.flip && g.ski.flip.why, t = g.ski.flip && DOWN[g.ski.flip.tip]; screens.showDown(w || '', false, t || 'The run ends here. Take whitewater straight on and with speed, or go round the end of it.', null, { head: w ? '' : 'You flipped the ski', only: 'Back to the boat', home: campaign && !lesson }); } }
+    if (!ended && !after && g.ski.flip && g.mode !== 'ride') { ended = { t: 0 }; if (run && run.heat && !R.over(run.heat)) { const got = career.lose(run, level); goalHit(got); result = { f: null, all: [...(run.paid || []), ...got], cups: [] }; run.paid = []; ended.lost = true; heatOver(); } g.ski.flip.keep = true; screens.cue(''); screens.hideDown(); ui.classList.remove('go'); }
+    if (ended && (ended.t += dt) > 2.2 && !ended.shown) { ended.shown = true; input.unlock(); tricks.streak = 0; if (ended.lost && R.over(run.heat)) { const c = card(); screens.showDown('', false, c.tip, null, c); } else { const w = g.ski.flip && g.ski.flip.why, t = g.ski.flip && DOWN[g.ski.flip.tip]; screens.showDown(ended.lost ? '' : w || '', false, ended.lost ? 'That wave scores nothing, but the heat goes on. ' + R.story(run.heat) : t || 'The run ends here. Take whitewater straight on and with speed, or go round the end of it.', null, { head: w && !ended.lost ? '' : 'You flipped the ski', only: 'Back to the boat', home: homeWord() }); } }
   }
   // Just the ski: the same points and lines, and the run lasts until it goes over.
   const DOWN = {      // what went wrong with the flip
     weak: 'Not enough from the wave. Hit the steepest part with more speed, and lean back as you climb it.', short: 'So close. Keep holding the arrow until it is nearly round.',
     over: 'Too far round. Let go of the arrow sooner, and it opens up and levels out.', side: 'Let go of the arrow sooner, so it has time to swing back straight.',
   };
+  const goalList = f => run && run.m.goals.length ? run.m.goals.map((q, i) => { const n = fresher.find(z => z.i === i); return { text: q.text, ok: run.hit[i] || !!career.goals(run.id)[i], now: q.now ? q.now(f, run) : '', fresh: n ? n.pay : 0 }; }) : null;
+  let cups = [];      // trophies won on the ski since the last card
   function scoreJet(dt) {
-    for (const e of tricks.events) { board.event(e); if (e.type === 'trick') audio.event('trick', e.mult); else if (e.type === 'bank' && e.n > 1) audio.event('bank'); else if (e.type === 'over') result = { f: e.final }; } tricks.events.length = 0;
-    board.update({ mode: 'solo', tricks, lesson: null, title: '', goals: null }, dt); const k = g.ski; g.fast = Math.max(g.fast || 0, k.V);
+    for (const e of tricks.events) {
+      board.event(e); if (e.type === 'trick') { audio.event('trick', e.mult); for (const c of career.jet(e.id)) { cups.push(c); audio.event('goal'); board.event({ type: 'cup', name: c.name, pay: c.pay }); } } else if (e.type === 'bank' && e.n > 1) audio.event('bank'); else if (e.type === 'over') result = { f: e.final };
+    }
+    tricks.events.length = 0; const jf = tricks.facts();
+    if (run && !ended) { const got = career.live(run, jf, level); for (const q of got) { fresher.push({ i: q.i, pay: q.pay, t: 4 }); audio.event('goal'); if (q.whole) run.whole = 0.001; } run.paid = [...(run.paid || []), ...got]; if (run.whole && !(g.ski.fly && g.ski.fly.on)) run.whole += dt; }
+    for (const q of fresher) q.t -= dt; fresher = fresher.filter(q => q.t > 0);
+    board.update({ mode: 'solo', tricks, waves: null, lesson: null, title: run ? run.m.name : '', goals: goalList(jf) }, dt);
+    if (run && run.whole > 2.6 && !ended) { after = 'home'; ended = { t: 0, shown: true }; result = { f: { pts: Math.round(tricks.ride / 10) * 10 }, o: null, all: run.paid, cups }; cups = []; input.unlock(); const c = card(); screens.showDown('', false, c.tip, null, c); } const k = g.ski; g.fast = Math.max(g.fast || 0, k.V);
     const up = !!(k.fly && k.fly.on); if (up !== spun) { spun = up; if (spun) audio.event('jump'); }
     if (!ended && k.flip) { ended = { t: 0, why: k.flip.why, tip: k.flip.tip }; k.flip.keep = true; }
     if (ended && (ended.t += dt) > 2 && !ended.shown) {
       ended.shown = true; const f = result ? result.f : null, N = F.scoreboard.num; result = null; const old = +store.get('jet', 0) || 0, facts = f ? [[N(f.pts), 'points'], ...(f.best ? [[f.best.name, 'best trick, ' + N(f.best.pts)]] : []), ...(f.air ? [[f.air.toFixed(1) + ' s', 'longest in the air']] : []), [Math.round(f.fast * P.MPH) + ' mph', 'top speed']] : null;
       if (f && f.pts > old) { store.set('jet', f.pts); if (old) facts.push(['Your best', 'last best ' + N(old)]); }
       const his = ended.why || ''; let tip = DOWN[ended.tip] || 'Take whitewater straight on and with speed, or go round the end of it.'; if (ui.classList.contains('touch')) tip = tip.replace(/the arrow/g, 'the button');
-      screens.showDown(his, false, tip, facts, { head: his ? '' : 'You flipped the ski', only: 'Back to the boat' });
+      const got = [...(run && run.paid || []).map(q => `${q.text}${pays(q.pay)}`), ...cups.map(cupLine)]; if (run) run.paid = []; cups = []; screens.showDown(his, false, tip, facts, { head: his ? '' : 'You flipped the ski', only: 'Back to the boat', got, home: homeWord() });
     }
   }
   let spun = false;
+  const pays = v => `<span>${F.scoreboard.SHELL}+${F.scoreboard.num(v)}</span>`, cupLine = c => `Trophy: ${c.name}${pays(c.pay)}`, homeWord = () => !campaign || lesson ? '' : today ? 'Lobby' : lobby.mode === 'tour' ? 'Tour' : 'Missions';
+  // The last wave of a heat is in: the hooter goes, and the tour moves on
+  function heatOver() { if (!run || !run.heat || !R.over(run.heat)) return; audio.event('horn', 2); if (run.id === 'tour') run.end = career.tourEnd(level); }
+  // How a heat came out: the headline, what it paid, what someone had to say about it, and where to go next
+  function heatCard(got) {
+    const h = run.heat, t = R.table(h), me = t.find(r => r.me), e = run.end, foe = me.place === 1 ? t[1] : t[0], quote = `${foe.name}: \u201c${R.say(foe.id, me.place === 1 ? 'lost' : 'won', run.id + h.waves.join())}\u201d`, th = R.TH[me.place];
+    const c = { got, home: homeWord(), facts: [[R.two(h.waves).toFixed(1), 'heat total'], ...t.filter(r => !r.me).map(r => [r.total.toFixed(1), r.name])], tip: R.story(h) + ' ' + quote, head: me.place === 1 ? 'You won the heat' : `${th} in the heat` };
+    if (!e) { after = 'again'; c.only = 'Surf it again'; return c; }
+    if (e.through) { after = 'again'; c.head = me.place === 1 ? 'You won the semi-final' : 'Through to the final'; c.only = 'On to the final'; return c; }
+    after = 'home'; c.only = 'Back to the tour'; const where = F.spots.LOOKS[e.spot].name; c.head = e.final ? me.place === 1 ? `You won ${where}` : `${th} at ${where}` : 'Out in the semi-final';
+    if (e.pay) c.got.push(`Prize money${pays(e.pay)}`); c.got.push(`${e.points} tour points. ${R.TH[e.rank]} of 8 ${e.seasonOver ? 'at the end of the season' : 'so far'}`);
+    if (e.seasonOver) c.got.push(e.champion ? `You are the ${e.name} champion` : `${R.who(e.board[0].id) ? R.who(e.board[0].id).name : 'You'} won the ${e.name}`); if (e.up) c.got.push(`You are going up to the ${career.tour.tier.name}`);
+    for (const q of e.cups) c.got.push(cupLine(q)); return c;
+  }
   // The card after a ride: what it was worth and what it earned
   function card() {
-    if (!g.wasRide || !result) return { home: campaign && !lesson }; const { f, o, all } = result, S = F.scoreboard, got = [], pay = v => `<span>${S.SHELL}+${S.num(v)}</span>`; result = null;
-    if (o) {
-      for (const q of all) got.push(`${q.text}${pay(q.pay)}`); for (const q of o.found) got.push(`First ${q.name.toLowerCase()}${pay(q.pay)}`); if (o.points) got.push(`${S.num(f.pts)} points${pay(o.points)}`);
-      if (run && all.some(q => q.whole)) got.push(run.id === 'heat' ? 'Campaign finished: every trick is open' : 'Next mission open, and new tricks in the trick book');
-      else if (run && all.some(q => q.first)) got.push(`${career.goals(run.id).filter(Boolean).length} of 3 goals done`);
-    } else if (f.streak > 1) got.push(`${f.streak} good waves in a row: next one pays +${Math.round(100 * Math.min(5, f.streak) * 0.1)}%`);
-    return { got, home: campaign && !lesson, head: o && all.some(q => q.whole) ? 'Mission complete' : o && all.some(q => q.first) ? 'Goal reached' : '' };
+    const over = !!(run && run.heat && R.over(run.heat)); if (!result || !g.wasRide && !after && !over) { result = null; return over ? heatCard([]) : { home: homeWord() }; } const { f, o, all, cups: won = [] } = result, S = F.scoreboard, got = []; result = null;
+    for (const q of all || []) got.push(`${q.text}${pays(q.pay)}`); for (const q of won) got.push(cupLine(q)); const whole = (all || []).some(q => q.whole), first = (all || []).some(q => q.first);
+    if (o) { for (const q of o.found) got.push(`First ${q.name.toLowerCase()}${pays(q.pay)}`); if (o.points) got.push(`${S.num(f.pts)} points${pays(o.points)}`); }
+    else if (f && f.streak > 1) got.push(`${f.streak} good waves in a row: next one pays +${Math.round(100 * Math.min(5, f.streak) * 0.1)}%`);
+    if (run && run.id !== 'daily' && first && !whole) got.push(`${career.goals(run.id).filter(Boolean).length} of 3 goals done`);
+    let c = over ? heatCard(got) : { got, home: homeWord(), head: first && !whole ? 'Goal reached' : '' }; if (run && run.heat && !over) { c.tip = R.story(run.heat); c.keep = true; }
+    else if (run && !over && !whole && run.id !== 'daily' && ['Rode it all the way', 'Ran out of water at the beach'].includes(g.why)) { const left = run.m.goals.filter((q, i) => !career.goals(run.id)[i]); if (left.length) c.tip = `Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}.`; }
+    if (whole) {
+      const id = run.id; after = 'home'; if (id === 'daily') { const d = career.daily(); return { ...c, head: 'Challenge done', tip: d.streak > 1 ? `That is ${d.streak} days in a row. A new one tomorrow, and it pays more.` : 'A new one tomorrow. Do it two days in a row and it pays more.', only: 'Back to the lobby' }; }
+      if (id !== 'heat') { const C = F.campaign, n = C.MISSIONS[C.MISSIONS.findIndex(m => m.id === id) + 1], ch = n.ch !== run.m.ch && C.CHAPTERS.find(q => q.id === n.ch).name; got.push((ch ? ch + ' is open' : 'Next mission open') + (C.BOOK[id] ? ', and new tricks in the trick book' : '')); } c = { ...c, head: 'Mission complete', tip: F.campaign.AFTER[id], only: id === 'heat' ? 'Finish' : 'Next mission' };
+    }
+    return c;
   }
 
   function update(dt) {
@@ -321,7 +361,7 @@
       if (playing && !ended && tumT > 0.9 && !tumble.shown && g.mode === 'down') { tumble.shown = true; 
         if (g.wasRide) shortRides = g.rideT < 9 ? shortRides + 1 : 0;
         const nudge = level !== 'easy' && shortRides >= 3; if (nudge) shortRides = 0;
-        if (nudge) screens.showDown(g.why, true, (level === 'hard' ? 'Medium' : 'Easy') + ', in settings, does more of the balancing while you get the feel.', rideFacts(), card()); else screens.showDown(g.why, g.wasRide, undefined, rideFacts(), card());
+        const facts = rideFacts(), c = card(); if (c.only) input.unlock(); screens.showDown(g.why, g.wasRide, c.tip || (nudge ? (level === 'hard' ? 'Medium' : 'Easy') + ', in settings, does more of the balancing while you get the feel.' : undefined), c.facts || facts, c);
       }
     }
     g.look += ((g.mode === 'tow' && Math.sin(g.t * 0.55) > 0.35 ? 1 : 0) - g.look) * Math.min(1, dt * 4);
@@ -436,13 +476,14 @@
       cam.reset(g, 1.6); const real = cam.update, fin = cam.finish; cam.finish = () => {};
       cam.update = () => { cam.pos = [x + sd * o.eye[0], o.eye[1], cz + o.eye[2]]; cam.target = [x + sd * o.at[0], o.at[1], cz + o.at[2]]; cam.fov = o.fov || 0.9; cam.roll = 0; cam.up = null; }; draw(1 / 60); cam.update = real; cam.finish = fin; return [x, cz, g.t, P.SIZE[n], P.HOL[n]].map(v => +v.toFixed(2)).join(' ');
     }, dots, wake, get err() { return err; } };
-  // The lobby: Campaign or Free Play
+  const honours = F.honours.create(ui, { career, open() { input.unlock(); }, close() { canvas.focus({ preventScroll: true }); } });
+  // The lobby: Campaign, Tour or Free Play
   lobby = F.lobby.create(ui, { career, spots: Object.fromEntries(F.spots.IDS.map(id => { const q = P.SPOTS[id], ft = a => Math.round(a * (q.H0 + q.H1) * 3.281); return [id, { name: F.spots.LOOKS[id].name, size: `${ft(q.low)} to ${ft(q.high)} ft` }]; })),
-    level: () => level, book() { openPage(locker, 'book'); }, solo: () => solo, setSolo(b) { solo = b; store.set('solo', b ? 1 : 0); }, mode: setGame, mission() { toSpot(lobby.spot); } });
+    level: () => level, book() { openPage(locker, 'book'); }, solo: () => solo, setSolo(b) { solo = b; store.set('solo', b ? 1 : 0); }, mode: setGame, mission() { toSpot(lobby.spot); }, today() { today = true; if (!campaign) { campaign = true; useKit(mine(career.kit())); } play(); }, cups() { if (!inLocker) honours.open(); } });
   function setGame(m) {
-    campaign = m === 'campaign'; store.set('game', m); let own; try { own = JSON.parse(store.get('kit', 'null')); } catch (e) { own = null; }
+    campaign = m !== 'free'; store.set('game', m); let own; try { own = JSON.parse(store.get('kit', 'null')); } catch (e) { own = null; }
     useKit(mine(campaign ? career.kit() : own)); toSpot(campaign ? lobby.spot : store.get('spot', 'napali'));
   }
-  g = P.newGame(level); { const m = store.get('game', 'campaign'); lobby.mode = m; if (m !== 'free') setGame('campaign'); } career.link(window.claude);
+  g = P.newGame(level); { const m = store.get('game', 'campaign'); lobby.mode = m; if (m !== 'free') setGame(lobby.mode); } career.link(window.claude);
   showBest(); fresh(); homeStart(); camY = 99; screens.showStart(); requestAnimationFrame(t => { last = t; frame(t); });
 });

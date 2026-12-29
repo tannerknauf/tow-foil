@@ -46,6 +46,7 @@
     skin('gold', 'Black and gold', '#121214', '#1a1b1d', '#33343a', '#d9a441'), skin('red', 'Black and red', '#121214', '#1a1b1d', '#2c2d31', '#e0262f'), skin('grey', 'Black and grey', '#121214', '#1a1b1d', '#8d9096', '#e4e6e8'),
     skin('white', 'White and blue', '#f2f4f3', '#23272b', '#4b545d', '#1467c8'), skin('blue', 'Blue', '#0f4fc0', '#15181c', '#223a66', '#ffffff'), skin('racing', 'Red', '#c4141d', '#17181a', '#5b1a1e', '#ffffff'),
     skin('lime', 'Lime', '#a6dd1f', '#17181a', '#3e4a24', '#101214'), skin('orange', 'Orange', '#ff6a1c', '#17181a', '#5c3420', '#101214'), skin('yellow', 'Lifeguard yellow', '#ffc72b', '#26282b', '#3a3c40', '#d8261f'),
+    skin('champ', 'Champion gold', '#c8962e', '#17181a', '#2a2417', '#fff3d0'), skin('world', 'World champion', '#f4efe2', '#8a6420', '#c8962e', '#8a6420'),      // prizes: see PRIZES in mod/campaign.js
   ];
   const RIDERS = [{ id: 'grayson', name: 'Grayson' }, { id: 'tanner', name: 'Tanner' }, { id: 'caitlin', name: 'Caitlin' }];
   const FITS = [{ id: 'classic', name: 'Wetsuit' }, { id: 'shorty', name: 'Shorty' }, { id: 'boards', name: 'Board shorts' }, { id: 'rash', name: 'Rash guard' }];      // the pieces of each are listed in blender/surf.py

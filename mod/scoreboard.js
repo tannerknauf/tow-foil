@@ -16,7 +16,9 @@
 .sb-waves td b{display:inline-block;min-width:42px;padding:0 6px;border-radius:2px;text-align:right;font-weight:600}
 .sb-waves .sb-in td b{background:#fff;color:#07141b;font-weight:700}.sb-waves .sb-now{color:#ffd9a0}.sb-waves .sb-out{color:rgba(255,255,255,.78)}
 .sb-waves .sb-pop td b{animation:sb-pop .5s cubic-bezier(.2,.8,.3,1)}
-.sb-waves p{margin-top:6px;font-size:14px;line-height:18px}.sb-riding .sb-waves p{display:none}
+.sb-waves p{margin-top:6px;font-size:14px;line-height:18px}.sb-riding .sb-waves p,.sb-riding .sb-waves ol{display:none}.sb-riding .sb-vs p{display:block;font-weight:700}.sb-vs p{max-width:270px;text-wrap:pretty}
+.sb-waves ol{list-style:none;padding:0 0 7px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.22);font-size:15px;line-height:22px}.sb-waves li{display:grid;grid-template-columns:16px 1fr auto;gap:0 6px}.sb-waves li b{font-weight:700;padding-right:6px}.sb-waves li.sb-me{font-weight:700;color:#ffd9a0}.sb-waves h3{font-size:16px;line-height:20px;font-weight:700;margin-bottom:3px}
+.is-down .sb-waves ol{display:block}
 .is-down .sb-waves.sb-side{position:fixed;top:66px;right:clamp(16px,2.6vw,38px)}
 .sb-goals h3{font-size:18px;line-height:1.2;font-weight:700;font-stretch:112%;margin-bottom:5px}
 .sb-goals p{display:grid;grid-template-columns:18px 1fr auto;gap:0 7px;font-size:15px;line-height:19px;padding:2px 0}
@@ -52,7 +54,9 @@
 .touch .sb-waves th,.touch .sb-waves td,.touch .sb-waves td:last-child{padding:0}.touch .sb-waves th span{display:inline}.touch .sb-waves td b{min-width:0;padding:0 5px}
 .touch .sb-score{top:314px}.touch.is-down .sb-top,.is-down .touch .sb-top{top:62px;left:16px}
 @media (min-width:560px){.touch .sb-score{top:236px}}
-@media (max-height:600px){.sb-waves{padding:6px 10px 7px;margin-bottom:6px}.sb-waves table{font-size:14px;line-height:17px}.sb-waves caption{padding-bottom:2px}.sb-waves caption b{font-size:20px;line-height:22px}.sb-waves th,.sb-waves td{padding-top:1px;padding-bottom:1px}.sb-waves p{display:none}}
+@media (max-height:640px){.sb-waves ol,.is-down .sb-waves ol{display:none}}
+.touch .sb-waves ol{display:none!important}.touch .sb-vs p{display:block;margin-top:2px;font-size:13px;line-height:16px}
+@media (max-height:600px){.sb-waves{padding:6px 10px 7px;margin-bottom:6px}.sb-waves table{font-size:14px;line-height:17px}.sb-waves caption{padding-bottom:2px}.sb-waves caption b{font-size:20px;line-height:22px}.sb-waves th,.sb-waves td{padding-top:1px;padding-bottom:1px}.sb-waves:not(.sb-vs) p{display:none}}
 @keyframes sb-pop{from{transform:scale(1.12)}}
 @media (prefers-reduced-motion:reduce){.sb-root *{animation:none!important;transition:none!important}}`;
 
@@ -65,10 +69,16 @@
     return { total: two.reduce((a, i) => a + list[i], 0), rows: rows.length > 4 ? rows.filter(r => r.cls === 'sb-in' || r.n >= n) : rows };      // a long session: the two that count, the last one and this one
   }
 
+  // What the wave he is on would do in the heat, or what it still needs
+  function chase(h, live) {
+    const R = root.Foil.rivals, x = R.needs(h), goal = h.through > 1 ? `the top ${h.through}` : 'the lead', now = h.waves.concat(live), mine = R.two(now), bar = R.table(h).filter(r => !r.me)[h.through - 1].total;
+    if (!x) return h.through > 1 ? `In the top ${h.through}. Make it safer.` : 'In the lead. Make it safer.'; return x === Infinity ? 'Two good waves needed. Start here.' : mine > bar ? `This wave takes ${goal}` : `Needs ${x.toFixed(1)} for ${goal}`;
+  }
+
   function create(host, cb) {
     const doc = host.ownerDocument, st = doc.createElement('style'); st.textContent = CSS; host.appendChild(st);
     const el = doc.createElement('div'); el.className = 'sb-root'; el.hidden = true;
-    el.innerHTML = `<div class="sb-top"><div class="sb-card" role="status" hidden><small><span></span><button type="button" data-own>Skip tutorial</button></small><b></b><p></p><kbd></kbd><div class="sb-dots"><i></i></div></div><div class="sb-waves" hidden><table><caption></caption><tbody></tbody></table><p></p></div><div class="sb-goals" hidden><h3></h3><div></div></div></div>
+    el.innerHTML = `<div class="sb-top"><div class="sb-card" role="status" hidden><small><span></span><button type="button" data-own>Skip tutorial</button></small><b></b><p></p><kbd></kbd><div class="sb-dots"><i></i></div></div><div class="sb-waves" hidden><ol hidden></ol><table><caption></caption><tbody></tbody></table><p></p></div><div class="sb-goals" hidden><h3></h3><div></div></div></div>
 <div class="sb-score" aria-hidden="true"><div class="sb-live sb-off">.</div><div class="sb-line sb-off">.</div><div class="sb-time"><i></i></div><div class="sb-sum"><b>0</b> points<span></span></div></div>`;
     host.appendChild(el);
     const $ = s => el.querySelector(s), card = $('.sb-card'), waves = $('.sb-waves'), goals = $('.sb-goals'), rows = goals.lastChild, live = $('.sb-live'), line = $('.sb-line'), time = $('.sb-time'), bar = time.firstChild, sum = $('.sb-sum'), score = $('.sb-score');
@@ -79,6 +89,7 @@
       setVisible(b) { set(el, 'hidden', !b); },
       // a move just finished, or a line was banked or lost
       event(e) {
+        if (e.type === 'cup') { flash = { t: 2.6, html: `${e.name}<em>+${num(e.pay)} ${SHELL}</em>` }; return; }
         if (e.type === 'trick') flash = { t: 1.3, html: `${e.name}<em>+${num(e.pts)}</em>${e.clean ? '<em>clean</em>' : ''}` };
         else if (e.type === 'bank' && e.n > 1) flash = { t: 1.6, html: `Line banked<em>+${num(e.pts)}</em>` };
       },
@@ -89,14 +100,16 @@
         const l = v.lesson; set(card, 'hidden', !l);
         if (l) { card.classList.toggle('sb-good', !!l.good); set(card.querySelector('span'), 'text', `Tutorial ${Math.min(l.n + (l.good ? 0 : 1), l.of)} of ${l.of}`); set(card.querySelector('b'), 'text', l.title); set(card.querySelector('p'), 'text', l.good ? 'Got it.' : l.text || ''); const k = card.querySelector('kbd'); set(k, 'hidden', !l.key || !!l.good); if (l.key) set(k, 'text', l.key); card.querySelector('.sb-dots i').style.width = 100 * l.n / l.of + '%'; }
         set(goals, 'hidden', !v.goals || !!l);
-        if (v.goals && !l) { set(goals.firstChild, 'text', v.title); let main = v.goals.findIndex(g => !g.ok); if (main < 0) main = 0; set(rows, 'html', v.goals.map((g, i) => `<p class="${g.ok ? 'sb-ok' : ''}${g.fresh ? ' sb-new' : ''}${i === main ? ' sb-main' : ''}"><i></i><span>${g.text}</span><em>${g.fresh ? '+' + num(g.fresh) + ' ' + SHELL : g.ok ? '' : g.now || ''}</em></p>`).join('')); }
+        if (v.goals && !l) { set(goals.firstChild, 'text', v.title); set(goals.firstChild, 'hidden', !!(v.waves && v.waves.heat)); let main = v.goals.findIndex(g => !g.ok); if (main < 0) main = 0; set(rows, 'html', v.goals.map((g, i) => `<p class="${g.ok ? 'sb-ok' : ''}${g.fresh ? ' sb-new' : ''}${i === main ? ' sb-main' : ''}"><i></i><span>${g.text}</span><em>${g.fresh ? '+' + num(g.fresh) + ' ' + SHELL : g.ok ? '' : g.now || ''}</em></p>`).join('')); }
         // the wave scores; beside the card after a ride if there is no room above it
         const Q = v.waves, down = doc.getElementById('down-card'); set(waves, 'hidden', !Q || !!l);
         if (Q && !l) {
           const t = sheet(Q.list, Q.live, Q.of), pop = Q.list.length > had ? Q.list.length : 0; if (Q.list.length !== had) { had = Q.list.length; waves._pop = pop; }
-          set(waves.querySelector('caption'), 'html', `<span>${Q.of ? 'Heat total' : 'Best two waves'}<span><b>${t.total.toFixed(1)}</b><small>of 20</small></span></span>`);
+          set(waves.querySelector('caption'), 'html', `<span>${Q.heat ? 'Your best two' : 'Best two waves'}<span><b>${t.total.toFixed(1)}</b><small>of 20</small></span></span>`);
           set(waves.querySelector('tbody'), 'html', t.rows.map(r => `<tr class="${r.cls}${r.n === waves._pop ? ' sb-pop' : ''}"><th scope="row"><i style="font-style:normal">Wave </i><span>W</span>${r.n}</th><td>${r.say}</td><td><b>${r.v === null ? '\u2013' : r.v.toFixed(1)}</b></td></tr>`).join(''));
-          set(waves.lastChild, 'text', `Your best 2 ${Q.of ? 'of ' + Q.of + ' ' : ''}waves add up. Each is out of 10.`);
+          const H = Q.heat, ol = waves.firstChild; waves.classList.toggle('sb-vs', !!H); set(ol, 'hidden', !H);
+          if (H) set(ol, 'html', `<h3>${H.name}${H.through > 1 ? ', top ' + H.through + ' go through' : ''}</h3>` + root.Foil.rivals.table(H).map(r => `<li class="${r.me ? 'sb-me' : ''}"><span>${r.place}</span><span>${r.name}</span><b>${r.total.toFixed(1)}</b></li>`).join(''));
+          set(waves.lastChild, 'text', H ? Q.live !== null ? chase(H, Q.live) : v.mode === 'down' ? '' : root.Foil.rivals.story(H) : `Your best 2 ${Q.of ? 'of ' + Q.of + ' ' : ''}waves add up. Each is out of 10.`);
           const open = !!down && !down.hidden; if (open !== waves._open) { waves._open = open; waves.classList.remove('sb-side'); if (open && down.offsetTop < waves.getBoundingClientRect().bottom + 8) waves.classList.add('sb-side'); }
         }
         // the ride
