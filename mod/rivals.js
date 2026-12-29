@@ -58,7 +58,7 @@
     if (!left) return me.place === 1 ? (me.total > best.total ? `You beat ${first(best.name)} by ${(me.total - best.total).toFixed(1)}.` : `A tie with ${first(best.name)}, and yours was the better wave.`) : me.place <= h.through ? `${TH[me.place]}, and through.` : `${TH[me.place]}. ${(t.filter(r => !r.me)[h.through - 1].total - me.total).toFixed(1)} short.`;
     const last = left === 1 ? 'your last wave' : 'your next wave'; if (!h.waves.length) return said ? 'Your turn.' : `${first(best.name)} opens with a ${best.total.toFixed(1)}.`;
     const gap = (me.total - best.total).toFixed(1); if (!x) return me.place === 1 ? `${gap === '0.0' ? `Level with ${first(best.name)}, but your best wave is better.` : `You lead by ${gap}.`} ${left === 1 ? 'One wave left' : left + ' waves left'} for everyone.` : `${TH[me.place]}, and that is enough for now.`;
-    return x === Infinity ? `One wave cannot do it: you need two good ones for ${goal}.` : `You need a ${x.toFixed(1)} on ${last} for ${goal}.`;
+    return x === Infinity && left === 1 ? `${first(t.filter(r => !r.me)[h.through - 1].name)} is out of reach now. Go for your best wave of the day.` : x === Infinity ? `One wave cannot do it: you need two good ones for ${goal}.` : `You need a ${x.toFixed(1)} on ${last} for ${goal}.`;
   }
   const say = (id, when, seed) => { const a = who(id)[when]; return a[hash(seed + when) % a.length]; };
   const API = { PEOPLE, who, dice, hash, scores, heat, over, seen, table, place, needs, story, say, two, TH };

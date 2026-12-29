@@ -72,7 +72,7 @@
   // What the wave he is on would do in the heat, or what it still needs
   function chase(h, live) {
     const R = root.Foil.rivals, x = R.needs(h), goal = h.through > 1 ? `the top ${h.through}` : 'the lead', now = h.waves.concat(live), mine = R.two(now), bar = R.table(h).filter(r => !r.me)[h.through - 1].total;
-    if (!x) return h.through > 1 ? `In the top ${h.through}. Make it safer.` : 'In the lead. Make it safer.'; return x === Infinity ? 'Two good waves needed. Start here.' : mine > bar ? `This wave takes ${goal}` : `Needs ${x.toFixed(1)} for ${goal}`;
+    if (!x) return h.through > 1 ? `In the top ${h.through}. Make it safer.` : 'In the lead. Make it safer.'; return x === Infinity ? h.n - h.waves.length > 1 ? 'Two good waves needed. Start here.' : 'Out of reach. Go for the score.' : mine > bar ? `This wave takes ${goal}` : `Needs ${x.toFixed(1)} for ${goal}`;
   }
 
   function create(host, cb) {

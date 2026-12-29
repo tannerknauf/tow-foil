@@ -16,7 +16,7 @@
   let solo = store.get('solo', '0') === '1', today = false; const alone = () => campaign ? playing ? !!(run && run.m.solo) : !!(lobby && lobby.solo) : solo, onJet = m => m === 'rescue' || m === 'solo';      // free play with nobody on the rope
   const career = F.campaign.create(store, () => { if (lobby && !playing) { lobby.mission = career.next(); if (campaign && !inLocker) { useKit(mine(career.kit())); toSpot(lobby.spot); } } }), tricks = F.tricks.create(); let lobby = null;
   const screens = F.screens.create(ui, {
-    start: play, restart, rescue, home() { goHome(); },
+    start: play, restart, rescue, home() { goHome(); }, next() { skipOut(); },
     locker() { openPage(locker); }, riders() { openPage(riders); }, settings() { openSettings(); }, spot(id) { toSpot(id); },
     spots: F.spots.IDS.map(id => { const s = P.SPOTS[id], L = F.spots.LOOKS[id], ft = a => Math.round(a * (s.H0 + s.H1) * 3.281); return { id, name: L.name, note: L.note, size: `${ft(s.low)} to ${ft(s.high)} ft` }; }),
   });
@@ -26,7 +26,7 @@
 
   canvas.addEventListener('webglcontextlost', () => { paused = true; screens.showError('The graphics were reset. Reload to carry on.'); });
   const input = F.input.create(canvas, {
-    release() { if (playing && !paused && g.mode === 'tow') releaseReq = true; }, rescue() { rescue(); }, drop() { if (playing && !paused) releaseReq = true; }, restart() { if (playing) restart(); }, home() { goHome(); },
+    release() { if (playing && !paused && g.mode === 'tow') releaseReq = true; }, rescue() { rescue(); }, drop() { if (playing && !paused) releaseReq = true; }, restart() { if (playing) restart(); }, home() { goHome(); }, next() { skipOut(); },
     view() { const L = ['third', 'first', 'drone']; if (playing) setOpt('camera', L[(L.indexOf(opt.camera) + 1) % 3]); }, mute() { screensMute(!muted); }, assist() { const L = Object.keys(P.LEVELS); setMode(L[(L.indexOf(level) + 1) % L.length]); }, pump() { pumpReq = true; }, pause() { if (playing) { setPaused(!paused); if (paused) input.unlock(); else if (g.mode === 'ride') { input.centre(); input.lock(); } } },
   });
   let flying = false, kick = 0, kickT = 9; const calmView = window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -191,6 +191,16 @@
     if (!playing || paused || g.mode !== 'down' || !P.startRescue(g)) return;
     screens.hideDown(); lift = null; late = 0; sledPsi = null; if (g.moved) { wake.reset(); g.moved = false; } cam.reset2(); audio.event('up'); canvas.focus({ preventScroll: true });
   }
+  // Straight to the next wave: he is back on the rope and flying, with a wave coming up behind. The long way round is still there for whoever likes it.
+  function skipOut() {
+    if (!playing || paused || inLocker || lesson || ended || after || show || alone() || g.mode === 'ride' || g.mode === 'down' && !(tumble && tumble.shown)) return;
+    if (g.mode === 'tow' && P.parts(g.rider.x, g.rider.z, g.t).zp > -215 * P.W.k && g.up) return;      // he is already lining one up
+    let n = null; for (let tries = 0; tries < 4; tries++) {
+      n = P.newGame(level, { wave: Math.random() }); const drive = F.auto.create({ side: P.W.both && Math.random() < 0.5 ? 1 : -1 }), c = {}; let up = 0; for (let i = 0; i < 240 * 16 && up < 0.8 && n.mode === 'tow'; i++) { drive(n, c, DT); P.stepGame(n, DT, c); if (n.up) up += DT; } if (n.mode === 'tow' && n.up) break;
+    }
+    n.runs = (g.runs || 1) + 1; g = n; acc = 0; releaseReq = pumpReq = false; tumble = driver = lift = null; sledPsi = null; pinnedBy = -1; wasUp = true; lastMode = 'tow'; ui.classList.remove('go'); ui.classList.add('towing');
+    wake.reset(); dots.clear(); coach.reset && coach.reset(); cam.reset(g); screens.cue(''); screens.hideDown(); showBars(); audio.event('up'); canvas.focus({ preventScroll: true });
+  }
   // In a heat, back to the boat is not a new heat
   function restart(anew) { if (!playing) return play(); if (after && anew !== true) return goHome(); if (anew !== true) leaveWave(); if (run && run.heat && run.id === 'tour' && R.over(run.heat) && anew !== true) return goHome(); fresh(anew !== true && !!(run && run.heat && !R.over(run.heat))); canvas.focus({ preventScroll: true }); }
 
@@ -316,12 +326,12 @@
   }
   // The card after a ride: what it was worth and what it earned
   function card() {
-    const over = !!(run && run.heat && R.over(run.heat)); if (!result || !g.wasRide && !after && !over) { result = null; return over ? heatCard([]) : { home: homeWord() }; } const { f, o, all, cups: won = [] } = result, S = F.scoreboard, got = []; result = null;
+    const over = !!(run && run.heat && R.over(run.heat)); if (!result || !g.wasRide && !after && !over) { result = null; return over ? heatCard([]) : { home: homeWord(), lesson: !!lesson }; } const { f, o, all, cups: won = [] } = result, S = F.scoreboard, got = []; result = null;
     for (const q of all || []) got.push(`${q.text}${pays(q.pay)}`); for (const q of won) got.push(cupLine(q)); const whole = (all || []).some(q => q.whole), first = (all || []).some(q => q.first);
     if (o) { for (const q of o.found) got.push(`First ${q.name.toLowerCase()}${pays(q.pay)}`); if (o.points) got.push(`${S.num(f.pts)} points${pays(o.points)}`); }
     else if (f && f.streak > 1) got.push(`${f.streak} good waves in a row: next one pays +${Math.round(100 * Math.min(5, f.streak) * 0.1)}%`);
     if (run && run.id !== 'daily' && first && !whole) got.push(`${career.goals(run.id).filter(Boolean).length} of 3 goals done`);
-    let c = over ? heatCard(got) : { got, home: homeWord(), head: first && !whole ? 'Goal reached' : '' }; if (run && run.heat && !over) { c.tip = R.story(run.heat); c.keep = true; }
+    let c = over ? heatCard(got) : { got, home: homeWord(), lesson: !!lesson, head: first && !whole ? 'Goal reached' : '' }; if (run && run.heat && !over) { c.tip = R.story(run.heat); c.keep = true; }
     else if (run && !over && !whole && run.id !== 'daily' && ['Rode it all the way', 'Ran out of water at the beach'].includes(g.why)) { const left = run.m.goals.filter((q, i) => !career.goals(run.id)[i]); if (left.length) c.tip = `Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}.`; }
     if (whole) {
       const id = run.id; after = 'home'; c.last = true; if (id === 'daily') { const d = career.daily(); return { ...c, head: 'Challenge done', tip: d.streak > 1 ? `That is ${d.streak} days in a row. A new one tomorrow, and it pays more.` : 'A new one tomorrow. Do it two days in a row and it pays more.', only: 'Back to the lobby' }; }

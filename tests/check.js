@@ -33,4 +33,13 @@ try {                                                               // tricks: w
     say(!lost && (how === 'late' ? landed + rolled === 0 : landed > rolled && landed > 4), 'ski ' + name + ': ' + landed + ' landed, ' + rolled + ' crashed', lost || (how === 'late' ? 'none of these should flip' : 'most of them should land'));
   }
 } catch (e) { say(false, 'tricks on the ski', e.stack.split('\n').slice(0, 3).join(' ')); }
+try {                                                               // the campaign opens one mission at a time and can be finished; a tour season always adds up
+  const C = require('../mod/campaign.js'), T = require('../mod/tour.js'), st = {}, c = C.create({ get: (k, d) => st[k] ?? d, set: (k, v) => { st[k] = v; } }); c.learn(); let why = '';
+  const great = { time: 90, turns: 9, linked: 9, longest: 3, mult: 6, bestLine: 9000, pts: 12000, marks: 9.9, air: 2, fast: 20, tube: 2, done: { cutback: 1, roundhouse: 1, spin: 1, air: 2 } };
+  C.MISSIONS.forEach((m, i) => { if (c.next() !== m.id) why = why || m.id + ' did not open'; if (C.MISSIONS[i + 1] && c.open(C.MISSIONS[i + 1].id)) why = why || C.MISSIONS[i + 1].id + ' opened too early'; const r = c.begin(m.id); if (m.solo) c.live(r, { ...great, done: { jump: 3, flip: 1 } }, 'medium'); else for (let n = 0; n < (m.waves || 1); n++) c.rideEnd(r, great, 'medium'); if (!c.finished(m.id)) why = why || m.id + ' could not be finished'; });
+  say(!why, 'the campaign opens in order and can be finished (' + C.MISSIONS.length + ' missions)', why);
+  let s = T.blank(), odd = ''; const t = T.create(() => s, () => { s = T.tidy(JSON.parse(JSON.stringify(s))); });
+  for (let q = 0; q < 60 && !odd; q++) { for (let i = 0; i < 3; i++) t.wave((q * 7 + i * 3) % 10); const o = t.finish(); if (o.stopOver) { const sum = o.board.reduce((a, b) => a + b.pts, 0), want = 4410 * (o.stop + 1); if (sum !== want) odd = 'stop ' + o.stop + ' handed out ' + sum + ' points, not ' + want; } }
+  say(!odd && s.season > 3, 'the tour runs season after season', odd || 'it got stuck');
+} catch (e) { say(false, 'the campaign and the tour', e.stack.split('\n').slice(0, 3).join(' ')); }
 console.log(bad ? '\n' + bad + ' thing(s) broken. Do not approve this yet.' : '\nAll good.'); process.exit(bad ? 1 : 0);

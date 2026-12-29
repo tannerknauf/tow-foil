@@ -18,7 +18,9 @@ The people who own this game do not code. Do the technical work for them and exp
 - The arrow keys only ever drive the ski. The ski never drives itself.
 - Every board, wing, mast, tail and ski is good at something and pays for it somewhere else.
 - All three goals of a mission have to be done before the next mission opens.
-- The campaign earns shells, and shells buy gear. In Free Play everything is unlocked.
+- A heat is three waves and the best two count, out of 20, like the WSL. The table of wave scores is always at the top left.
+- After a fall he can pick the foiler up himself or press N for the next wave.
+- The campaign and the tour earn shells, and shells buy gear. In Free Play everything is unlocked.
 - No step offs: he gets into waves on the rope.
 - Real physics and real-looking water. Don't add things nobody asked for.
 
@@ -36,7 +38,10 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `mod/shore.js` | The beach and the sea floor |
 | `mod/tricks.js` | Names each trick and scores it, for the foil and for the ski |
 | `mod/campaign.js` `mod/tutorial.js` | Missions, shells, prices, saved progress, and the lessons |
-| `mod/lobby.js` `mod/scoreboard.js` | Campaign and Free Play boxes, trick book, and the score on screen |
+| `mod/lobby.js` `mod/scoreboard.js` | Campaign, Tour and Free Play boxes, today's challenge, and the wave scores and points on screen |
+| `mod/rivals.js` `mod/tour.js` | The seven other surfers, how a heat is scored, and the seasons of the tour |
+| `mod/field.js` `mod/podium.js` | A rival riding the wave in front, the look at him that opens a heat, and the crew on the dock after a title |
+| `mod/daily.js` `mod/trophies.js` `mod/honours.js` | Today's challenge, records and trophies, and the page that shows them |
 | `mod/quality.js` | Keeps the picture sharp and smooth |
 | `mod/spots.js` `mod/land.js` `mod/sky.js` | The three places |
 | `mod/hud.js` `mod/radar.js` `mod/screens.js` `mod/locker.js` `mod/riders.js` | Bars, map, menus, locker, and the page where you pick a rider |

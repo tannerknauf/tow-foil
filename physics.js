@@ -462,7 +462,7 @@
     const g = { wind: 1, pumpT: -1, offSide: 1, t: 0, mode: 'tow', up: false, hold: 1, pull: 0, stress: null, blend: 0, over: 0, rideT: 0, why: null, still: 0 };
     const K = W.k, x0 = 4 - (W.both ? 0 : 8), z0 = -215 * K;
     // start in the flat 48 m ahead of a wave, so it arrives soon after the foiler gets up
-    g.t = (z0 - ROPE - 1.6 - 48 * K + W.L * 6) / W.C; g.ski = newSki(x0, z0, 0, g.t); g.rider = newRider(x0, z0 - ROPE - 1.6, 0, g.t);
+    g.t = (z0 - ROPE - 1.6 - 48 * K + W.L * (6 + floor((o && o.wave || 0) * NW))) / W.C; g.ski = newSki(x0, z0, 0, g.t); g.rider = newRider(x0, z0 - ROPE - 1.6, 0, g.t);
     if (o && o.boat) {                                               // alongside the support boat, out the back and off to one side of the peak
       const q = !W.both || o.side < 0 ? -1 : 1, psi = -0.75 * q, fx = sin(psi), fz = cos(psi), x = 104 * K * q, z = -205 * K, n = ROPE + 1.5;
       g.t = W.L / W.C * floor((o.wave || 0) * NW) + 3;

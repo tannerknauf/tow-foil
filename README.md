@@ -6,6 +6,8 @@ A 3D tow-in foil surfing game that runs in a web browser. You drive the jet ski,
 
 **Controls:** arrow keys drive the ski. In the air, hold left or right to spin it, and tap and hold up or down to flip it; let go to straighten out. Space lets go of the rope, then pumps. One finger on the trackpad balances the foil. V changes the camera, P pauses.
 
+**What there is to do:** a campaign in three chapters, a tour against seven other surfers, a new challenge every day, 22 trophies, and Free Play with everything unlocked.
+
 ---
 
 You don't need to know how to code to work on this. There are two jobs.
