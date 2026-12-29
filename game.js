@@ -241,7 +241,7 @@
         screens.showDown('', false, 'You know every control. Next: ten tricks to find, and five missions that pay for new gear.', null, { head: 'Tutorial done', got: pay ? [`Shells earned<span>${F.scoreboard.SHELL}+${F.scoreboard.num(pay)}</span>`] : [], only: 'See the tricks', bare: true });
       }
     }
-    const f = tricks.facts(); board.update({ mode: g.mode, tricks, lesson: say, title: run ? run.m.name : '', goals: run ? run.m.goals.map((q, i) => { const n = fresher.find(z => z.i === i); return { text: q.text, ok: run.hit[i], now: q.now ? q.now(f, run) : '', fresh: n ? n.pay : 0 }; }) : null }, dt);
+    const f = tricks.facts(); board.update({ mode: g.mode, tricks, lesson: say, title: run ? run.m.name : '', goals: run ? run.m.goals.map((q, i) => { const n = fresher.find(z => z.i === i); return { text: q.text, ok: run.hit[i] || !!career.goals(run.id)[i], now: q.now ? q.now(f, run) : '', fresh: n ? n.pay : 0 }; }) : null }, dt);
     // A flipped ski is the end of the run, as it would be out there: he starts again at the boat.
     if (!ended && g.ski.flip && g.mode !== 'ride') { ended = { t: 0 }; g.ski.flip.keep = true; screens.cue(''); screens.hideDown(); ui.classList.remove('go'); }
     if (ended && (ended.t += dt) > 2.2 && !ended.shown) { ended.shown = true; input.unlock(); tricks.streak = 0; { const w = g.ski.flip && g.ski.flip.why, t = g.ski.flip && DOWN[g.ski.flip.tip]; screens.showDown(w || '', false, t || 'The run ends here. Take whitewater straight on and with speed, or go round the end of it.', null, { head: w ? '' : 'You flipped the ski', only: 'Back to the boat', home: campaign && !lesson }); } }
@@ -270,9 +270,10 @@
     if (o) {
       for (const q of all) got.push(`${q.text}${pay(q.pay)}`); for (const q of o.found) got.push(`First ${q.name.toLowerCase()}${pay(q.pay)}`); if (o.points) got.push(`${S.num(f.pts)} points${pay(o.points)}`);
       if (run && run.m.waves) got.unshift(`Wave ${run.waves.length} of ${run.m.waves}: best two add up to ${o.total.toFixed(1)}`);
-      if (run && all.some(q => q.main && q.first)) got.push('New tricks in the trick book');
+      if (run && all.some(q => q.whole)) got.push(run.id === 'heat' ? 'Campaign finished: every trick is open' : 'Next mission open, and new tricks in the trick book');
+      else if (run && all.some(q => q.first)) got.push(`${career.goals(run.id).filter(Boolean).length} of 3 goals done`);
     } else if (f.streak > 1) got.push(`${f.streak} good waves in a row: next one pays +${Math.round(100 * Math.min(5, f.streak) * 0.1)}%`);
-    const main = o && all.find(q => q.main); return { got, home: campaign && !lesson, head: main ? (main.first ? 'Mission complete' : 'Goal reached') : '' };
+    return { got, home: campaign && !lesson, head: o && all.some(q => q.whole) ? 'Mission complete' : o && all.some(q => q.first) ? 'Goal reached' : '' };
   }
 
   function update(dt) {

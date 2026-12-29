@@ -17,6 +17,7 @@ The people who own this game do not code. Do the technical work for them and exp
 - Difficulty affects the foiler, not the jet ski. The game opens on Medium.
 - The arrow keys only ever drive the ski. The ski never drives itself.
 - Every board, wing, mast, tail and ski is good at something and pays for it somewhere else.
+- All three goals of a mission have to be done before the next mission opens.
 - The campaign earns shells, and shells buy gear. In Free Play everything is unlocked.
 - No step offs: he gets into waves on the rope.
 - Real physics and real-looking water. Don't add things nobody asked for.

@@ -4,7 +4,7 @@
   const nd = typeof module !== 'undefined', G = nd ? require('../gear.js') : root.Foil.gear, T = nd ? require('./tricks.js') : root.Foil.tricks;
   const { max, min, round, floor } = Math, has = (o, k) => (o.done && o.done[k] || 0) > 0;
 
-  // Each mission: a spot, one goal that finishes it and two extras. ok(f, run): f is the ride so far (see tricks.js), run is this run's waves.
+  // Each mission: a spot and three goals. All three have to be done before the next mission opens. ok(f, run): f is the ride so far (see tricks.js), run is this run's waves.
   // now(f, run): progress to show, 0..1 or a short text
   const n0 = v => round(v).toLocaleString('en-US');
   const MISSIONS = [
@@ -87,7 +87,7 @@
 
     const M = id => MISSIONS.find(m => m.id === id);
     function goals(id) { return s.goals[id] || M(id).goals.map(() => 0); }
-    function finished(id) { return !!goals(id)[0]; }
+    function finished(id) { return goals(id).every(Boolean); }      // all three goals, however many runs it takes
     function open(id) { if (id === 'learn') return true; const i = MISSIONS.findIndex(m => m.id === id); return s.learned && (i === 0 || finished(MISSIONS[i - 1].id)); }      // one at a time, in order
     function next() { if (!s.learned) return 'learn'; const m = MISSIONS.find(m => !finished(m.id)); return m ? m.id : MISSIONS[MISSIONS.length - 1].id; }
     // the trick book: '' when the trick is open, otherwise the name of what has to be finished first
@@ -99,9 +99,9 @@
     const facts = f => ({ time: f.time || 0, turns: f.turns || 0, linked: f.linked || 0, longest: f.longest || 0, mult: f.mult || 1, bestLine: f.bestLine || 0, pts: f.pts || 0, air: f.air || 0, tube: f.tube || 0, done: f.done || {} });
     // Looks over the goals; pays for each one once a run. Returns the ones just reached.
     function check(run, f, level) {
-      const got = []; if (!run) return got; f = facts(f); const k = PAY[level] || 1, had = goals(run.id).slice();
+      const got = []; if (!run) return got; f = facts(f); const k = PAY[level] || 1, had = goals(run.id).slice(), was = finished(run.id);
       run.m.goals.forEach((g, i) => { if (run.hit[i] || !g.ok(f, run)) return; run.hit[i] = true; const first = !had[i], pay = earn(g.pay * k * (first ? 1 : AGAIN)); run.shells += pay; had[i] = 1; got.push({ i, text: g.text, pay, first, main: i === 0 }); });
-      if (got.length) { s.goals[run.id] = had; save(); } return got;
+      if (got.length) { s.goals[run.id] = had; got[got.length - 1].whole = !was && finished(run.id); save(); } return got;      // whole: that was the last goal, and the next mission opens
     }
     function live(run, f, level) { return run && !run.m.waves ? check(run, f, level) : run ? check(run, { ...f }, level) : []; }
     // A wave is over: pay for the points, any trick landed for the first time, and any goals it finished.
