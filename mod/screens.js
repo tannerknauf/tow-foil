@@ -35,6 +35,7 @@
     'Touched down and stuck': [0, '', 'The board dropped onto the water and dragged. Slide back a touch as soon as it starts to sink.'],
     'Caught by the whitewater': [0, '', 'Turn along the wave sooner, away from the white part.'],
     'Ran out of water at the beach': ['Rode it to the beach', '', 'All the way to the sand. Turn off the wave earlier to stay in deep water.'],
+    'Pulled out clean': [0, '', 'That is how to finish a wave. Do more on the next one before you go.'],
     'Rode it all the way': [0, '', 'That was the whole wave. Try a faster wing from the locker, or go again.'],
     'Ran out of speed': [0, 'Keep the rope tight.', 'Stay on the steep face. If the wave line drops below its mark, pump with Space and turn back to the wave.'],
   };
@@ -149,7 +150,7 @@
     // facts: [[number, what it is]] about the ride just finished
     // o: {head, got: [html lines], only: one button with these words and nothing else to choose, home: show the way back to the missions}
     function showDown(why, wasRide, tip, facts, o) {
-      o = o || {}; const got = $('down-got'); got.hidden = !(o.got && o.got.length); got.innerHTML = got.hidden ? '' : o.got.map(h => `<li>${h}</li>`).join(''); $('pickup').firstChild.textContent = o.only || 'Pick him up'; $('restart').hidden = !!(o.only || o.keep); $('down-next').hidden = !!(o.only || o.lesson); wait = o.only ? 700 : 250; kits[1].hidden = !!(o.bare || o.only); $('down-home').hidden = !o.home || !!o.last; $('down-home').textContent = o.home || '';
+      o = o || {}; const got = $('down-got'); got.hidden = !(o.got && o.got.length); got.innerHTML = got.hidden ? '' : o.got.map(h => `<li>${h}</li>`).join(''); $('pickup').firstChild.textContent = o.only || 'Pick him up'; $('restart').hidden = !!(o.only || o.keep); $('down-next').hidden = !!(o.only || o.lesson || o.heat); wait = o.only ? 700 : 250; kits[1].hidden = !!(o.bare || o.only); $('down-home').hidden = !o.home || !!o.last; $('down-home').textContent = o.home || '';
       const R = $('down-ride'); R.hidden = !(facts && facts.length); R.innerHTML = R.hidden ? '' : facts.map(f => `<div><dt>${f[1]}</dt><dd>${f[0]}</dd></div>`).join('');
       const d = describe(why, wasRide, tip);
       $('down-why').textContent = o.head || d.head; $('down-tip').textContent = d.tip;

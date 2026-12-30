@@ -68,9 +68,9 @@
     function tourPage() {
       if (!career.learned) return '<h2>Rookie Tour</h2><p>Eight surfers, three stops, one title. Finish the tutorial in the Campaign first, so you know what everything does.</p>';
       const T = career.tour, s = T.state, h = T.heat(), foes = h.foes.map(f => f.name), f = R.who(h.foes[R.hash(`${s.seed}${s.season}${s.stop}${s.round}`) % 3].id), last = s.last, name = T.tier.name;
-      const news = last && !s.stop && !s.round && !s.waves.length ? (last.champ === 'me' ? `You won last season. ` : `${R.who(last.champ).name} won last season; you came ${R.TH[last.rank].toLowerCase()}. `) + (last.tier < s.tier ? `Welcome to the ${name}.` : last.tier < 3 ? 'The top three go up, so that is the job.' : '') : '';
+      const news = last && !s.stop && !s.round && !s.clock ? (last.champ === 'me' ? `You won last season. ` : `${R.who(last.champ).name} won last season; you came ${R.TH[last.rank].toLowerCase()}. `) + (last.tier < s.tier ? `Welcome to the ${name}.` : last.tier < 3 ? 'The top three go up, so that is the job.' : '') : '';
       return `<h2>${name}</h2>${news ? `<p>${news}</p>` : ''}<div class="lob-stops">${F.tour.STOPS.map((p, i) => `<span class="${i === s.stop ? 'lob-on' : ''}"><b>${place(p)}</b>${s.places[i] ? R.TH[s.places[i]] : i === s.stop ? h.name : i > s.stop ? 'To come' : ''}</span>`).join('')}</div>
-<p class="lob-foes">${s.waves.length ? `Heat under way. ${R.story(h)}` : `Against ${foes[0]}, ${foes[1]} and ${foes[2]}. ${h.through > 1 ? 'The top two reach the final.' : 'Winner takes the stop.'}`} ${f.name}: \u201c${R.say(f.id, 'before', '' + s.seed + s.season + s.stop + s.round)}\u201d</p>
+<p class="lob-foes">${s.clock ? `Heat under way, ${Math.floor((h.len - h.time) / 60)}:${String(Math.floor((h.len - h.time) % 60)).padStart(2, '0')} left. ${R.story(h)}` : `Against ${foes[0]}, ${foes[1]} and ${foes[2]}. ${h.through > 1 ? 'The top two reach the final.' : 'Winner takes the stop.'}`} ${f.name}: \u201c${R.say(f.id, 'before', '' + s.seed + s.season + s.stop + s.round)}\u201d</p>
 <ol class="lob-rank" aria-label="Season ${s.season} standings">${T.board().map(r => `<li class="${r.me ? 'lob-me' : ''}"><span>${r.place}</span><span>${r.name}</span><span>${num(r.pts)}</span></li>`).join('')}</ol><p>${s.tier < 3 ? 'Finish the season in the top three to move up.' : 'The top of the sport. Win it, then defend it.'}</p>`;
     }
     function render() {
@@ -79,7 +79,7 @@
       if (free) { const a = !!cb.solo(); for (const b of who.querySelectorAll('button')) b.setAttribute('aria-checked', String(!!b.dataset.w === a)); const p = who.querySelector('p'); p.hidden = !a; p.textContent = host.classList.contains('touch') ? 'Hold Less gas as you leave a wave to flip it.' : 'Hold Down as you leave a wave to flip it.'; }
       fill(purse, SHELL + num(career.shells)); purse.setAttribute('aria-label', num(career.shells) + ' shells');
       { const d = career.daily(); day.hidden = !career.learned; day.disabled = d.done; fill(day, d.done ? `<b>Today</b><i>Done${d.streak > 1 ? `, ${d.streak} days in a row` : ''}. A new challenge tomorrow</i>` : `<b>Today</b><i>${d.text}, ${place(d.spot)}</i><u>${SHELL}${num(d.pay)}</u>`); }
-      go.textContent = free ? 'Ready' : !camp ? career.learned ? career.tour.state.waves.length ? 'Carry on' : 'Start heat' : 'Learn to ride' : at === 'learn' ? 'Start lesson' : about(at).heat ? 'Start heat' : 'Start mission';
+      go.textContent = free ? 'Ready' : !camp ? career.learned ? career.tour.state.clock ? 'Carry on' : 'Start heat' : 'Learn to ride' : at === 'learn' ? 'Start lesson' : about(at).heat ? 'Start heat' : 'Start mission';
       if (camp) { fill(chaps, C.CHAPTERS.map(c => { const ids = inside(c.id), open = career.open(ids[0]), n = ids.filter(over).length; return `<button type="button" role="tab" data-own data-id="${c.id}" aria-selected="${c.id === chap}" aria-disabled="${!open}">${c.name}<small>${!open ? 'Locked' : n + ' of ' + ids.length}</small></button>`; }).join('')); fill(list, inside(chap).map(mission).join('')); }
       else if (!free) fill(tour, tourPage());
     }

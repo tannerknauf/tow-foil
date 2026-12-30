@@ -46,7 +46,7 @@
   const showBest = () => { for (const id of F.spots.IDS) { const b = record(id); screens.best(id, b ? 'Your longest ride: ' + clock(b) : ''); } };
   function rideFacts() {
     if (!g.wasRide || !(g.rideT > 3)) return null;
-    const old = record(P.W.id), far = (g.far || 0) * 3.281, Z = result && result.f, f = [...(Z ? [[F.scoreboard.num(Z.pts), 'points' + (Z.plus ? ', streak +' + Math.round(Z.plus * 100) + '%' : '')], [Z.marks.toFixed(1), 'wave score'], ...(Z.best ? [[Z.best.name, 'best move, ' + F.scoreboard.num(Z.best.pts)]] : [])] : []), [clock(g.rideT), 'ride'], ...(Z ? [] : [[far > 2640 ? (far / 5280).toFixed(1) + ' mi' : Math.round(far / 10) * 10 + ' ft', 'distance']]), [Math.round((g.fast || 0) * P.MPH) + ' mph', 'top speed']];
+    const old = record(P.W.id), far = (g.far || 0) * 3.281, Z = result && result.f, f = [...(Z ? [[F.scoreboard.num(Z.pts), 'points' + (Z.plus ? ', streak +' + Math.round(Z.plus * 100) + '%' : '')], [Z.marks.toFixed(1), 'wave score, ' + F.judge.word(Z.marks)], ...(Z.best ? [[Z.best.name, 'best move, ' + F.scoreboard.num(Z.best.pts)]] : [])] : []), [clock(g.rideT), 'ride'], ...(Z ? [] : [[far > 2640 ? (far / 5280).toFixed(1) + ' mi' : Math.round(far / 10) * 10 + ' ft', 'distance']]), [Math.round((g.fast || 0) * P.MPH) + ' mph', 'top speed']];
     if (g.tubeBest > 0.7) f.push([g.tubeBest.toFixed(1) + ' s', 'in the barrel']);
     if (g.rideT > old + 0.5) { store.set('best.' + P.W.id, g.rideT.toFixed(1)); showBest(); if (old) f.push(['Longest yet', 'last best ' + clock(old)]); } else if (!Z) f.push([clock(old), 'your longest here']);
     return f;
@@ -152,14 +152,15 @@
   // The light at this spot: golden for a final, otherwise what he picked in the settings
   function lightUp(v) { if (F.spots.light !== v) { F.spots.light = v; E.setSpot(); useKit(kit); } }
   // Leaving in the middle of a wave in a heat: it is scored as it stands
-  function leaveWave() { if (run && run.heat && g.mode === 'ride' && !R.over(run.heat)) { const f = tricks.facts(); career.rideEnd(run, { ...f, marks: F.tricks.marks(f.pts) }, level); } }
+  function leaveWave() { if (run && run.heat && g.mode === 'ride' && !R.over(run.heat)) career.rideEnd(run, { ...tricks.facts(), marks: tricks.judged('fell').score }, level); if (run && run.id === 'tour' && !run.end) career.tour.clock(run.heat.time); }
   // keep: the same run goes on from the boat, as it does in a heat
   function fresh(keep) {
     field.reset();
     setPaused(false); ended = after = result = null; fresher = []; spun = false; tricks.reset(); board.reset(); if (!keep || !run) { run = deal(); sheet = []; }
-    endShow(); if (playing) lightUp(run && (run.m.light || run.id === 'tour' && run.heat.through === 1) ? 'gold' : opt.light); if (run && run.heat && !run.waves.length) audio.event('horn', 1); const look = !keep && run && run.heat && !run.waves.length;
-    g = P.newGame(level, playing || !g ? { boat: true, side: Math.random() < 0.5 ? -1 : 1, wave: Math.random(), solo: alone() } : undefined); acc = 0; pumpReq = false; ui.classList.remove('go'); ui.classList.add('towing'); tumble = driver = null; lift = null; screens.cue(''); screens.marks([]); lastMode = 'tow'; releaseReq = false; g.look = 0;
+    endShow(); if (playing) lightUp(run && (run.m.light || run.id === 'tour' && run.heat.through === 1) ? 'gold' : opt.light); const look = !keep && run && run.heat && !run.heat.time;
+    g = P.newGame(level, playing || !g ? { boat: true, side: Math.random() < 0.5 ? -1 : 1, wave: Math.random(), solo: alone() } : undefined); acc = 0; pumpReq = false; ui.classList.remove('go'); ui.classList.add('towing'); tumble = driver = null; lift = null; screens.cue(''); screens.marks([]); lastMode = 'tow'; releaseReq = false; g.look = 0; carded = false;
     wake.reset(); coach.reset && coach.reset(); dots.clear(); cam.reset(g); screens.hideDown();
+    if (!keep && run && run.heat) onRope();                          // a heat starts with him up behind the ski and a wave on the way
     if (look) { const f = field.show(g, run.heat), q = R.who(f.id); show = { pos: null }; document.body.classList.add('is-tv'); tv.open({ over: `${run.m.name}, ${F.spots.LOOKS[P.W.id].name}`, name: q.name, line: `${q.from}. ${q.line}` }); showBars(); }
   }
   // A heat opens with a rival on the first wave, seen from the water
@@ -168,7 +169,7 @@
     const o = field.rider.r, d = show.d || (show.d = Math.sign(o.x - P.OFF[P.waveId(o.z, g.t)]) || -1), far = Math.max(1, 1.25 / (canvas.clientWidth / canvas.clientHeight)), p = [o.x + d * 9.5 * far, 0, o.z + 11 * far], a = show.pos, m = a ? Math.min(1, dt * 2.6) : 1; show.pos = a ? a.map((v, i) => v + (p[i] - v) * m) : p;
     const y = Math.max(P.height(show.pos[0], show.pos[2], g.t) + 1.5, o.y + 0.5); show.y = show.y === undefined ? y : show.y + (y - show.y) * Math.min(1, dt * 4);
   }
-  function endShow() { if (!show) return; show = null; document.body.classList.remove('is-tv'); tv.close(); field.finish(); cam.reset(g); showBars(); canvas.focus({ preventScroll: true }); }
+  function endShow() { if (!show) return; show = null; if (playing && run && run.heat && !run.heat.time) audio.event('horn', 1); document.body.classList.remove('is-tv'); tv.close(); field.finish(); cam.reset(g); showBars(); canvas.focus({ preventScroll: true }); }
   function play() {
     if (playing) return;
     if (campaign && !today && (lobby.mode === 'tour' ? !career.learned : lobby.mission === 'learn')) { wantLevel = level; setMode('easy'); lesson = F.tutorial.create(); }
@@ -178,7 +179,7 @@
   function goHome() {
     if (!playing || inLocker) return;
     endShow();
-    if (!after) { leaveWave(); if (run && run.id === 'tour' && R.over(run.heat) && !run.end) career.tourEnd(level); }
+    if (!after) { leaveWave(); if (run && run.id === 'tour' && R.late(run.heat) && !run.end) { run.end = career.tourEnd(level); } }
     const book = after === 'book', back = today; today = false; playing = false; ended = after = run = null; if (lesson) { lesson = null; setMode(wantLevel || 'medium'); } setPaused(false); input.unlock(); releaseReq = pumpReq = false; document.body.classList.remove('playing'); ui.classList.remove('go', 'towing');
     lightUp(opt.light); tumble = driver = null; lift = null; screens.cue(''); g = P.newGame(level); homeStart(); wake.reset(); dots.clear(); screens.hideDown(); screens.showStart(); hud.setVisible(false); radar.setVisible(false); audio.event('up'); canvas.focus({ preventScroll: true });
     if (back) setGame(lobby.mode); else if (campaign) { lobby.mission = career.next(); toSpot(lobby.spot); } lobby.show(true); board.setVisible(false); if (book) openPage(locker, 'book');
@@ -189,20 +190,27 @@
   function rescue() {
     if (after === 'again') { after = null; return restart(true); } if (after) return goHome(); if (ended) return restart();      // the ski went over: back to the boat
     if (!playing || paused || g.mode !== 'down' || !P.startRescue(g)) return;
-    screens.hideDown(); lift = null; late = 0; sledPsi = null; if (g.moved) { wake.reset(); g.moved = false; } cam.reset2(); audio.event('up'); canvas.focus({ preventScroll: true });
+    screens.hideDown(); if (!tumble) { sitDown(); } carded = false; lift = null; late = 0; sledPsi = null; if (g.moved) { wake.reset(); g.moved = false; } cam.reset2(); audio.event('up'); canvas.focus({ preventScroll: true });
   }
+  // After a clean pull-out he is still stood on the board; he steps off it into the water, so there is somebody to pick up
+  function sitDown() { const r = g.rider; tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.start({ x: r.x, y: r.y, z: r.z, psi: r.psi, th: 0, ph: 0.12, vx: r.vx * 0.5, vy: 0.2, vz: r.vz * 0.5, stand: 0.7 }, 'Ran out of speed'); tumT = 1; pinnedBy = -1; g.held = false; }
   // Straight to the next wave: he is back on the rope and flying, with a wave coming up behind. The long way round is still there for whoever likes it.
+  // Not in a heat: there the ride back is part of the clock, the same for everybody.
   function skipOut() {
-    if (!playing || paused || inLocker || lesson || ended || after || show || alone() || g.mode === 'ride' || g.mode === 'down' && !(tumble && tumble.shown)) return;
+    if (!playing || paused || inLocker || lesson || ended || after || show || alone() || run && run.heat || g.mode === 'ride' || g.mode === 'down' && !carded) return;
     if (g.mode === 'tow' && P.parts(g.rider.x, g.rider.z, g.t).zp > -215 * P.W.k && g.up) return;      // he is already lining one up
+    onRope(); audio.event('up'); canvas.focus({ preventScroll: true });
+  }
+  let carded = false, free = 0;
+  function onRope() {
     let n = null; for (let tries = 0; tries < 4; tries++) {
       n = P.newGame(level, { wave: Math.random() }); const drive = F.auto.create({ side: P.W.both && Math.random() < 0.5 ? 1 : -1 }), c = {}; let up = 0; for (let i = 0; i < 240 * 16 && up < 0.8 && n.mode === 'tow'; i++) { drive(n, c, DT); P.stepGame(n, DT, c); if (n.up) up += DT; } if (n.mode === 'tow' && n.up) break;
     }
     n.runs = (g.runs || 1) + 1; g = n; acc = 0; releaseReq = pumpReq = false; tumble = driver = lift = null; sledPsi = null; pinnedBy = -1; wasUp = true; lastMode = 'tow'; ui.classList.remove('go'); ui.classList.add('towing');
-    wake.reset(); dots.clear(); coach.reset && coach.reset(); cam.reset(g); screens.cue(''); screens.hideDown(); showBars(); audio.event('up'); canvas.focus({ preventScroll: true });
+    wake.reset(); dots.clear(); coach.reset && coach.reset(); cam.reset(g); screens.cue(''); screens.hideDown(); carded = false; showBars();
   }
   // In a heat, back to the boat is not a new heat
-  function restart(anew) { if (!playing) return play(); if (after && anew !== true) return goHome(); if (anew !== true) leaveWave(); if (run && run.heat && run.id === 'tour' && R.over(run.heat) && anew !== true) return goHome(); fresh(anew !== true && !!(run && run.heat && !R.over(run.heat))); canvas.focus({ preventScroll: true }); }
+  function restart(anew) { if (!playing) return play(); if (after && anew !== true) return goHome(); if (anew !== true) leaveWave(); if (run && run.heat && R.late(run.heat) && anew !== true) return goHome(); fresh(anew !== true && !!(run && run.heat && !R.over(run.heat))); canvas.focus({ preventScroll: true }); }
 
   /* ---- homepage: waiting on the rope in the channel, on the inside, watching what comes through. Drag to look around ---- */
   let turn = 0, turnTo = 0, homeT = 0, drag = null; const hg = { mode: 'tow', on: true, t: 0, look: 1, pull: 0 };
@@ -262,9 +270,9 @@
       board.event(e);
       if (e.type === 'trick') audio.event('trick', e.mult); else if (e.type === 'bank' && e.n > 1) audio.event('bank');
       else if (e.type === 'end') { result = { f: e.final, o: null }; if (!lesson) {
-        sheet.push(e.final.marks); const h = run && run.heat, last = h && h.waves.length === h.n - 1, was = last ? R.place(h) : 0;
+        sheet.push(e.final.marks); const h = run && run.heat, was = h ? R.place(h) : 0;
         if (campaign) { result.o = career.rideEnd(run, e.final, level); result.all = [...(run ? run.paid || [] : []), ...result.o.got]; if (run) run.paid = []; goalHit(result.o.got); }
-        result.cups = career.tally(e.final, P.W.id, last && { total: R.two(h.waves), won: R.place(h) === 1, late: was > 1 && R.place(h) === 1 }); heatOver();
+        result.cups = career.tally(e.final, P.W.id); if (h) { h.late = was > 1 && R.place(h) === 1 && h.len - h.time < 40; if (run.id === 'tour') career.tour.clock(h.time); if (R.late(h)) { const d = heatOver(); goalHit(d.got); result.all.push(...d.got); result.cups.push(...d.cups); } }
       } }
     }
     tricks.events.length = 0;
@@ -277,11 +285,17 @@
         screens.showDown('', false, 'You know every control. Next: ten tricks to find, and five missions that pay for new gear.', null, { head: 'Tutorial done', got: pay ? [`Shells earned<span>${F.scoreboard.SHELL}+${F.scoreboard.num(pay)}</span>`] : [], only: 'See the tricks', bare: true });
       }
     }
-    if (field.update(g, run && run.heat || null, dt)) audio.event('bank'); if (show) { if (field.rider) { tv.score(field.rider.score); filming(dt); } else endShow(); }
-    const f = { ...tricks.facts(), fast: g.fast || 0 }, of = run && run.m.waves || 0; board.update({ mode: g.mode, tricks, waves: lesson ? null : { list: of ? run.waves : sheet, live: g.mode === 'ride' ? F.tricks.marks(tricks.ride) : null, of, heat: run && run.heat }, lesson: say, title: run ? run.m.name : '', goals: goalList(f) }, dt);
+    if (field.update(g, run && run.heat || null, dt)) audio.event('bank');
+    // The clock runs while he tows, rides and goes back out. It waits while a card is up.
+    const H = run && run.heat; if (H && !show && !H.done && !after && !(ended && ended.shown) && (g.mode !== 'down' || !carded)) {
+      const was = Math.ceil(H.len - H.time), e = R.tick(H, dt), left = Math.ceil(H.len - H.time); if (left !== was && left > 0 && left <= 10) audio.event('tick'); if (e === 'in') audio.event('bank');
+      if (e === 'end') { audio.event('horn', 1); if (g.mode !== 'ride' && !ended) { const d = heatOver(); goalHit(d.got); result = { f: null, all: [...(run.paid || []), ...d.got], cups: d.cups }; run.paid = []; ended = { t: 0, horn: true }; screens.cue(''); ui.classList.remove('go'); } }
+    }
+    if (show) { if (field.rider) { tv.score(field.rider.score); filming(dt); } else endShow(); }
+    const f = { ...tricks.facts(), fast: g.fast || 0 }; free = g.mode === 'ride' && g.free ? free + dt : 0; board.update({ mode: g.mode, tricks, exit: { out: g.mode === 'ride' && g.out || 0, free }, waves: lesson ? null : { list: H ? run.waves : sheet, live: g.mode === 'ride' && tricks.on ? tricks.judged('clean').clean : null, heat: H }, lesson: say, title: run ? run.m.name : '', goals: goalList(f) }, dt);
     // A flipped ski is the end of the run, as it would be out there: he starts again at the boat.
-    if (!ended && !after && g.ski.flip && g.mode !== 'ride') { ended = { t: 0 }; if (run && run.heat && !R.over(run.heat)) { const got = career.lose(run, level); goalHit(got); result = { f: null, all: [...(run.paid || []), ...got], cups: [] }; run.paid = []; ended.lost = true; heatOver(); } g.ski.flip.keep = true; screens.cue(''); screens.hideDown(); ui.classList.remove('go'); }
-    if (ended && (ended.t += dt) > 2.2 && !ended.shown) { ended.shown = true; input.unlock(); tricks.streak = 0; if (ended.lost && R.over(run.heat)) { const c = card(); screens.showDown('', false, c.tip, null, c); } else { const w = g.ski.flip && g.ski.flip.why, t = g.ski.flip && DOWN[g.ski.flip.tip]; screens.showDown(ended.lost ? '' : w || '', false, ended.lost ? 'That wave scores nothing, but the heat goes on. ' + R.story(run.heat) : t || 'The run ends here. Take whitewater straight on and with speed, or go round the end of it.', null, { head: w && !ended.lost ? '' : 'You flipped the ski', only: 'Back to the boat', home: homeWord() }); } }
+    if (!ended && !after && g.ski.flip && g.mode !== 'ride') { ended = { t: 0 }; g.ski.flip.keep = true; screens.cue(''); screens.hideDown(); ui.classList.remove('go'); }
+    if (ended && (ended.t += dt) > (ended.horn ? 1.3 : 2.2) && !ended.shown) { ended.shown = true; input.unlock(); tricks.streak = 0; if (run && run.heat && !run.end && R.late(run.heat) && !R.over(run.heat)) { const d = heatOver(); result = { f: null, all: d.got, cups: d.cups }; } if (run && run.heat && R.over(run.heat)) { const c = card(); screens.showDown('', false, c.tip, null, c); } else { const w = g.ski.flip && g.ski.flip.why, t = g.ski.flip && DOWN[g.ski.flip.tip]; screens.showDown(run && run.heat ? '' : w || '', false, run && run.heat ? 'Back to the boat for a new one. The clock starts again when you do. ' + R.story(run.heat) : t || 'The run ends here. Take whitewater straight on and with speed, or go round the end of it.', null, { head: w && !(run && run.heat) ? '' : 'You flipped the ski', only: 'Back to the boat', home: homeWord() }); } }
   }
   // Just the ski: the same points and lines, and the run lasts until it goes over.
   const DOWN = {      // what went wrong with the flip
@@ -295,23 +309,25 @@
       board.event(e); if (e.type === 'trick') { audio.event('trick', e.mult); for (const c of career.jet(e.id)) { cups.push(c); audio.event('goal'); board.event({ type: 'cup', name: c.name, pay: c.pay }); } } else if (e.type === 'bank' && e.n > 1) audio.event('bank'); else if (e.type === 'over') result = { f: e.final };
     }
     tricks.events.length = 0; const jf = tricks.facts();
-    if (run && !ended) { const got = career.live(run, jf, level); for (const q of got) { fresher.push({ i: q.i, pay: q.pay, t: 4 }); audio.event('goal'); if (q.whole) run.whole = 0.001; } run.paid = [...(run.paid || []), ...got]; if (run.whole && !(g.ski.fly && g.ski.fly.on)) run.whole += dt; }
+    if (run && !ended) { const got = career.live(run, jf, level); for (const q of got) { fresher.push({ i: q.i, pay: q.pay, t: 4 }); audio.event('goal'); } if (got.length && !run.whole && run.hit.every(Boolean) || got.some(q => q.whole)) run.whole = 0.001; run.paid = [...(run.paid || []), ...got]; if (run.whole && !(g.ski.fly && g.ski.fly.on)) run.whole += dt; }
     for (const q of fresher) q.t -= dt; fresher = fresher.filter(q => q.t > 0);
     board.update({ mode: 'solo', tricks, waves: null, lesson: null, title: run ? run.m.name : '', goals: goalList(jf) }, dt);
-    if (run && run.whole > 2.6 && !ended) { after = 'home'; ended = { t: 0, shown: true }; result = { f: { pts: Math.round(tricks.ride / 10) * 10 }, o: null, all: run.paid, cups }; cups = []; input.unlock(); const c = card(); screens.showDown('', false, c.tip, null, c); } const k = g.ski; g.fast = Math.max(g.fast || 0, k.V);
+    // every goal done: say so, whether he is still riding or has just gone over
+    if (run && run.whole && !(ended && ended.shown) && (ended ? ended.t > 1.6 : run.whole > 2.6)) { after = 'home'; ended = { t: 0, shown: true }; if (!run.paid.some(q => q.whole)) run.paid = run.paid.map((q, i) => i === run.paid.length - 1 ? { ...q, whole: true } : q); result = { f: { pts: Math.round(tricks.ride / 10) * 10 }, o: null, all: run.paid, cups }; cups = []; input.unlock(); const c = card(); screens.showDown('', false, c.tip, null, c); } const k = g.ski; g.fast = Math.max(g.fast || 0, k.V);
     const up = !!(k.fly && k.fly.on); if (up !== spun) { spun = up; if (spun) audio.event('jump'); }
     if (!ended && k.flip) { ended = { t: 0, why: k.flip.why, tip: k.flip.tip }; k.flip.keep = true; }
     if (ended && (ended.t += dt) > 2 && !ended.shown) {
       ended.shown = true; const f = result ? result.f : null, N = F.scoreboard.num; result = null; const old = +store.get('jet', 0) || 0, facts = f ? [[N(f.pts), 'points'], ...(f.best ? [[f.best.name, 'best trick, ' + N(f.best.pts)]] : []), ...(f.air ? [[f.air.toFixed(1) + ' s', 'longest in the air']] : []), [Math.round(f.fast * P.MPH) + ' mph', 'top speed']] : null;
       if (f && f.pts > old) { store.set('jet', f.pts); if (old) facts.push(['Your best', 'last best ' + N(old)]); }
       const his = ended.why || ''; let tip = DOWN[ended.tip] || 'Take whitewater straight on and with speed, or go round the end of it.'; if (ui.classList.contains('touch')) tip = tip.replace(/the arrow/g, 'the button');
+      const left = run && run.id !== 'daily' ? run.m.goals.filter((q, i) => !career.goals(run.id)[i]) : [], n = run && run.m.goals.length; if (left.length) tip = `${n - left.length} of ${n} goals done. Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}. ` + tip;
       const got = [...(run && run.paid || []).map(q => `${q.text}${pays(q.pay)}`), ...cups.map(cupLine)]; if (run) run.paid = []; cups = []; screens.showDown(his, false, tip, facts, { head: his ? '' : 'You flipped the ski', only: 'Back to the boat', got, home: homeWord() });
     }
   }
   let spun = false;
   const pays = v => `<span>${F.scoreboard.SHELL}+${F.scoreboard.num(v)}</span>`, cupLine = c => `Trophy: ${c.name}${pays(c.pay)}`, homeWord = () => !campaign || lesson ? '' : today ? 'Lobby' : lobby.mode === 'tour' ? 'Tour' : 'Missions';
-  // The last wave of a heat is in: the hooter goes, and the tour moves on
-  function heatOver() { if (!run || !run.heat || !R.over(run.heat)) return; audio.event('horn', 2); if (run.id === 'tour') run.end = career.tourEnd(level); }
+  // The clock is up and the last wave is in: every score counts now, and the tour moves on
+  function heatOver() { const h = R.settle(run.heat), d = career.heatDone(run, { total: R.two(h.waves), won: R.place(h) === 1, late: !!h.late && R.place(h) === 1 }, level); if (run.id === 'tour') run.end = career.tourEnd(level); return d; }
   // How a heat came out: the headline, what it paid, what someone had to say about it, and where to go next
   function heatCard(got) {
     const h = run.heat, t = R.table(h), me = t.find(r => r.me), e = run.end, foe = me.place === 1 ? t[1] : t[0], quote = `${foe.name}: \u201c${R.say(foe.id, me.place === 1 ? 'lost' : 'won', run.id + h.waves.join())}\u201d`, th = R.TH[me.place];
@@ -331,8 +347,9 @@
     if (o) { for (const q of o.found) got.push(`First ${q.name.toLowerCase()}${pays(q.pay)}`); if (o.points) got.push(`${S.num(f.pts)} points${pays(o.points)}`); }
     else if (f && f.streak > 1) got.push(`${f.streak} good waves in a row: next one pays +${Math.round(100 * Math.min(5, f.streak) * 0.1)}%`);
     if (run && run.id !== 'daily' && first && !whole) got.push(`${career.goals(run.id).filter(Boolean).length} of 3 goals done`);
-    let c = over ? heatCard(got) : { got, home: homeWord(), lesson: !!lesson, head: first && !whole ? 'Goal reached' : '' }; if (run && run.heat && !over) { c.tip = R.story(run.heat); c.keep = true; }
-    else if (run && !over && !whole && run.id !== 'daily' && ['Rode it all the way', 'Ran out of water at the beach'].includes(g.why)) { const left = run.m.goals.filter((q, i) => !career.goals(run.id)[i]); if (left.length) c.tip = `Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}.`; }
+    let c = over ? heatCard(got) : { got, home: homeWord(), lesson: !!lesson, head: first && !whole ? 'Goal reached' : '' }; const J = f && f.judge, why = !J ? '' : f.how === 'fell' && J.clean - f.marks >= 0.8 ? `Pulled out clean, that was a ${J.clean.toFixed(1)}. A fall never scores more than ${F.judge.FALL}.` : f.how === 'sank' && J.clean - f.marks >= 0.8 ? `You sank before it was finished. Pulled out clean, that was a ${J.clean.toFixed(1)}.` : f.how === 'clean' && f.marks < 8 ? F.judge.HINT[J.low] : '';
+    if (run && run.heat && !over) { c.tip = (why ? why + ' ' : '') + R.story(run.heat); c.keep = c.heat = true; } else if (why && !lesson && !over && !whole) c.tip = why;
+    else if (run && !over && !whole && run.id !== 'daily' && [P.CLEAN, 'Rode it all the way', 'Ran out of water at the beach'].includes(g.why)) { const left = run.m.goals.filter((q, i) => !career.goals(run.id)[i]); if (left.length) c.tip = `Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}.`; }
     if (whole) {
       const id = run.id; after = 'home'; c.last = true; if (id === 'daily') { const d = career.daily(); return { ...c, head: 'Challenge done', tip: d.streak > 1 ? `That is ${d.streak} days in a row. A new one tomorrow, and it pays more.` : 'A new one tomorrow. Do it two days in a row and it pays more.', only: 'Back to the lobby' }; }
       if (id !== 'heat') { const C = F.campaign, n = C.MISSIONS[C.MISSIONS.findIndex(m => m.id === id) + 1], ch = n.ch !== run.m.ch && C.CHAPTERS.find(q => q.id === n.ch).name; got.push((ch ? ch + ' is open' : 'Next mission open') + (C.BOOK[id] ? ', and new tricks in the trick book' : '')); } c = { ...c, head: 'Mission complete', tip: F.campaign.AFTER[id], ...(id === 'heat' && (glory = { title: 'You did it', line: 'From a borrowed boat to the cliff at Nazar\u00e9. Dane is saving you a seat at breakfast.', button: 'Back to the lobby' }), {}), only: id === 'heat' ? 'Finish' : 'Next mission' };
@@ -356,7 +373,8 @@
     if (!!g.rider.air !== flying) { flying = !!g.rider.air; if (flying) audio.event('jump'); else if (g.rider.land) { audio.event('land'); kick = 0.12; kickT = 0; } }
     if (g.mode !== lastMode) {
       if (g.mode === 'ride') { audio.event('release'); }
-      if (g.mode === 'down') {
+      if (g.mode === 'down' && g.why === P.CLEAN) { tumble = null; tumT = 0; g.held = false; audio.event('goal'); }
+      else if (g.mode === 'down') {
         tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.start(g.rider, g.why); tumT = 0; pinnedBy = -1; g.held = false; audio.event('splash');
         kick = Math.min(0.3, 0.02 * g.rider.V); kickT = 0;
       }
@@ -379,11 +397,14 @@
       const go = g.canDrop, inside = g.phase === 'carry' && !go && !g.dropping;
       screens.cue(g.dropping || ended || lesson && !(go) ? '' : g.phase === 'fetch' && g.held ? 'Held under. He will come up soon' : g.phase === 'fetch' ? (Math.hypot(g.rider.x - g.ski.x, g.rider.z - g.ski.z) > 16 ? 'Drive to him' : 'Pull up beside him, slowly') : go ? 'Drop him in' : late > 0 ? 'Not in here. Get out past the break first' : 'Take him out past the break', go ? 'Space' : ''); if (go !== ui.classList.contains('go')) { ui.classList.toggle('go', go); if (go) audio.event('up'); }
     }
+    if (!tumble && g.mode === 'down') tumT += dt;
     if (tumble) {
       tumT += dt; tumble.step(dt, g.t, P.height, P.foam); { const h = tumble.pose().head, over = h[2] - P.shoreZ(h[0]) + 14; if (over > 0) { tumble.tug(0, -over); h[2] -= over; } g.swim = [h[0], h[2]]; const w = P.parts(h[0], h[2], g.t);
         if (!tumble.held && P.foamOf(w, w.s) > 0.3 && w.id !== pinnedBy && tumT > 0.15) { pinnedBy = w.id; tumble.hold(P.pinned(w.H)); } g.held = tumble.held; }      // a broken wave on top of him holds him down, once each
       for (const e of tumble.events) dots.burst(e.x, e.y, e.z, e.power, 0, 1, 0); tumble.events.length = 0;
-      if (playing && !ended && tumT > 0.9 && !tumble.shown && g.mode === 'down') { tumble.shown = true; 
+    }
+    {
+      if (playing && !ended && tumT > (g.why === P.CLEAN ? 1.3 : 0.9) && !carded && g.mode === 'down') { carded = true; 
         if (g.wasRide) shortRides = g.rideT < 9 ? shortRides + 1 : 0;
         const nudge = level !== 'easy' && shortRides >= 3; if (nudge) shortRides = 0;
         const facts = rideFacts(), c = card(); if (c.only) input.unlock(); screens.showDown(g.why, g.wasRide, c.tip || (nudge ? (level === 'hard' ? 'Medium' : 'Easy') + ', in settings, does more of the balancing while you get the feel.' : undefined), c.facts || facts, c);

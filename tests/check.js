@@ -34,12 +34,17 @@ try {                                                               // tricks: w
   }
 } catch (e) { say(false, 'tricks on the ski', e.stack.split('\n').slice(0, 3).join(' ')); }
 try {                                                               // the campaign opens one mission at a time and can be finished; a tour season always adds up
-  const C = require('../mod/campaign.js'), T = require('../mod/tour.js'), st = {}, c = C.create({ get: (k, d) => st[k] ?? d, set: (k, v) => { st[k] = v; } }); c.learn(); let why = '';
-  const great = { time: 90, turns: 9, linked: 9, longest: 3, mult: 6, bestLine: 9000, pts: 12000, marks: 9.9, air: 2, fast: 20, tube: 2, done: { cutback: 1, roundhouse: 1, spin: 1, air: 2 } };
-  C.MISSIONS.forEach((m, i) => { if (c.next() !== m.id) why = why || m.id + ' did not open'; if (C.MISSIONS[i + 1] && c.open(C.MISSIONS[i + 1].id)) why = why || C.MISSIONS[i + 1].id + ' opened too early'; const r = c.begin(m.id); if (m.solo) c.live(r, { ...great, done: { jump: 3, flip: 1 } }, 'medium'); else for (let n = 0; n < (m.waves || 1); n++) c.rideEnd(r, great, 'medium'); if (!c.finished(m.id)) why = why || m.id + ' could not be finished'; });
+  const C = require('../mod/campaign.js'), R = require('../mod/rivals.js'), T = require('../mod/tour.js'), st = {}, c = C.create({ get: (k, d) => st[k] ?? d, set: (k, v) => { st[k] = v; } }); c.learn(); let why = '';
+  const great = { time: 90, turns: 9, linked: 9, longest: 3, mult: 6, bestLine: 9000, pts: 12000, marks: 9.9, air: 2, fast: 20, tube: 2, how: 'clean', done: { cutback: 1, roundhouse: 1, spin: 1, air: 2 } };
+  C.MISSIONS.forEach((m, i) => { if (c.next() !== m.id) why = why || m.id + ' did not open'; if (C.MISSIONS[i + 1] && c.open(C.MISSIONS[i + 1].id)) why = why || C.MISSIONS[i + 1].id + ' opened too early'; const r = c.begin(m.id); if (m.solo) c.live(r, { ...great, done: { jump: 3, flip: 1 } }, 'medium'); else { for (let n = 0; n < (m.heat ? 3 : 1); n++) c.rideEnd(r, great, 'medium'); if (m.heat) { R.settle(r.heat); c.heatDone(r, {}, 'medium'); } } if (!c.finished(m.id)) why = why || m.id + ' could not be finished'; });
   say(!why, 'the campaign opens in order and can be finished (' + C.MISSIONS.length + ' missions)', why);
   let s = T.blank(), odd = ''; const t = T.create(() => s, () => { s = T.tidy(JSON.parse(JSON.stringify(s))); });
   for (let q = 0; q < 60 && !odd; q++) { for (let i = 0; i < 3; i++) t.wave((q * 7 + i * 3) % 10); const o = t.finish(); if (o.stopOver) { const sum = o.board.reduce((a, b) => a + b.pts, 0), want = 4410 * (o.stop + 1); if (sum !== want) odd = 'stop ' + o.stop + ' handed out ' + sum + ' points, not ' + want; } }
   say(!odd && s.season > 3, 'the tour runs season after season', odd || 'it got stuck');
 } catch (e) { say(false, 'the campaign and the tour', e.stack.split('\n').slice(0, 3).join(' ')); }
+try {                                                               // the judges: a fall is never more than 3, a couple of turns is not a good wave, and a 9 takes nearly everything
+  const J = require('../mod/judge.js'), M = (s, q) => s.split(' ').map(id => ({ id, q, line: 1 })), O = (time, speed, power, busy) => ({ time, speed, power, busy, size: 1 });
+  const two = J.score(M('bottom tip top tip', 0.8), O(15, 1.15, 0.7, 0.6), 'clean', 1).score, good = J.score(M('bottom snap bottom tip roundhouse top snap', 0.65), O(35, 1.1, 0.62, 0.65), 'clean', 1).score, all = M('bottom snap tip roundhouse barrel backflip snap cutback', 0.95), most = J.score(all, O(50, 1.2, 0.9, 0.85), 'clean', 1).score, fell = J.score(all, O(50, 1.2, 0.9, 0.85), 'fell').score, sank = J.score(all, O(50, 1.2, 0.9, 0.85), 'sank').score;
+  say(two < 4.5 && good > 5 && good < 7.5 && most > 9 && fell <= 3 && sank < 4, 'judging: two big turns ' + two + ', a good wave ' + good + ', nearly perfect ' + most + ', the same with a fall ' + fell, 'the scale has drifted');
+} catch (e) { say(false, 'the judges', e.stack.split('\n').slice(0, 3).join(' ')); }
 console.log(bad ? '\n' + bad + ' thing(s) broken. Do not approve this yet.' : '\nAll good.'); process.exit(bad ? 1 : 0);

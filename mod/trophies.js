@@ -1,19 +1,20 @@
 // Records and trophies: his bests over every ride, and what they are worth. The page that shows them is in mod/honours.js.
 (function (root) {
   const { max, floor } = Math, MPH = 2.237, SPOTS = ['napali', 'peahi', 'nazare'], TEN = ['bottom', 'top', 'snap', 'cutback', 'roundhouse', 'tip', 'barrel', 'air', 'spin', 'backflip'];
+  const JUDGE = 2;      // goes up when waves are judged a new way: old scores no longer compare, so those records start again
   const NUMS = ['waves', 'marks', 'pts', 'total', 'long', 'fast', 'tube', 'air', 'mult', 'heats', 'duels', 'stops', 'titles', 'worlds', 'late', 'days', 'runs'];
-  const blank = () => { const o = { foil: {}, ski: {}, spots: {} }; for (const k of NUMS) o[k] = 0; return o; };
+  const blank = () => { const o = { foil: {}, ski: {}, spots: {}, judge: JUDGE }; for (const k of NUMS) o[k] = 0; return o; };
   function tidy(o, save) {
     const b = blank(), ok = v => Number.isFinite(v) && v >= 0; if (o && typeof o === 'object') { for (const k of NUMS) if (ok(o[k])) b[k] = o[k]; for (const g of ['foil', 'ski', 'spots']) for (const k in o[g] || {}) if (/^[a-z0-9]{1,12}$/.test(k) && ok(o[g][k])) b[g][k] = o[g][k]; }
-    else { b.waves = save.waves; b.marks = save.marks; b.pts = save.best; b.foil = { ...save.tricks }; }      // progress from before there were records
+    if (!o || o.judge !== JUDGE) b.marks = b.total = 0; if (!o || typeof o !== 'object') { b.waves = save.waves; b.pts = save.best; b.foil = { ...save.tricks }; }      // progress from before there were records
     return b;
   }
   const kinds = o => Object.keys(o).filter(k => k !== 'jump' && o[k] > 0).length;
   // ok(stats, more), at(stats): how far along, as [now, goal]
   const LIST = [
-    { id: 'five', name: 'Judges awake', how: 'Score 5.0 or better on a wave', pay: 150, ok: s => s.marks >= 5, at: s => [s.marks, 5] },
-    { id: 'eight', name: 'Excellent', how: 'Score 8.0 or better on a wave', pay: 400, ok: s => s.marks >= 8, at: s => [s.marks, 8] },
-    { id: 'nine', name: 'Almost perfect', how: 'Score 9.5 or better on a wave', pay: 900, ok: s => s.marks >= 9.5, at: s => [s.marks, 9.5] },
+    { id: 'five', name: 'Judges awake', how: 'Score 5.0 or better on a wave', pay: 150, marks: true, ok: s => s.marks >= 5, at: s => [s.marks, 5] },
+    { id: 'eight', name: 'Excellent', how: 'Score 8.0 or better on a wave', pay: 400, marks: true, ok: s => s.marks >= 8, at: s => [s.marks, 8] },
+    { id: 'nine', name: 'Almost perfect', how: 'Score 9.0 or better on a wave', pay: 1500, marks: true, ok: s => s.marks >= 9, at: s => [s.marks, 9] },
     { id: 'minute', name: 'The long way in', how: 'Stay on one wave for a minute', pay: 250, ok: s => s.long >= 60, at: s => [s.long, 60] },
     { id: 'fast', name: 'Hold on', how: 'Reach 40 mph on the foil', pay: 250, ok: s => s.fast * MPH >= 40, at: s => [s.fast * MPH, 40] },
     { id: 'mult', name: 'In the flow', how: 'Reach a \u00d76 multiplier on the foil', pay: 350, ok: s => s.mult >= 6, at: s => [s.mult, 6] },
@@ -34,12 +35,13 @@
     { id: 'story', name: 'Breakfast is on them', how: 'Finish the campaign', pay: 1000, ok: (s, m) => m.campaign },
     { id: 'world', name: 'Champion of the world', how: 'Win the World Tour', pay: 3000, ok: s => s.worlds > 0 },
   ];
-  // one foil ride. x: {total: heat total if a heat just ended, late: won it on the last wave}
-  function ride(s, f, spot, x) {
+  function heat(s, x) { s.total = max(s.total, x.total || 0); if (x.late) s.late++; if (x.won) s.duels++; }
+  // one foil ride
+  function ride(s, f, spot) {
     s.waves++; s.marks = max(s.marks, f.marks || 0); s.pts = max(s.pts, f.pts || 0); s.long = max(s.long, floor(f.time || 0)); s.fast = max(s.fast, f.fast || 0); s.tube = max(s.tube, f.tube || 0); s.air = max(s.air, f.air || 0); s.mult = max(s.mult, f.mult || 0); s.spots[spot] = max(s.spots[spot] || 0, floor(f.time || 0));
-    for (const k in f.done || {}) s.foil[k] = (s.foil[k] || 0) + f.done[k]; if (x) { s.total = max(s.total, x.total || 0); if (x.late) s.late++; if (x.won) s.duels++; }
+    for (const k in f.done || {}) s.foil[k] = (s.foil[k] || 0) + f.done[k];
   }
   function jet(s, id) { s.ski[id] = (s.ski[id] || 0) + 1; }
-  const API = { LIST, blank, tidy, ride, jet, kinds, TEN, MPH };
+  const API = { LIST, JUDGE, blank, tidy, ride, heat, jet, kinds, TEN, MPH };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).trophies = API;
 })(typeof window !== 'undefined' ? window : globalThis);

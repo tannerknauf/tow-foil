@@ -13,7 +13,7 @@
     { id: 'first', ch: 'one', spot: 'napali', name: 'First wave', tell: 'Nobody else is out this morning. A good time to get your first real one.', goals: [
       { text: 'Ride one wave for 15 seconds', pay: 300, ok: f => f.time >= 15, now: f => floor(min(15, f.time)) + ' of 15 s' },
       { text: 'Do 3 turns on one wave', pay: 100, ok: f => f.turns >= 3, now: f => min(3, f.turns) + ' of 3' },
-      { text: 'Score 1,000 on one wave', pay: 150, ok: f => f.pts >= 1000, now: f => n0(min(1000, f.pts)) } ] },
+      { text: 'Pull out clean on the shoulder', pay: 150, ok: f => f.clean } ] },
     { id: 'rail', ch: 'one', spot: 'napali', name: 'Rail to rail', tell: 'You can ride. Now make it flow, one turn into the next, all the way down the line.', goals: [
       { text: 'Link 4 moves in one line', pay: 400, ok: f => f.linked >= 4, now: f => min(4, f.linked) + ' of 4' },
       { text: 'Hold one turn for 2 seconds', pay: 150, ok: f => f.longest >= 2, now: f => f.longest.toFixed(1) + ' s' },
@@ -22,10 +22,10 @@
       { text: 'Land a cutback', pay: 500, ok: f => has(f, 'cutback') || has(f, 'roundhouse') },
       { text: 'Turn it into a roundhouse', pay: 250, ok: f => has(f, 'roundhouse') },
       { text: 'Bank a line worth 3,000', pay: 250, ok: f => f.bestLine >= 3000, now: f => n0(min(3000, f.bestLine)) } ] },
-    { id: 'duel', ch: 'one', spot: 'napali', name: 'One on one', tell: 'Dane left a note on the boat: \u201cThree waves, just us. Loser buys breakfast.\u201d', heat: { ids: ['dane'], base: 1.8 }, waves: 3, goals: [
+    { id: 'duel', ch: 'one', spot: 'napali', name: 'One on one', tell: 'Dane left a note on the boat: \u201cOne heat, just us. Loser buys breakfast.\u201d', heat: { ids: ['dane'], base: 1.7 }, goals: [
       { text: 'Beat Dane Holloway', pay: 700, ok: (f, r) => won(r, 1) },
-      { text: 'Score 4.0 or better on one wave', pay: 200, ok: (f, r) => count(r, 4) > 0 },
-      { text: 'Score 2.0 or better on two waves', pay: 200, ok: (f, r) => count(r, 2) > 1, now: (f, r) => min(2, count(r, 2)) + ' of 2' } ] },
+      { text: 'Score 3.5 or better on one wave', pay: 200, ok: (f, r) => count(r, 3.5) > 0 },
+      { text: 'Pull out clean on two waves', pay: 200, ok: (f, r) => r.clean > 1, now: (f, r) => min(2, r.clean) + ' of 2' } ] },
     { id: 'air', ch: 'two', spot: 'peahi', name: 'Leave the water', tell: 'Word of that breakfast got around. Pe\u02bbahi will have you, if you can show them some air.', goals: [
       { text: 'Land any air', pay: 700, ok: f => f.air > 0 },
       { text: 'Stay up for 1.2 seconds', pay: 250, ok: f => f.air >= 1.2, now: f => f.air.toFixed(1) + ' s' },
@@ -34,17 +34,17 @@
       { text: 'Land 3 jumps in one run', pay: 250, ok: f => jumps(f) >= 3, now: f => min(3, jumps(f)) + ' of 3' },
       { text: 'Land a flip or a 360', pay: 500, ok: f => jumps(f) - (f.done.jump || 0) > 0 },
       { text: 'Score 5,000 in one run', pay: 300, ok: f => f.pts >= 5000, now: f => n0(min(5000, f.pts)) } ] },
-    { id: 'lineup', ch: 'two', spot: 'peahi', name: 'Four in the water', tell: 'Your first proper heat. Teva knows this wave, Maya will try anything, and Dane wants his breakfast back.', heat: { ids: ['teva', 'maya', 'dane'], base: 2.0, through: 2 }, waves: 3, goals: [
+    { id: 'lineup', ch: 'two', spot: 'peahi', name: 'Four in the water', tell: 'Your first proper heat. Teva knows this wave, Maya will try anything, and Dane wants his breakfast back.', heat: { ids: ['teva', 'maya', 'dane'], base: 2.3, through: 2 }, goals: [
       { text: 'Finish in the top two', pay: 800, ok: (f, r) => won(r, 2) },
-      { text: 'Score 5.0 or better on one wave', pay: 300, ok: (f, r) => count(r, 5) > 0 },
+      { text: 'Score 4.5 or better on one wave', pay: 300, ok: (f, r) => count(r, 4.5) > 0 },
       { text: 'Land any air in the heat', pay: 300, ok: f => f.air > 0 } ] },
     { id: 'cliff', ch: 'three', spot: 'nazare', name: 'Under the cliff', tell: 'Nazar\u00e9. Rui grew up here, and he has one piece of advice: learn the wave before you race on it.', goals: [
       { text: 'Stay on one wave for 45 seconds', pay: 500, ok: f => f.time >= 45, now: f => floor(min(45, f.time)) + ' of 45 s' },
       { text: 'Reach 35 mph on the foil', pay: 300, ok: f => f.fast * 2.237 >= 35, now: f => floor(f.fast * 2.237) + ' mph' },
       { text: 'Score 4,000 on one wave', pay: 400, ok: f => f.pts >= 4000, now: f => n0(min(4000, f.pts)) } ] },
-    { id: 'heat', ch: 'three', spot: 'nazare', name: 'The heat', tell: 'The whole village is up on the cliff. Four surfers, three waves each. This is the one they will remember.', heat: { ids: ['dane', 'rui', 'jonah'], base: 2.6 }, waves: 3, light: 'gold', goals: [
+    { id: 'heat', ch: 'three', spot: 'nazare', name: 'The heat', tell: 'The whole village is up on the cliff. Four surfers and one clock. This is the one they will remember.', heat: { ids: ['dane', 'rui', 'jonah'], base: 3.2 }, light: 'gold', goals: [
       { text: 'Win the heat', pay: 1500, ok: (f, r) => won(r, 1) },
-      { text: 'One wave scored 6.5 or better', pay: 400, ok: (f, r) => count(r, 6.5) > 0 },
+      { text: 'Score 6.0 or better on one wave', pay: 400, ok: (f, r) => count(r, 6) > 0 },
       { text: 'Reach a \u00d74 multiplier', pay: 300, ok: f => f.mult >= 4, now: f => '\u00d7' + f.mult } ] },
   ];
   // what is said once a mission is finished
@@ -79,7 +79,7 @@
     for (const m of MISSIONS) { const g = o.goals && o.goals[m.id]; if (Array.isArray(g)) b.goals[m.id] = m.goals.map((_, i) => g[i] ? 1 : 0); }
     for (const k in G.DEFAULT) { const list = G.PARTS[k] || (k === 'skin' ? G.SKINS : G.COLOURS), a = o.own && o.own[k]; if (Array.isArray(a)) b.own[k] = a.filter(id => list.some(p => p.id === id)); }
     for (const k of T.IDS) { const c = o.tricks && num(o.tricks[k], 0); if (c) b.tricks[k] = floor(c); }
-    b.tour = TOUR.tidy(o.tour); b.stats = TROPHY.tidy(o.stats, b); b.cups = TROPHY.LIST.filter(t => Array.isArray(o.cups) && o.cups.includes(t.id)).map(t => t.id); if (o.daily) b.daily = { day: floor(num(o.daily.day, 0)), streak: floor(num(o.daily.streak, 0)) };
+    b.tour = TOUR.tidy(o.tour); b.stats = TROPHY.tidy(o.stats, b); const old = !o.stats || o.stats.judge !== TROPHY.JUDGE; if (old) b.marks = 0; b.cups = TROPHY.LIST.filter(t => !(old && t.marks)).filter(t => Array.isArray(o.cups) && o.cups.includes(t.id)).map(t => t.id); if (o.daily) b.daily = { day: floor(num(o.daily.day, 0)), streak: floor(num(o.daily.streak, 0)) };
     b.kit = G.clean(o.kit); return b;
   }
 
@@ -89,7 +89,7 @@
     let cloud = null, timer = null, busy = false; const deal = () => { if (s.tour.seed === 1) s.tour.seed = 2 + floor(Math.random() * 1e6); }; deal();
     const api = {
       get shells() { return s.shells; }, get learned() { return s.learned; }, get tricks() { return s.tricks; }, get best() { return s.best; }, get marks() { return s.marks; },
-      owns, price, prize, buy, kit, wear, goals, finished, open, next, page, begin, live, lose, rideEnd, learn, save, link, tour: null, tourRun, tourEnd, daily, dailyRun, tally, jet,
+      owns, price, prize, buy, kit, wear, goals, finished, open, next, page, begin, live, heatDone, rideEnd, learn, save, link, tour: null, tourRun, tourEnd, daily, dailyRun, tally, jet,
       get stats() { return s.stats; }, get cups() { return s.cups; }, get earned() { return s.earned; },
     };
     api.tour = TOUR.create(() => s.tour, () => save());
@@ -123,18 +123,18 @@
     function learn(skip) { if (s.learned) return 0; s.learned = true; const c = skip ? 0 : earn(LESSON.pay); save(); return c; }
 
     // One run of a mission, from the boat until the ski flips or he goes home.
-    function begin(id) { const m = M(id); if (!m) return null; const r = { id, m, waves: [], hit: m.goals.map(() => false), shells: 0 }; if (m.heat) { r.heat = R.heat({ name: m.name, spot: m.spot, n: m.waves, seed: id + Math.random(), ...m.heat }); r.waves = r.heat.waves; } return r; }
+    function begin(id) { const m = M(id); if (!m) return null; const r = { id, m, waves: [], clean: 0, hit: m.goals.map(() => false), shells: 0 }; if (m.heat) { r.heat = R.heat({ name: m.name, spot: m.spot, seed: id + Math.random(), ...m.heat }); r.waves = r.heat.waves; } return r; }
     // The tour's next heat, and what it leads to once it is ridden
-    function tourRun() { const h = api.tour.heat(); return { id: 'tour', m: { name: h.name, spot: h.spot, waves: 3, goals: [] }, heat: h, waves: h.waves, hit: [], shells: 0 }; }
+    function tourRun() { const h = api.tour.heat(); return { id: 'tour', m: { name: h.name, spot: h.spot, goals: [] }, heat: h, waves: h.waves, clean: 0, hit: [], shells: 0 }; }
     function tourEnd(level) { const o = api.tour.finish(), st = s.stats; if (o.place === 1) st.heats++; if (o.stopPlace === 1) st.stops++; if (o.champion) { st.titles++; if (o.tier === 3) st.worlds++; } o.pay = o.prize ? earn(o.prize * (PAY[level] || 1)) : 0; o.cups = cups(); save(); return o; }
     // Today's challenge. One goal; paid once a day, more on days in a row
     function daily() { const n = DAILY.day(), c = DAILY.today(n), d = s.daily, done = d.day === n, run = done || d.day === n - 1 ? d.streak : 0; return { ...c, done, streak: run, pay: DAILY.pay(done ? run - 1 : run) }; }
-    function dailyRun() { const c = daily(); return { id: 'daily', m: { name: 'Today\u2019s challenge', spot: c.spot, solo: c.solo, goals: [c] }, waves: [], hit: [c.done], shells: 0 }; }
+    function dailyRun() { const c = daily(); return { id: 'daily', m: { name: 'Today\u2019s challenge', spot: c.spot, solo: c.solo, goals: [c] }, waves: [], clean: 0, hit: [c.done], shells: 0 }; }
     // Every ride counts towards his records and trophies, whatever he is playing. Returns the trophies just won.
-    function tally(f, spot, extra) { TROPHY.ride(s.stats, f, spot, extra); const c = cups(); save(); return c; }
+    function tally(f, spot) { TROPHY.ride(s.stats, f, spot); const c = cups(); save(); return c; }
     function jet(id, f) { TROPHY.jet(s.stats, id, f); const c = cups(); if (c.length) save(); return c; }
     function cups() { const got = TROPHY.LIST.filter(t => !s.cups.includes(t.id) && t.ok(s.stats, { campaign: MISSIONS.every(m => finished(m.id)) })); for (const t of got) { s.cups.push(t.id); earn(t.pay); } return got; }
-    const facts = f => ({ time: f.time || 0, turns: f.turns || 0, linked: f.linked || 0, longest: f.longest || 0, mult: f.mult || 1, bestLine: f.bestLine || 0, pts: f.pts || 0, air: f.air || 0, fast: f.fast || 0, tube: f.tube || 0, done: f.done || {} });
+    const facts = f => ({ time: f.time || 0, turns: f.turns || 0, linked: f.linked || 0, longest: f.longest || 0, mult: f.mult || 1, bestLine: f.bestLine || 0, pts: f.pts || 0, air: f.air || 0, fast: f.fast || 0, tube: f.tube || 0, done: f.done || {}, clean: f.how === 'clean' });
     // Looks over the goals; pays for each one once a run. Returns the ones just reached.
     function check(run, f, level) {
       const got = []; if (!run || !run.m.goals.length) return got; f = facts(f); if (run.id === 'daily') return dailyDone(run, f); const k = PAY[level] || 1, had = goals(run.id).slice(), was = finished(run.id);
@@ -143,13 +143,13 @@
     }
     function dailyDone(run, f) { const c = run.m.goals[0]; if (run.hit[0] || !c.ok(f, run)) return []; const n = c.day, d = s.daily; run.hit[0] = true; const pay = earn(c.pay); d.streak = d.day === n - 1 ? d.streak + 1 : 1; d.day = n; s.stats.days = max(s.stats.days, d.streak); save(); return [{ i: 0, text: c.text, pay, first: true, main: true, whole: true }]; }
     function live(run, f, level) { return check(run, f, level); }
-    // The ski went over in a heat: that wave scores nothing
-    function lose(run, level) { if (run.id === 'tour') api.tour.wave(0); run.waves.push(0); return check(run, {}, level); }
+    // The hooter has gone and the last wave is in. x: {total, won, late: came from behind right at the end}
+    function heatDone(run, x, level) { TROPHY.heat(s.stats, x); const got = check(run, {}, level), won = cups(); save(); return { got, cups: won }; }
     // A wave is over: pay for the points, any trick landed for the first time, and any goals it finished.
     function rideEnd(run, f, level) {
       const o = { got: [], found: [], points: 0 }; s.waves++; for (const id in f.done) { if (!s.tricks[id]) { const pay = earn(FOUND[id] || 0); o.found.push({ id, name: T.TRICKS[id].name, pay }); } s.tricks[id] = (s.tricks[id] || 0) + f.done[id]; }
       o.points = earn(min(MOST, floor(f.pts / PER)) * (PAY[level] || 1)); o.record = f.pts > s.best && s.best > 0; s.best = max(s.best, f.pts); s.marks = max(s.marks, f.marks);
-      if (run && run.m.waves) { if (run.id === 'tour') api.tour.wave(f.marks); run.waves.push(f.marks); o.left = run.m.waves - run.waves.length; }
+      if (run && f.how === 'clean') run.clean++; if (run && run.heat) { if (run.id === 'tour') api.tour.wave(f.marks); run.waves.push(f.marks); }
       o.got = check(run, f, level); o.shells = o.points + o.found.reduce((a, b) => a + b.pay, 0); save(); return o;
     }
     return api;

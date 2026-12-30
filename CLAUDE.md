@@ -18,8 +18,9 @@ The people who own this game do not code. Do the technical work for them and exp
 - The arrow keys only ever drive the ski. The ski never drives itself.
 - Every board, wing, mast, tail and ski is good at something and pays for it somewhere else.
 - All three goals of a mission have to be done before the next mission opens.
-- A heat is three waves and the best two count, out of 20, like the WSL. The table of wave scores is always at the top left.
-- After a fall he can pick the foiler up himself or press N for the next wave.
+- Heats run on a clock (2:30, or 3:00 at Nazaré): as many waves as he can fit in, and the best two count, out of 20, like the WSL. A wave he let go on before the hooter still counts. The table of wave scores is always at the top left.
+- After a fall he can pick the foiler up himself or press N for the next wave. Never in a heat or anything on a clock: there it would be unfair.
+- Waves are judged like the WSL, and strictly: a 9 has to be nearly perfect. A fall never scores more than 3. To score 4 or more he has to pull out on the shoulder and straighten up.
 - The campaign and the tour earn shells, and shells buy gear. In Free Play everything is unlocked.
 - No step offs: he gets into waves on the rope.
 - Real physics and real-looking water. Don't add things nobody asked for.
@@ -36,7 +37,8 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `auto.js` | A test driver that plays by itself. Only for testing |
 | `mod/ocean.js` `mod/waveglsl.js` | How the water looks, and its shape for the graphics card |
 | `mod/shore.js` | The beach and the sea floor |
-| `mod/tricks.js` | Names each trick and scores it, for the foil and for the ski |
+| `mod/tricks.js` | Names each trick and gives it points, for the foil and for the ski |
+| `mod/judge.js` | The score out of ten: the five things judges look for, and what the ending does to it. `leave` in `physics.js` decides what a clean pull-out is |
 | `mod/campaign.js` `mod/tutorial.js` | Missions, shells, prices, saved progress, and the lessons |
 | `mod/lobby.js` `mod/scoreboard.js` | Campaign, Tour and Free Play boxes, today's challenge, and the wave scores and points on screen |
 | `mod/rivals.js` `mod/tour.js` | The seven other surfers, how a heat is scored, and the seasons of the tour |
