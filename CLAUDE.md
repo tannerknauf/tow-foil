@@ -24,6 +24,7 @@ The people who own this game do not code. Do the technical work for them and exp
 - A goal about staying on a wave says "Stay on one wave for 45 seconds", shows "Best 31 s" beside it, and a counter runs while he is on the wave. A goal that adds up over the run shows "2 of 3".
 - Waves are judged like the WSL, and strictly: a 9 has to be nearly perfect. A fall never scores more than 3. That is only for a fall on the face. Once he is over the back, or clearly on his way over it, the wave is finished clean: a breach, a touchdown or a fall out there costs nothing. On the soft shoulder in front of the wave he holds it straight to finish. Touching down on the face is not a fall either: he loses speed and can pump back up, and his line carries on.
 - The tour is a ladder: Rookie, Amateur, Pro, World Championship. Only winning the season opens the next one. Nothing skips a step.
+- After a title he goes straight back to the lobby. No extra screen.
 - The campaign and the tour earn shells, and shells buy gear. In Free Play everything is unlocked.
 - The riders wear a slim inflatable big-wave vest, not a foam life jacket. Outfits are Wetsuit, Shorty and Rash guard (with board shorts); everyone keeps a top on. Each rider has a colour of their own, picked on the Riders page, free. Grayson has no hat.
 - No step offs: he gets into waves on the rope.
@@ -47,7 +48,7 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `mod/campaign.js` `mod/tutorial.js` | Missions, shells, prices, saved progress, and the lessons |
 | `mod/lobby.js` `mod/scoreboard.js` | Campaign, Tour and Free Play boxes, today's challenge, and the wave scores and points on screen |
 | `mod/rivals.js` `mod/tour.js` | The seven other surfers, how a heat is scored, and the seasons of the tour |
-| `mod/field.js` `mod/podium.js` | A rival riding the wave in front, the look at him that opens a heat, and the crew on the dock after a title |
+| `mod/field.js` `mod/podium.js` | A rival riding the wave in front, and the look at him that opens a heat |
 | `mod/daily.js` `mod/trophies.js` `mod/honours.js` | Today's challenge, records and trophies, and the page that shows them |
 | `mod/quality.js` | Keeps the picture sharp and smooth |
 | `mod/spots.js` `mod/land.js` `mod/sky.js` | The three places |

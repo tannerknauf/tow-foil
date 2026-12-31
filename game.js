@@ -12,7 +12,7 @@
   const ctl = { gas: 0, steer: 0, fwd: 0, lean: 0, release: false, pump: false }; let pumpReq = false;
 
   // The campaign: its progress, the tricks he does, this run of a mission, and the tutorial while it lasts
-  let campaign = false, glory = null, run = null, lesson = null, wantLevel = null, result = null, fresher = [], sheet = [], ended = null, after = null; const R = F.rivals;
+  let campaign = false, run = null, lesson = null, wantLevel = null, result = null, fresher = [], sheet = [], ended = null, after = null; const R = F.rivals;
   let solo = store.get('solo', '0') === '1', today = false; const alone = () => campaign ? playing ? !!(run && run.m.solo) : !!(lobby && lobby.solo) : solo, onJet = m => m === 'rescue' || m === 'solo';      // free play with nobody on the rope
   const career = F.campaign.create(store, () => { if (lobby && !playing) { lobby.mission = career.next(); if (campaign && !inLocker) { useKit(mine(career.kit())); toSpot(lobby.spot); } } }), tricks = F.tricks.create(); let lobby = null;
   const screens = F.screens.create(ui, {
@@ -92,7 +92,6 @@
   const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, shop: () => campaign ? career : null, landed: () => career.tricks, page: () => campaign ? career.page : null, bought() { audio.event('buy'); }, tab(k) { lockSki = k === 'ski'; } });
   let lockSki = false;
   const riders = F.riders.create(ui, { current: () => kit.rider, pick(id) { useKit({ ...kit, rider: id }); }, fit: id => kit.fits[id], wear(id, f) { useKit({ ...kit, fits: { ...kit.fits, [id]: f } }); }, hue: id => kit.hues[id], paint(id, c) { useKit({ ...kit, hues: { ...kit.hues, [id]: c } }); }, role: id => { const c = cast(); return id === c.rider ? 'Riding' : id === c.driver ? 'Drives the jet ski' : 'On the boat'; }, close: closeLocker });
-  const crowd = F.podium.podium(ui, { current: () => kitParts.rider.id, close: closeLocker });      // the crew on the dock when something big is won
   M.deck = E.makeMesh(F.riders.deck());
   // The ski, its handlebars and the sled on its strap. m: where the ski is; afloat: the sled follows the water
   const mSled = new Float32Array(16); let sledPsi = null, sledTh = 0, sledY = 0, sledT = 0;
@@ -123,8 +122,8 @@
   let ridX = null;
   function drawRiders(dt, riders) {
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), s = Q.scale, t = g.t, as = w / h, slim = w <= 700, ids = F.gear.RIDERS.map(r => r.id), n = ids.length, gap = 1.12, X = i => (i - (n - 1) / 2) * gap;
-    const cz = -340 * P.W.k, by = 2.3 + 1.3 * (P.W.H0 - 0.95), fov = 0.5, want = slim && riders !== crowd ? X(ids.indexOf(riders.id)) : 0; ridX = ridX === null || !slim ? want : ridX + (want - ridX) * Math.min(1, dt * 7);
-    const top = riders === crowd, d = Math.max(1.32, (slim && !top ? 0.62 : 1.85) / as) / Math.tan(fov / 2) * (top ? 1.3 : 1), cy = by + (top ? 1.12 : 0.76);
+    const cz = -340 * P.W.k, by = 2.3 + 1.3 * (P.W.H0 - 0.95), fov = 0.5, want = slim ? X(ids.indexOf(riders.id)) : 0; ridX = ridX === null || !slim ? want : ridX + (want - ridX) * Math.min(1, dt * 7);
+    const d = Math.max(1.32, (slim ? 0.62 : 1.85) / as) / Math.tan(fov / 2), cy = by + 0.76;
     const L = F.spots.now.sun, a = Math.atan2(L[0], L[2]) + 0.6, fx = Math.sin(a), fz = Math.cos(a), spot = (x, y, z) => [x * fz + z * fx, y, cz - x * fx + z * fz];      // spot: across the dock, up, towards the camera
     E.begin({ pos: spot(ridX, cy + 0.42, d), target: spot(ridX, cy, 0), roll: 0, fov, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
     E.matrix(m3, 0, by, cz, a, 0, 0); E.draw(M.deck, m3);
@@ -134,7 +133,7 @@
   }
   // The kit turning in the air over the sea, on the side the panel leaves free.
   function drawLocker(dt) {
-    if (inLocker === riders || inLocker === crowd) return drawRiders(dt, inLocker);
+    if (inLocker === riders) return drawRiders(dt, inLocker);
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), s = Q.scale, wide = w >= 760, t = g.t;
     spin += dt * 0.5; const mast = kitParts.mast.m, cx = 0, cz = -340 * P.W.k, cy = 2.75 + mast * 0.5 + 1.3 * (P.W.H0 - 0.95), d = (wide ? 3.3 : 4.2) * (0.8 + mast * 0.3), off = wide ? 0.62 : 0, up = wide ? 0 : -0.75;
     E.begin({ pos: [cx - off, cy + 0.75 + up * 0.2, cz - d], target: [cx - off, cy - 0.1 + up, cz], roll: 0, fov: 0.85, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
@@ -183,7 +182,6 @@
     const book = after === 'book', back = today; today = false; playing = false; ended = after = run = null; if (lesson) { lesson = null; setMode(wantLevel || 'medium'); } setPaused(false); input.unlock(); releaseReq = pumpReq = false; document.body.classList.remove('playing'); ui.classList.remove('go', 'towing');
     lightUp(opt.light); tumble = driver = null; lift = null; screens.cue(''); g = P.newGame(level); homeStart(); wake.reset(); dots.clear(); screens.hideDown(); screens.showStart(); hud.setVisible(false); radar.setVisible(false); audio.event('up'); canvas.focus({ preventScroll: true });
     if (back) setGame(lobby.mode); else if (campaign) { lobby.mission = career.next(); toSpot(lobby.spot); } lobby.show(true); board.setVisible(false); if (book) openPage(locker, 'book');
-    if (glory) { crowd.say(glory); glory = null; openPage(crowd); audio.event('horn', 2); }
   }
   // Space after a fall: over to the ski, which goes and gets him.
   let pinnedBy = -1, lift = null, late = 0, driver = null; const health = F.health.create();
@@ -351,7 +349,6 @@
     if (e.through) { after = 'again'; c.head = me.place === 1 ? 'You won the semi-final' : 'Through to the final'; c.only = 'On to the final'; return c; }
     after = 'home'; c.last = true; c.only = 'Back to the tour'; const where = F.spots.LOOKS[e.spot].name; c.head = e.final ? me.place === 1 ? `You won ${where}` : `${th} at ${where}` : 'Out in the semi-final';
     if (e.pay) c.got.push(`Prize money${pays(e.pay)}`); c.got.push(`${F.scoreboard.num(e.points)} tour points. ${R.TH[e.rank]} of 8 ${e.seasonOver ? 'at the end of the season' : 'so far'}`);
-    if (e.champion) glory = { title: `${e.name} champion`, line: `Season ${e.season}. ${e.up ? `Next year: the ${career.tour.tier.name}.` : 'Nobody left to beat but yourself.'}`, button: 'Back to the tour' };
     if (e.seasonOver) c.got.push(e.champion ? `You are the ${e.name} champion` : `${R.who(e.board[0].id) ? R.who(e.board[0].id).name : 'You'} won the ${e.name}`); if (e.up) c.got.push(`The ${career.tour.tier.name} is open`); else if (e.seasonOver && !e.champion) c.got.push('Win a season to move up. A new one starts now');
     for (const q of e.cups) c.got.push(cupLine(q)); return c;
   }
@@ -367,7 +364,7 @@
     else if (run && !over && !whole && run.id !== 'daily' && [P.CLEAN, P.MADE, 'Rode it all the way', 'Ran out of water at the beach'].includes(g.why)) { const left = run.m.goals.filter((q, i) => !career.goals(run.id)[i]); if (left.length) c.tip = `Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}.`; }
     if (whole) {
       const id = run.id; after = 'home'; c.last = true; if (id === 'daily') { const d = career.daily(); return { ...c, head: 'Challenge done', tip: d.streak > 1 ? `That is ${d.streak} days in a row. A new one tomorrow, and it pays more.` : 'A new one tomorrow. Do it two days in a row and it pays more.', only: 'Back to the lobby' }; }
-      if (id !== 'heat') { const C = F.campaign, n = C.MISSIONS[C.MISSIONS.findIndex(m => m.id === id) + 1], ch = n.ch !== run.m.ch && C.CHAPTERS.find(q => q.id === n.ch).name; got.push((ch ? ch + ' is open' : 'Next mission open') + (C.BOOK[id] ? ', and new tricks in the trick book' : '')); } c = { ...c, head: 'Mission complete', tip: F.campaign.AFTER[id], ...(id === 'heat' && (glory = { title: 'You did it', line: 'From a borrowed boat to the cliff at Nazar\u00e9. Dane is saving you a seat at breakfast.', button: 'Back to the lobby' }), {}), only: id === 'heat' ? 'Finish' : 'Next mission' };
+      if (id !== 'heat') { const C = F.campaign, n = C.MISSIONS[C.MISSIONS.findIndex(m => m.id === id) + 1], ch = n.ch !== run.m.ch && C.CHAPTERS.find(q => q.id === n.ch).name; got.push((ch ? ch + ' is open' : 'Next mission open') + (C.BOOK[id] ? ', and new tricks in the trick book' : '')); } c = { ...c, head: 'Mission complete', tip: F.campaign.AFTER[id], only: id === 'heat' ? 'Finish' : 'Next mission' };
     }
     return c;
   }
