@@ -16,6 +16,7 @@
   const HD = 0, LS = 1, RS = 2, LH = 3, RH = 4, LE = 5, LW = 6, RE = 7, RW = 8, LK = 9, LF = 10, RK = 11, RF = 12, N = 13;
   const IM = [1.1, .8, .8, .7, .7, 1.4, 1.8, 1.4, 1.8, 1, 1.4, 1, 1.4];                  // inverse masses
   const UARM = .29, FARM = .28, THIGH = .43, SHIN = .43;
+  const NAMES = ['hc', 'shL', 'shR', 'hipL', 'hipR', 'elL', 'wrL', 'elR', 'wrR', 'knL', 'anL', 'knR', 'anR'];      // the same points in a posed skeleton
   // body frame, origin between the hips: +x body's left, +y towards the head, +z the way the chest faces
   const TORSO = [[0, .75, .02], [.19, .52, 0], [-.19, .52, 0], [.11, 0, 0], [-.11, 0, 0]];
   const LINK = [];
@@ -66,7 +67,7 @@
     for (let i = 0; i < N; i++) { P.push([0, 0, 0]); V.push([0, 0, 0]); Q.push([0, 0, 0]); acc.push([0, 0, 0]); }
     const B = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, psi: 0, th: 0, ph: 0, wp: 0, wt: 0, wr: 0, side: 1, skips: 0, wet: 0 };
     const events = [], good = [0, 0, 0];
-    let roll = [0, 0, 0], hard = 1, on = false, age = 0, wetT = 0, rec = 0, yaw = 0, kind = 'nose';
+    let roll = [0, 0, 0], turnIn = 0, hard = 1, on = false, age = 0, wetT = 0, rec = 0, yaw = 0, kind = 'nose';
     let foamAt = null, held = 0, boil = 0, whole = 1, drag = null, weak = 0, limp = false;      // drag: [x, z] speed of the broken water that has him; weak 0..1, limp: he has passed out
     const me = { events, look: null, start, step, pose, get active() { return on; }, get held() { return held > 0; }, hold(s, w) { held = whole = s; wetT = 0; drag = w || null; }, get weak() { return weak; }, set weak(v) { weak = v; }, limp() { limp = true; held = min(held, .5); }, get kind() { return kind; }, get floating() { return rec > .95; } };
 
@@ -83,12 +84,13 @@
 
     // carried along by something else, such as an arm through the strap of a drifting ski
     me.tug = (x, z) => { for (const p of P) { p[0] += x; p[2] += z; } good[0] += x; good[2] += z; };
-    function start(r, why, ropeDir) {
+    function start(r, why, ropeDir, from) {                          // from: his joints as he was riding, in the world, so the fall begins with the body he had
       const n = (v, d) => Number.isFinite(v) ? v : d || 0;
       const x = n(r.x), y = n(r.y), z = n(r.z), psi = n(r.psi), th = n(r.th), ph = n(r.ph), st = clamp(n(r.stand, 1), 0, 1);
       let vel = [clamp(n(r.vx), -16, 16), clamp(n(r.vy), -10, 7), clamp(n(r.vz), -16, 16)];
       kind = kindOf(why); const K = KIND[kind];
-      on = true; age = wetT = rec = held = weak = 0; limp = false; drag = null; hard = clamp(hypot(vel[0], vel[2]) / 8, .45, 1.6) * (1 + .06 * max(0, -vel[1]));   // faster falls throw him harder events.length = 0; cool.fill(0); was.fill(0);
+      on = true; turnIn = random() * 6; age = wetT = rec = held = weak = 0; limp = false; drag = null; hard = clamp(hypot(vel[0], vel[2]) / 8, .45, 1.6) * (1 + .06 * max(0, -vel[1]));   // faster falls throw him harder
+      events.length = 0; cool.fill(0); was.fill(0);
 
       // same board axes as the physics: forward, up out of the deck, right
       const sp = sin(psi), cp = cos(psi), F = [cos(th) * sp, sin(th), cos(th) * cp], n0 = [-sin(th) * sp, cos(th), -sin(th) * cp], R0 = [-cp, 0, sp];
@@ -98,6 +100,7 @@
       const o = add([x, y, z], U, hip);
       for (let i = 0; i < N; i++) P[i] = goofy ? put(o, F.map(v => -v), U, R.map(v => -v), s[i]) : put(o, F, U, R, s[i]);
 
+      if (from) for (let i = 0; i < N; i++) { const q = from[NAMES[i]]; if (q && Number.isFinite(q[0] + q[1] + q[2]) && hypot(q[0] - x, q[1] - y, q[2] - z) < 2.5) for (let e = 0; e < 3; e++) P[i][e] = q[e]; }
       // the throw
       const lean = abs(ph) > .06 ? sign(ph) : random() < .5 ? -1 : 1, rnd = () => mix(.88, 1.12, random());
       let fx = sp, fz = cp;
@@ -173,9 +176,11 @@
         o = [c[0], hc - .47 - .05 * weak, c[2]]; k = 110 * g; d = 17 * g;
         if (limp) { T = drift(); U = [sin(yaw), 0, cos(yaw)]; F = [0, 1, 0]; L = [-cos(yaw), 0, sin(yaw)]; o = [c[0] - .12 * U[0], hc - .1, c[2] - .12 * U[2]]; k = 60 * g; d = 13 * g; }
       } else {
-        const a = age * 11, s = sin(a), q = cos(a * .83);
-        T = shape([.6, .72 + .2 * s, .12 + .2 * q], [-.6, .72 - .2 * q, .12 + .2 * s], [.36, -.62 + .1 * q, .15 + .22 * s], [-.36, -.62 - .1 * s, .15 - .22 * s], [.1, -.4, -1]);
-        o = fr.h; L = fr.L; U = fr.U; F = fr.F; k = 34; d = 2.4;
+        // first his arms go out to catch himself; once the water has him he folds up, hands round his head
+        const a = age * 9 + turnIn, s = sin(a), q = cos(a * .83), b = max(ease(.35, 1.0, age) * .55, ease(.05, .35, wetT), held > 0 ? 1 : 0), loose = 1 - .6 * b, m = (x, y) => mix(x, y, b);
+        T = shape([m(.44, .17), m(.70 + .16 * s, .70 + .05 * q), m(.26 + .14 * q, .24)], [m(-.50, -.15), m(.50 - .16 * q, .76 - .05 * s), m(.18 + .16 * s, .22)],
+          [m(.20, .15), m(-.66 + .09 * q, -.50 + .07 * s), m(.10 + .16 * s * loose, .24)], [m(-.26, -.13), m(-.52 - .10 * s, -.42 - .08 * q), m(.24 - .16 * s * loose, .30)], [.5, -.5, -.6]);
+        o = fr.h; L = fr.L; U = fr.U; F = fr.F; k = 42 * ease(0, .18, age) + 6; d = 4.2;
       }
       const m = [0, 0, 0];
       for (let i = 0; i < N; i++) {
@@ -204,12 +209,23 @@
         const S = hypot(v[0], v[1], v[2]), lim = S > 16 ? 16 / S : 1;
         for (let j = 0; j < 3; j++) { v[j] *= lim; Q[i][j] = p[j]; p[j] += v[j] * dt; }
       }
+      if (age < .9) offBoard(dt);
       for (let it = 0; it < 4; it++) {
         for (const l of LINK) pull(l, false);
         for (const l of APART) pull(l, true);
       }
       for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) V[i][j] = (P[i][j] - Q[i][j]) / dt;
       stepBoard(dt, t, H, c);
+    }
+    // his legs come off the top of the board, never down through it
+    function offBoard(dt) {
+      const sp = sin(B.psi), cp = cos(B.psi), st = sin(B.th), ct = cos(B.th), sf = sin(B.ph), cf = cos(B.ph), nx = -st * sp, nz = -st * cp, ux = cf * nx - sf * cp, uy = cf * ct, uz = cf * nz + sf * sp;
+      for (let i = LH; i < N; i++) {
+        if (i > RH && i < LK) continue; const p = P[i], q = Q[i], x = p[0] - B.x, y = p[1] - B.y, z = p[2] - B.z, h = x * ux + y * uy + z * uz, f = x * ct * sp + y * st + z * ct * cp, w2 = x * x + y * y + z * z - h * h - f * f, gap = (i === LF || i === RF ? .18 : .10) - h;
+        if (gap <= 0 || gap > .42 || abs(f) > .78 || w2 > .09) continue;
+        const vn = ((p[0] - q[0]) * ux + (p[1] - q[1]) * uy + (p[2] - q[2]) * uz) / dt, vb = B.vx * ux + B.vy * uy + B.vz * uz, k = max(0, vb - vn) * dt, g = min(gap, 4 * dt);      // eased out, not shot out
+        p[0] += ux * (g + k); p[1] += uy * (g + k); p[2] += uz * (g + k); q[0] += ux * g; q[1] += uy * g; q[2] += uz * g; B.vy -= .5 * max(0, vb - vn) * .3; B.wr += (random() - .5) * .3;
+      }
     }
     function pull(l, apart) {
       const a = P[l[0]], b = P[l[1]], wa = IM[l[0]], wb = IM[l[1]];

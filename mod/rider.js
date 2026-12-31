@@ -41,8 +41,8 @@
 
   /* ---------- his weight ---------- */
   // A mass on a spring: w how quick (rad/s), z how damped (1 = no overshoot), f a push. s[n] is where it is, s[n + 'v'] how fast it goes
-  function go(s, n, to, w, z, h, f) { const v = n + 'v'; s[v] += (w * w * (to - s[n]) - 2 * z * w * s[v] + (f || 0)) * h; s[n] += s[v] * h; }
-  const SPRUNG = ['q', 'hx', 'hz', 'tx', 'tz', 'yc', 'yh', 'hy', 'hp', 'lx', 'ly', 'lz', 'rx', 'ry', 'rz'];
+  const VEL = { q: 'qv', hx: 'hxv', hz: 'hzv', tx: 'txv', tz: 'tzv', yc: 'ycv', yh: 'yhv', hy: 'hyv', hp: 'hpv', lx: 'lxv', ly: 'lyv', lz: 'lzv', rx: 'rxv', ry: 'ryv', rz: 'rzv' }, SPRUNG = Object.keys(VEL);
+  function go(s, n, to, w, z, h, f) { const v = VEL[n]; s[v] += (w * w * (to - s[n]) - 2 * z * w * s[v] + (f || 0)) * h; s[n] += s[v] * h; }
   const WANT = {};                                                  // where each of them wants to be, filled in afresh every time
   // S keeps the springs between frames. e: { goofy, towing, pull (0 to 1), pump (seconds into one, or below 0), fear, go (the way he flies, rad) }. No dt: straight to where they settle.
   //  q how far his hips have dropped; hx hz hips and tx tz shoulders, off to the side and along the board; yc yh the way chest and hips are turned;
@@ -51,34 +51,34 @@
     e = e || {}; const m = e.goofy ? -1 : 1, W = WANT, st = clamp(num(r.stand, 1), 0, 1), A = r.air, spun = !!(A && A.spun), tow = clamp(num(e.towing, 0), 0, 1);
     const V0 = num(r.V, 0), psi = num(r.psi, 0), ph = A ? 0 : clamp(num(r.ph, 0), -1.2, 1.2) * m, th = A && spun ? 0 : clamp(num(r.th, 0), -0.7, 0.8), lw = A ? 0 : clamp(num(r.lw, 0), -1, 1) * m, xw = clamp(num(r.xw, 0), -1, 1);
     const fresh = S.q === undefined || !(dt >= 0) || dt > 0.25, load = A ? 1 : clamp(num(r.load, 1), 0, 3);
-    if (fresh) { for (const n of SPRUNG) S[n + 'v'] = 0; Object.assign(S, { V: V0, psi, ph, af: 0, al: 0, pv: 0, inst: 0, tow, hit: 0, air: !!A, airT: 0, t: num(S.t, 0), gab: 0 }); }
+    if (fresh) { for (const n of SPRUNG) S[VEL[n]] = 0; Object.assign(S, { V: V0, psi, ph, af: 0, al: 0, pv: 0, inst: 0, tow, hit: 0, air: !!A, airT: 0, t: num(S.t, 0), tug: 0 }); }
     if (dt > 0 && !fresh) {                                          // what he feels through his feet: pushed along, round and over
       const k = 1 - exp(-dt / 0.07), w = atan2(sin(psi - S.psi), cos(psi - S.psi)) / dt;
       S.af += (clamp((V0 - S.V) / dt, -8, 8) - S.af) * k; S.al += ((A || r.land ? 0 : clamp(w * V0 * m, -14, 14)) - S.al) * k; S.pv += (clamp((ph - S.ph) / dt, -6, 6) - S.pv) * k;
-      S.t += dt;
+      S.t += dt; S.tug += (clamp((num(e.pull, 0) - S.pull) / dt, -4, 4) - S.tug) * k;
     }
-    S.V = V0; S.psi = psi; S.ph = ph; S.tow = fresh ? tow : S.tow + (tow - S.tow) * (1 - exp(-dt / (tow > S.tow ? 0.18 : 0.07)));
+    S.V = V0; S.psi = psi; S.ph = ph; S.pull = num(e.pull, 0); S.tow = fresh ? tow : S.tow + (tow - S.tow) * (1 - exp(-dt / (tow > S.tow ? 0.18 : 0.07)));
     // a landing: how hard, once, as the wing goes back in
     if (A) { S.airT = S.air ? S.airT + (dt || 0) : 0; S.air = true; } else if (S.air) { S.air = false; if (r.land) { const hit = clamp(num(r.land.impact, clamp(-num(r.clrv, 0) / 7, 0, 1)), 0, 1); S.hit = hit; S.qv += 0.5 + 3.0 * hit; S.lyv -= 1.2 * hit; S.ryv -= 1.2 * hit; } }
     if (dt > 0) S.hit *= exp(-dt / 0.35);
     // shaky: wobbling, thrown about by foam, or skidding. Comes on fast, dies away slowly
     { const w = clamp(0.16 * abs(num(r.phv, 0)) + 0.22 * abs(num(r.thv, 0)) + 0.20 * num(r.wob, 0) + 0.7 * num(r.foam, 0) + 0.5 * num(r.skid, 0) + 0.25 * num(r.tube, 0) - 0.08, 0, 1) * (A ? 0.4 : 1); S.inst = fresh ? w : S.inst + (w - S.inst) * (1 - exp(-dt / (w > S.inst ? 0.10 : 0.55))); }
-    const t = S.t, bad = S.inst, n1 = 0.55 * sin(t * 6.7) + 0.45 * sin(t * 10.9 + 1), n2 = 0.6 * sin(t * 5.3 + 2) + 0.4 * sin(t * 12.1), n3 = 0.6 * sin(t * 7.9 + 4) + 0.4 * sin(t * 4.1 + 1), live = 0.012 * sin(t * 1.9) + 0.008 * sin(t * 3.1 + 1);
+    const t = S.t, bad = S.inst, n1 = 0.55 * sin(t * 6.7) + 0.45 * sin(t * 10.9 + 1), n2 = 0.6 * sin(t * 5.3 + 2) + 0.4 * sin(t * 12.1), n3 = 0.6 * sin(t * 7.9 + 4) + 0.4 * sin(t * 4.1 + 1), live = 0.018 * sin(t * 1.3) + 0.012 * sin(t * 2.9 + 1);      // never quite still
     // balance: he hangs over his feet along the pull he feels, which is not the way the mast points when a turn starts, ends or skids
     const side = clamp(Math.atan(S.al / G) + ph, -0.5, 0.5) * (A ? 0 : 1), fore = clamp(sin(th) + S.af / G * (1 - 0.7 * S.tow), -0.6, 0.6);
     const duck = clamp(num(r.duck, 0), 0, 1), tuck = A ? clamp(num(A.tuck, num(A.u, 0)), 0, 1) : 0, fear = clamp(num(e.fear, 0), 0, 1) * (1 - duck), fast = ease(8, 15, V0) * (1 - S.tow), turn = abs(lw), p = num(e.pump, -1), heave = clamp(num(e.pull, 0.5), 0, 1);
     // in the air: springs up, pulls the board up under him, then reaches for the water with his legs
     let up = 0, near = 0, wind = 0; if (A) { near = ease(0.42, 0.12, num(A.tl, 1)); up = ease(0.08, 0.32, S.airT) * (1 - near); wind = spun ? clamp(num(A.w, 0) / 5, -1, 1) : 0; }
     const pu = p >= 0 ? min(1, p / 0.6) : 0, press = p >= 0 ? sin(2 * PI * pu) * (pu < 0.5 ? 1 : 0.55) : 0, swing = p >= 0 ? sin(2 * PI * min(1, pu * 1.05) - 0.7) * sin(PI * pu) + 0.35 * sin(PI * pu) : 0;
-    W.q = 0.075 + 0.07 * fast + 0.055 * turn + 0.30 * duck + 0.09 * fear + 0.05 * bad + 0.27 * press + 0.10 * S.hit + 0.06 * S.tow + live * 0.4;
+    W.q = 0.075 + 0.07 * fast + 0.055 * turn + 0.30 * duck + 0.09 * fear + 0.05 * bad + 0.27 * press + 0.10 * S.hit + 0.09 * S.tow + live * 0.4;
     if (A) W.q = lerp(-0.03, 0.17 + (spun ? 0.10 : 0.02) + 0.15 * tuck, up) + 0.05 * near;
     // weight goes over before the board does: lw is what he asks of it, ph is what it has done so far
-    W.hx = 0.055 + 0.30 * W.q - 0.12 * lw + 0.42 * side + 0.02 * bad * n1; W.hz = 0.055 + 0.13 * xw + 0.40 * fore + 0.03 * bad * n2 + 0.05 * press - 0.11 * S.tow * (0.4 + 0.6 * heave) + 0.03 * fast;
+    W.hx = 0.055 + 0.8 * live + 0.30 * W.q - 0.12 * lw + 0.42 * side + 0.02 * bad * n1; W.hz = 0.055 + 0.13 * xw + 0.40 * fore + 0.03 * bad * n2 + 0.05 * press - 0.15 * S.tow * (0.4 + 0.6 * heave) + 0.03 * fast;
     W.tx = -0.17 - 0.95 * max(0, W.q - 0.05) - 0.10 * lw + 0.45 * side - 0.25 * tuck - 0.06 * fear + 0.07 * bad * n3 + 0.4 * live; W.tz = 0.10 + 0.24 * xw + 0.55 * fore + 0.10 * fast + 0.12 * duck - 0.30 * S.tow * (0.4 + 0.6 * heave) + 0.08 * press + 0.06 * bad * n1 - 0.05 * near;
     // turning starts at the eyes, then shoulders, then hips. Turning right (toes) closes the chest, left opens it down the line
     const lead = clamp(0.75 * lw + 0.10 * S.pv - 0.030 * S.al, -1.1, 1.1);
     W.hy = -0.62 * lead * (1 - 0.5 * S.tow) - 0.10 * fear; W.hp = -0.10 - 0.10 * fast + 0.10 * duck - 0.10 * turn - 0.12 * S.hit + 0.10 * fear;
-    W.yc = 0.72 - 0.42 * lead + 0.30 * S.tow + 0.14 * duck + 0.10 * fast + 0.08 * press; W.yh = 0.46 - 0.20 * lw + 0.12 * S.tow + 0.06 * duck + 0.08 * fast;
+    W.yc = 0.72 - 0.42 * lead + 0.50 * S.tow + 0.14 * duck + 0.10 * fast + 0.08 * press; W.yh = 0.46 - 0.20 * lw + 0.24 * S.tow + 0.06 * duck + 0.08 * fast;
     if (spun) { W.yc = 0.72 - 0.45 * wind * m * num(A.k && A.k[1] < 0 ? 1 : -1, 1) * (1 - near); }
     // arms, seen from the chest: l the leading hand, r the trailing one. x across towards the nose side, y up, z out in front of the chest
     const low = 0.10 * W.q, toe = max(0, lw), heel = max(0, -lw);
@@ -87,7 +87,7 @@
     lz += 0.18 * swing; ly += 0.30 * swing; rz += 0.22 * swing; ry += 0.26 * swing; rx += 0.05 * swing;                       // pumping: back as he sinks, up and through as he springs
     lx += bad * (0.10 + 0.07 * n1); ly += bad * (0.17 + 0.10 * n2); rx -= bad * (0.12 + 0.07 * n3); ry += bad * (0.20 - 0.10 * n2); ly += live; ry -= live * 0.8;
     if (A) {
-      const f = up * (spun ? 1 : 0); lx = lerp(0.24 + 0.08 * near, 0.06, f); ly = lerp(-0.12 - 0.10 * near, -0.24, f); lz = lerp(0.22, 0.27, f); rx = lerp(-0.30 - 0.06 * near, -0.07, f); ry = lerp(-0.10 - 0.08 * near, -0.25, f); rz = lerp(0.08, 0.27, f);
+      const f = up * (spun ? 1 : 0); lx = lerp(0.24 + 0.08 * near, 0.06, f); ly = lerp(-0.20 - 0.08 * near, -0.26, f); lz = lerp(0.22, 0.27, f); rx = lerp(-0.30 - 0.06 * near, -0.07, f); ry = lerp(-0.19 - 0.06 * near, -0.27, f); rz = lerp(0.08, 0.27, f);
       if (tuck > 0) { lx = lerp(lx, 0.34, tuck); ly = lerp(ly, 0.02, tuck); lz = lerp(lz, 0.10, tuck); }      // one hand on the rail, the other out for balance
     }
     S.grab = fresh ? 0 : S.grab + (ease(0.3, 0.75, tuck) * (1 - near) - S.grab) * (1 - exp(-dt / 0.09));
@@ -96,7 +96,7 @@
     else for (let n = ceil(dt / 0.006), h = n ? dt / n : 0; n > 0; n--) {
       const qv = S.qv; go(S, 'q', W.q, 9.5, 0.72, h, A ? 0 : 1.15 * G * (load - 1) * st);       // legs: the g he feels squashes him, a drop lets him stand up, so the head stays level
       const drop = (S.qv - qv) / h * 0.5, roll = S.pv * 9;
-      go(S, 'hx', W.hx, 10, 0.85, h, 0); go(S, 'hz', W.hz, 8.5, 0.85, h, 0); go(S, 'tx', W.tx, 8, 0.72, h, S.pv * 2.2); go(S, 'tz', W.tz, 7.5, 0.75, h, 0);
+      go(S, 'hx', W.hx, 10, 0.85, h, 0); go(S, 'hz', W.hz, 8.5, 0.85, h, 0); go(S, 'tx', W.tx, 8, 0.72, h, S.pv * 2.2); go(S, 'tz', W.tz, 7.5, 0.75, h, S.tug * S.tow * 5);
       go(S, 'hy', W.hy, 11, 0.9, h, 0); go(S, 'hp', W.hp, 8, 0.9, h, 0); go(S, 'yc', W.yc, 7.5, 0.8, h, 0); go(S, 'yh', W.yh, 6, 0.85, h, 0);
       go(S, 'lx', W.lx, 7.5, 0.62, h, roll * 0.35); go(S, 'ly', W.ly, 8, 0.6, h, drop); go(S, 'lz', W.lz, 7.5, 0.62, h, -S.af * 0.5); go(S, 'rx', W.rx, 7, 0.62, h, roll * 0.35); go(S, 'ry', W.ry, 7.5, 0.6, h, drop); go(S, 'rz', W.rz, 7, 0.62, h, -S.af * 0.5);
     }

@@ -387,7 +387,7 @@
       if (g.mode === 'ride') { audio.event('release'); }
       if (g.mode === 'down' && g.why === P.CLEAN) { tumble = null; tumT = 0; g.held = false; audio.event('goal'); }
       else if (g.mode === 'down') {
-        tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.start(g.rider, g.slip || g.why); tumT = 0; if (P.made(g.why)) audio.event('goal'); else health.fall(P.parts(g.rider.x, g.rider.z, g.t).H); pinnedBy = -1; g.held = false; audio.event('splash');
+        tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.start(g.rider, g.slip || g.why, undefined, bodyNow()); tumT = 0; if (P.made(g.why)) audio.event('goal'); else health.fall(P.parts(g.rider.x, g.rider.z, g.t).H); pinnedBy = -1; g.held = false; audio.event('splash');
         kick = Math.min(0.3, 0.02 * g.rider.V); kickT = 0;
       }
       if (g.mode === 'tow') { cam.glide(); tumble = null; lift = null; screens.cue(''); wake.reset(); sledPsi = null; coach.reset(); wasUp = false; ui.classList.remove('go'); }
@@ -446,6 +446,11 @@
     const b = E.at(mSled, [L.half + 0.10, 0.20, -L.len * 0.66]); E.matrix(m3, b[0], b[1], b[2], sledPsi, sledTh, -1.42); E.draw(M.board, m3); E.draw(M.foil, m3);
   }
   // The driver, with his weight on his legs and one eye on the foiler: now and then on the rope, all the time once he has let go
+  // his joints in the world, as he was drawn last, moved along to where he is now
+  function bodyNow() {
+    if (!his || !his.j || !his.j.hc) return null; const r = g.rider, o = {}, dx = r.x - m3[12], dy = r.y - m3[13], dz = r.z - m3[14]; if (Math.hypot(dx, dy, dz) > 3) return null;
+    for (const n in his.j) { const p = o[n] = E.at(m2h, his.j[n]); p[0] += dx; p[1] += dy; p[2] += dz; } return o;
+  }
   const seat = {}, seek = { id: '', look: 0, mate: 0 };
   function helm(g, k) {
     const r = g.rider, id = kitParts.ski.id, dt = seat.g === g && seat.id === id ? g.t - seat.at : NaN, a = Math.atan2(r.x - k.x, r.z - k.z) - k.psi, b = Math.atan2(Math.sin(a), Math.cos(a)), far = Math.hypot(r.x - k.x, r.z - k.z); seat.g = g; seat.id = id; seat.at = g.t;

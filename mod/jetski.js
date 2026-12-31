@@ -156,7 +156,7 @@
   /* His weight, on springs, pushed about by what the hull does. S keeps it from frame to frame.
      y: hips off the seat, or legs bent when he stands; x, z: sideways and fore and aft; tx, tz: the lean of his back; yaw: where he looks.
      e: { id, look: 0 to 1 he looks for the foiler, mate: which way that is from the nose (rad, + is left) } */
-  const go = (s, n, to, w, z, h, f) => { const v = n + 'v'; s[v] += (w * w * (to - s[n]) - 2 * z * w * s[v] + (f || 0)) * h; s[n] += s[v] * h; };
+  const VEL = { y: 'yv', x: 'xv', z: 'zv', tx: 'txv', tz: 'tzv', yaw: 'yawv' }, go = (s, n, to, w, z, h, f) => { const v = VEL[n]; s[v] += (w * w * (to - s[n]) - 2 * z * w * s[v] + (f || 0)) * h; s[n] += s[v] * h; };
   function feel(S, k, dt, e) {
     const on = e && e.id === 'stand', A = k.fly, st = steerOf(k), V = Math.max(0, num(k.V, 0)), pit = A ? 0 : clamp(num(k.pit, 0), -.9, .9), rol = A ? 0 : clamp(num(k.rol, 0), -.8, .8), air = clamp(num(k.air, 0), 0, 1), fast = Math.min(1, V / 11), vy = num(k.vy, 0);
     const fresh = S.y === undefined || !(dt >= 0) || dt > .25; if (fresh) Object.assign(S, { yv: 0, xv: 0, zv: 0, txv: 0, tzv: 0, yawv: 0, stv: 0, ay: 0, af: 0, vy, V, chop: 0, t: 0 });
