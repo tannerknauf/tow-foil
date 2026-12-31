@@ -56,4 +56,13 @@ try {                                                               // leaving t
   }
   say(n > 3 && out >= n - 1 && face === m, 'leaving the wave: ' + out + ' of ' + n + ' rides out over the back were clean, and no crash on the face scored more than ' + high, 'expected nearly all of them clean, and no crash above 3');
 } catch (e) { say(false, 'leaving the wave', e.stack.split('\n').slice(0, 3).join(' ')); }
+try {                                                               // letting him off while a wave has the ski going backwards: the player must always get the controls back
+  const P = require('../physics.js'), G = require('../gear.js'); G.use(G.DEFAULT); let n = 0, ok = 0, worst = 0;
+  for (const spot of ['napali', 'peahi', 'nazare']) for (const back of [4, 8, 12]) for (let i = 0; i < 4; i++) {
+    P.setSpot(spot); const g = P.newGame('medium', { wave: i / 4 }), k = g.ski, c = {}; g.mode = 'down'; g.wasRide = true; g.on = false; g.downT = g.t; g.swim = [130 * P.W.k, P.W.B0 - 150 * P.W.k]; P.startRescue(g);
+    k.x = 130 * P.W.k; k.z = P.W.B0 - 150 * P.W.k; k.y = P.height(k.x, k.z, g.t); k.psi = Math.PI; k.vz = back; k.vx = 0; g.phase = 'carry'; g.phaseT = 2; n++; let t = 0;      // nose out to sea, sliding back towards the beach
+    for (; t < 15 && g.mode === 'rescue'; t += 1 / 240) { c.release = !g.dropping; P.stepGame(g, 1 / 240, c); if (k.flip) break; } if (g.mode !== 'rescue' || !g.dropping || k.flip) ok++; worst = Math.max(worst, t);
+  }
+  say(ok === n, 'letting him off while sliding backwards works ' + ok + ' of ' + n + ' times, in ' + worst.toFixed(1) + ' s at most', 'the ski runs away with no controls');
+} catch (e) { say(false, 'letting him off while sliding backwards', e.stack.split('\n').slice(0, 3).join(' ')); }
 console.log(bad ? '\n' + bad + ' thing(s) broken. Do not approve this yet.' : '\nAll good.'); process.exit(bad ? 1 : 0);

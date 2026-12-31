@@ -189,7 +189,9 @@
   let pinnedBy = -1, lift = null, late = 0, driver = null;
   function rescue() {
     if (after === 'again') { after = null; return restart(true); } if (after) return goHome(); if (ended) return restart();      // the ski went over: back to the boat
-    if (!playing || paused || g.mode !== 'down' || !P.startRescue(g)) return;
+    if (!playing || g.mode !== 'down') return; if (paused) setPaused(false);
+    if (!carded && (run && run.heat && R.over(run.heat) || result && (result.all || []).some(q => q.whole))) return;      // a finished heat or mission is never skipped by a quick press: its card comes first
+    if (!P.startRescue(g)) return;
     screens.hideDown(); if (!tumble) { sitDown(); } carded = false; lift = null; late = 0; sledPsi = null; if (g.moved) { wake.reset(); g.moved = false; } cam.reset2(); audio.event('up'); canvas.focus({ preventScroll: true });
   }
   // After a clean pull-out he is still stood on the board; he steps off it into the water, so there is somebody to pick up
@@ -289,7 +291,7 @@
     // The clock runs while he tows, rides and goes back out. It waits while a card is up.
     const H = run && run.heat; if (H && !show && !H.done && !after && !(ended && ended.shown) && (g.mode !== 'down' || !carded)) {
       const was = Math.ceil(H.len - H.time), e = R.tick(H, dt), left = Math.ceil(H.len - H.time); if (left !== was && left > 0 && left <= 10) audio.event('tick'); if (e === 'in') audio.event('bank');
-      if (e === 'end') { audio.event('horn', 1); if (g.mode !== 'ride' && !ended) { const d = heatOver(); goalHit(d.got); result = { f: null, all: [...(run.paid || []), ...d.got], cups: d.cups }; run.paid = []; ended = { t: 0, horn: true }; screens.cue(''); ui.classList.remove('go'); } }
+      if (e === 'end') { audio.event('horn', 1); if (g.mode !== 'ride' && !ended) { const d = heatOver(); goalHit(d.got); result = { f: null, all: [...(result && result.all || []), ...(run.paid || []), ...d.got], cups: [...(result && result.cups || []), ...d.cups] }; run.paid = []; ended = { t: 0, horn: true }; screens.cue(''); ui.classList.remove('go'); } }
     }
     if (show) { if (field.rider) { tv.score(field.rider.score); filming(dt); } else endShow(); }
     const f = { ...tricks.facts(), fast: g.fast || 0 }; free = g.mode === 'ride' && g.free ? free + dt : 0; board.update({ mode: g.mode, tricks, exit: { out: g.mode === 'ride' && g.out || 0, free }, waves: lesson ? null : { list: H ? run.waves : sheet, live: g.mode === 'ride' && tricks.on ? tricks.judged('clean').clean : null, heat: H }, lesson: say, title: run ? run.m.name : '', goals: goalList(f) }, dt);
@@ -514,7 +516,7 @@
     try { if (inLocker) { g.t += dt; drawLocker(dt); } else if (!playing) { g.t += dt; drawHome(dt); touch.update('down', false); } else { update(dt); draw(dt); }
       if (Q.probe) { let best = 1e9; const done = () => E.gl.readPixels(0, 0, 1, 1, E.gl.RGBA, E.gl.UNSIGNED_BYTE, px1); done(); for (let i = 0; i < (best > 200 ? 1 : 3) && (i === 0 || best < 60); i++) { const t = performance.now(); if (inLocker) drawLocker(0); else if (!playing) drawHome(0); else draw(0); done(); best = Math.min(best, performance.now() - t); } Q.report(best); last = performance.now(); } } catch (e) { if (!err) { err = e; console.error(e); screens.showError('Something broke: ' + e.message); } }
   }
-  window.TowFoil = { E, human, career, tricks, get lobby() { return lobby; }, get run() { return run; }, get lesson() { return lesson; }, get ended() { return ended; }, keys(c, on) { dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })); }, setOpt, opt, settings, goHome, rescue, homeStart, get lift() { return lift; }, get tumble() { return tumble; }, drawHome, setMode, openLocker() { openPage(locker); }, openRiders() { openPage(riders); }, closeLocker, useKit, drawLocker, get g() { return g; }, set bot(b) { bot = !!b; auto = F.auto.create(b === true ? { side: 1 } : b || {}); }, play, restart, Q, cam, stepOnly(d) { update(d); aim(d, canvas.clientWidth / canvas.clientHeight); }, step(sec) { for (let i = 0; i < sec * 60; i++) { update(1 / 60); aim(1 / 60, canvas.clientWidth / canvas.clientHeight); } draw(1 / 60); }, freeze(b) { paused = b; },
+  window.TowFoil = { get state() { return { paused, carded, tumT, after, inLocker: !!inLocker, show: !!show, lastMode, tumble: !!tumble }; }, E, human, career, tricks, get lobby() { return lobby; }, get run() { return run; }, get lesson() { return lesson; }, get ended() { return ended; }, keys(c, on) { dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })); }, setOpt, opt, settings, goHome, rescue, homeStart, get lift() { return lift; }, get tumble() { return tumble; }, drawHome, setMode, openLocker() { openPage(locker); }, openRiders() { openPage(riders); }, closeLocker, useKit, drawLocker, get g() { return g; }, set bot(b) { bot = !!b; auto = F.auto.create(b === true ? { side: 1 } : b || {}); }, play, restart, Q, cam, stepOnly(d) { update(d); aim(d, canvas.clientWidth / canvas.clientHeight); }, step(sec) { for (let i = 0; i < sec * 60; i++) { update(1 / 60); aim(1 / 60, canvas.clientWidth / canvas.clientHeight); } draw(1 / 60); }, freeze(b) { paused = b; },
     pose(zp, d, s, hdg, view) {                                      // test hook: put the rider on the wave and look from a chosen side
       const r = g.rider, sd = Math.sign(hdg) || 1; g.t = (zp + 8 * P.W.L) / P.W.C; r.z = zp + s; r.x = sd * (d + Math.max(0, zp) * P.W.PEEL / P.W.C);
       r.psi = hdg; const V = 8.8; r.vx = V * Math.sin(hdg); r.vz = V * Math.cos(hdg); r.vy = 0; const w = P.water(r.x, r.z, g.t); r.y = w.h + 0.42; r.th = Math.atan(w.hx * Math.sin(hdg) + w.hz * Math.cos(hdg)); r.ph = -0.15 * sd; r.stand = 1; r.wet = 0;

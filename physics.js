@@ -604,8 +604,10 @@
     if (inp.tricks) stunt(k, dt, g.t, st, u);
     if (k.flip || k.fly) { /* upside down or in the middle of a trick: nothing to steer */ }
     else if (g.dropping) {                                            // ease to a stop, then he slides off the back with the handle
-      k.steer = 0; k.thr += ((k.V > 2 ? -0.3 : 0) - k.thr) * min(1, dt / 0.2);
-      if (k.V < 2.6) return void drop(g);
+      const along = k.vx * sin(k.psi) + k.vz * cos(k.psi); g.easing = (g.easing || 0) + dt;      // the brake is gas the other way from how it is moving, or a ski shoved backwards by a wave would never stop
+      k.steer = 0; k.thr += ((k.V > 2 ? -0.3 * Math.sign(along) : 0) - k.thr) * min(1, dt / 0.2);
+      if (k.V < 2.6) { g.easing = 0; return void drop(g); }
+      if (g.easing > 7 || !outBack(k.x, k.z, g.t)) g.dropping = false;                   // it is taking too long, or a wave got him: the ski is his again
     } else if (g.self && g.idle > 1.4 && g.phase === 'fetch') fetch(g, dt);      // self: only the tests let the ski drive itself
     else if (g.self && g.phase === 'carry' && g.idle > (g.due < 7 ? 0.5 : 2.5) && !outBack(k.x, k.z, g.t)) away(k, dt, g, g.t);
     else trigger(k, u, st, dt);
@@ -618,7 +620,7 @@
       if (min(d, hypot(sx, sz)) < GRAB.near && !g.held && k.V < GRAB.V && g.phaseT > 1.0) { g.phase = 'carry'; g.phaseT = 0; g.from = null; g.idle = 0; g.due = danger(k.x, k.z, g.t, 9); g.eyeT = 0; follow(g); }
     }
     g.canDrop = g.phase === 'carry' && !g.dropping && !k.flip && g.phaseT > 0.8 && outBack(k.x, k.z, g.t);
-    if (inp.release && g.canDrop) { g.dropping = true; g.canDrop = false; }
+    if (inp.release && g.canDrop) { g.dropping = true; g.easing = 0; g.canDrop = false; }
   }
   // Just the ski and the waves: nobody on the rope, nobody to fetch.
   function solo(g, dt, inp) {
