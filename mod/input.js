@@ -100,6 +100,7 @@
       const key = String(e.key || '').toLowerCase();
       if (key === 'r') call('restart');
       else if (key === 'h') call('home');
+      else if (key === 'n') call('next');
       else if (key === 'v') call('view');
       else if (key === 'm') call('mute');
       else if (key === 'l') call('assist');

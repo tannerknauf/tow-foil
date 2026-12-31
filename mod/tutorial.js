@@ -16,6 +16,7 @@
     { id: 'turnB', when: 'ride', title: 'Top turn', text: c => `Now slide ${c.back} and hold it, to drop back down the face. Bottom, top, bottom, top is how you stay on the wave.`, test: c => c.has('top', 'snap', 'cutback', 'roundhouse') },
     { id: 'pump', when: 'ride', title: 'Pump', key: 'Space', text: () => 'Press Space to push down and spring up. It gives a burst of speed when the wave goes soft, and tires him out.', touch: 'Tap Pump for a burst of speed when the wave goes soft. It tires him out.', test: c => c.g.pumpT >= 0 },
     { id: 'link', when: 'ride', title: 'Link your turns', text: () => 'Start the next move before the timer runs out. Every different move adds to the multiplier. Glide out to bank it: if you fall, the line only counts once.', test: c => !!c.tricks.line && c.tricks.line.n >= 2 },
+    { id: 'exit', when: 'ride', title: 'Pull out', tries: 3, text: c => `Finish every wave on purpose. Climb and ride out over the back of it, or steer ${c.out} onto the soft shoulder and hold it straight until the bar fills. Once you are over the back, a breach or a touchdown costs nothing. Fall on the face and the wave never scores more than 3.`, test: () => false },
     { id: 'jump', when: 'ride', title: 'Jump', tries: 2, text: () => 'Drop down the face until your speed is past the jump mark, then pull your finger all the way back. In the air, follow the ring on the pad to come down level.', test: c => !!c.g.rider.air },
     { id: 'swap', when: 'down', title: 'He is in the water', key: 'Space', text: () => 'Every ride ends like this. Press Space to take the ski and go and get him.', touch: 'Every ride ends like this. Tap Pick him up to take the ski.', test: () => false },
     { id: 'fetch', when: 'fetch', title: 'Go and get him', key: '\u2191 \u2190 \u2192', text: () => 'Drive over, then slow right down and pull up beside him. Hit whitewater nose first: if the ski flips, the run is over.', test: () => false },
@@ -35,13 +36,13 @@
       if (now !== was) {                                               // some lessons are the move from one part of the game to the next
         const by = id => tick(LESSONS.find(l => l.id === id));
         if (was === 'tow' && now === 'ride') { by('go'); by('find'); } if (was === 'down' && (now === 'fetch' || now === 'carry')) by('swap'); if (now === 'carry') by('fetch'); if (was === 'carry' && now === 'tow') { by('out'); by('drop'); }
-        if (was === 'ride') { rides++; const j = list.find(l => l.id === 'jump'); if (seen.jump && rides - seen.jump + 1 >= j.tries) done.jump = true; }      // a jump is hard: a couple of goes at it is enough to move on
+        if (was === 'ride') { rides++; if (P.made(g.why)) by('exit'); for (const l of list) if (l.tries && seen[l.id] && rides - seen[l.id] + 1 >= l.tries) done[l.id] = true; }      // these are hard: a few goes is enough to move on
         was = now;
       }
       good = Math.max(0, good - dt);
       let cur = null; for (const l of list) if (l.when === now && !done[l.id]) { cur = l; break; }
       if (cur && l0(cur, c, dt)) { tick(cur); cur = null; }
-      if (cur && cur.id === 'jump' && !seen.jump) seen.jump = rides + 1;
+      if (cur && cur.tries && !seen[cur.id]) seen[cur.id] = rides + 1;
       api.finished = list.every(l => done[l.id]);
       if (good > 0) return { n: api.count, of: list.length, title: goodText, text: '', good: true };
       if (api.finished) return null;

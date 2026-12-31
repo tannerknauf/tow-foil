@@ -132,7 +132,7 @@
         c.beginPath(); c.moveTo(kx, ky); c.lineTo(mx, my);
         c.strokeStyle = INK; c.lineWidth = 3.4; c.stroke(); c.strokeStyle = g.pull > 420 ? CORAL : '#fff'; c.lineWidth = 1.6; c.stroke();
       }
-      if (g.mode === 'solo') return shape(c, kx, ky, k.trick ? k.trick.go : k.psi, size * 0.95, MAN, [INK, '#fff']);      // you are here
+      if (g.mode === 'solo') return shape(c, kx, ky, k.psi, size * 0.95, MAN, [INK, '#fff']);      // you are here
       shape(c, kx, ky, k.psi, size * 0.85, SKI, ['#ffffff', INK]);
     }
     if (g.mode === 'rescue') {
