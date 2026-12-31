@@ -25,6 +25,7 @@ The people who own this game do not code. Do the technical work for them and exp
 - Waves are judged like the WSL, and strictly: a 9 has to be nearly perfect. A fall never scores more than 3. That is only for a fall on the face. Once he is over the back, or clearly on his way over it, the wave is finished clean: a breach, a touchdown or a fall out there costs nothing. On the soft shoulder in front of the wave he holds it straight to finish. Touching down on the face is not a fall either: he loses speed and can pump back up, and his line carries on.
 - The tour is a ladder: Rookie, Amateur, Pro, World Championship. Only winning the season opens the next one. Nothing skips a step.
 - The campaign and the tour earn shells, and shells buy gear. In Free Play everything is unlocked.
+- The riders wear a slim inflatable big-wave vest, not a foam life jacket. Outfits are Wetsuit, Shorty and Rash guard (with board shorts); everyone keeps a top on. Each rider has a colour of their own, picked on the Riders page, free. Grayson has no hat.
 - No step offs: he gets into waves on the rope.
 - Real physics and real-looking water. Don't add things nobody asked for.
 
@@ -54,7 +55,7 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `mod/people.js` `mod/rider-*.js` `mod/rider.js` | The riders (Grayson, Tanner, Caitlin), and how they stand and move |
 | `mod/jetski.js` `mod/ski.js` | The jet ski, its sled and how the driver sits. `mod/ski.js` is the shape, built in Blender by `blender/ski.py`. Paint colours are `SKINS` in `gear.js` |
 | `mod/emotes.js` | The emotes on the Riders page. Add one by adding a line to `MOVES` and to `LIST` |
-| `blender/` | Builds the `mod/rider-*.js` files and `mod/ski.js` in Blender. The game does not need it to run. `people.py` is how each person looks, `head.py` eyes and hair, `clothes.py` the wetsuit and vest. Then run `surf.py` (plain Python, no Blender): it cuts the other surf outfits. Names for the buttons are in `gear.js` |
+| `blender/` | Builds the `mod/rider-*.js` files and `mod/ski.js` in Blender. The game does not need it to run. `people.py` is how each person looks, `head.py` eyes and hair, `clothes.py` the wetsuit and vest. Then run `surf.py`, `dress.py` and `vest.py` in that order (plain Python, no Blender): they cut the other surf outfits, tidy them and give Grayson hair, and slim the vest. Names for the buttons are in `gear.js` |
 | `mod/camera.js` `mod/input.js` `mod/touch.js` | Views, keys and trackpad, phones |
 
 ## Things that trip people up

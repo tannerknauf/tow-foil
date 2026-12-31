@@ -98,6 +98,11 @@ void person(vec3 q, inout vec3 n, out vec3 c, out vec3 m, inout float occ) {
     if (g > 0.05 && g < 0.15) c = mix(c, vec3(0.36, 0.42, 0.50), 0.16 * f1.b) * (1.0 + 0.22 * sin((q.x + q.z + y) * 2300.0) * vis); else if (g > 0.15 && g < 0.25) c *= 1.0 + 0.10 * vis * step(0.86, max(fract(q.x * 170.0), fract(y * 170.0))); m = vec3(mix(vK.x, 0.62, uWet * 0.6), 0.0, 0.0); c *= mix(1.0, 0.78, uWet);
   } else if (kind == 9) { n = normalize(n + (f0.bab - 0.5) * 0.12 + (f1.bab - 0.5) * 0.13 + vec3(0.0, cr * 0.24, 0.0)); c *= 0.90 + 0.2 * f0.b; m = vec3(vK.x + 0.08 + 0.14 * f1.a, 0.0, 0.05); }      // leather
   else if (kind == 10) { n = normalize(n + (f1.bab - 0.5) * 0.05); c *= 0.85 + 0.30 * f1.b; m.x += 0.12 * f0.b; }                                    // armour plate, metal
+  else if (kind == 11 && vK.y > 0.2 && vK.y < 0.8) {                                                                 // the rash guard and the board shorts (marks from blender/dress.py): navy, with the front or a stripe in the colour from the locker
+    float d, w; if (vK.y < 0.45) { float s = uEl.x / 0.312; d = mix(0.140, 0.062, smoothstep(uNk.y - 0.19, uNk.y + 0.02, y)) * s + 0.016 * s * smoothstep(0.12, 0.0, abs(y - uNk.y + 0.20)) - ax; } else { float h = y - uKn.y - 0.055; d = min(h - 0.024, 0.060 - h); }
+    w = fwidth(d) + 1e-5; float k = smoothstep(-w, w, d), seam = 1.0 - smoothstep(0.0009, 0.0009 + w, abs(d)); vec3 navy = vec3(0.010, 0.020, 0.060), own = uSuit * uSuit * 0.85; c = mix(navy, own, k) * (0.90 + 0.2 * f0.b); c *= 1.0 - 0.45 * seam;
+    n = normalize(n + (f1.bab - 0.5) * 0.10 + vec3(0.0, cr * 0.12, 0.0)); m = vec3(mix(vK.x, 0.56, uWet * 0.7), 0.0, 0.0); c *= mix(1.0, 0.84, uWet);
+  }
   else if (kind == 11) { float own = step(0.10, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))); c = mix(uSuit * uSuit * c * 0.9, c, own) * (0.90 + 0.2 * f0.b); if (vK.y > 0.9) m = vec3(0.4, 0.0, 0.0); }      // painted in the colour picked in the locker
 }
 // what plain lighting leaves out: light soaking through skin, the sheen along hair, lit strips

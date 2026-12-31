@@ -84,14 +84,14 @@
   let me = null; try { me = JSON.parse(store.get('me', 'null')); } catch (e) { /* first visit */ } var mine = k => ({ ...k, ...me });
   let skiId = null, kitParts, inLocker = null, spin = 0;
   function useKit(sel) {
-    kit = F.gear.clean(sel); me = { rider: kit.rider, fits: kit.fits }; store.set('me', JSON.stringify(me)); kitParts = F.gear.use(kit); if (!campaign) store.set('kit', JSON.stringify(kit));
+    kit = F.gear.clean(sel); me = { rider: kit.rider, fits: kit.fits, hues: kit.hues }; store.set('me', JSON.stringify(me)); kitParts = F.gear.use(kit); if (!campaign) store.set('kit', JSON.stringify(kit));
     for (const n of ['board', 'foil']) { if (M[n]) E.dropMesh(M[n]); M[n] = E.makeMesh(F.look.finish(n, F.board[n](kitParts), 1)); }
     const id = kitParts.ski.id, skin = kitParts.skin; if (skiId !== id + skin.id) { skiId = id + skin.id; for (const n of ['hull', 'bars', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.jetski.hull(id, skin)); M.bars = E.makeMesh(F.jetski.bars(skin)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
   }
   useKit(mine(kit));
   const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, shop: () => campaign ? career : null, landed: () => career.tricks, page: () => campaign ? career.page : null, bought() { audio.event('buy'); }, tab(k) { lockSki = k === 'ski'; } });
   let lockSki = false;
-  const riders = F.riders.create(ui, { current: () => kit.rider, pick(id) { useKit({ ...kit, rider: id }); }, fit: id => kit.fits[id], wear(id, f) { useKit({ ...kit, fits: { ...kit.fits, [id]: f } }); }, role: id => { const c = cast(); return id === c.rider ? 'Riding' : id === c.driver ? 'Drives the jet ski' : 'On the boat'; }, close: closeLocker });
+  const riders = F.riders.create(ui, { current: () => kit.rider, pick(id) { useKit({ ...kit, rider: id }); }, fit: id => kit.fits[id], wear(id, f) { useKit({ ...kit, fits: { ...kit.fits, [id]: f } }); }, hue: id => kit.hues[id], paint(id, c) { useKit({ ...kit, hues: { ...kit.hues, [id]: c } }); }, role: id => { const c = cast(); return id === c.rider ? 'Riding' : id === c.driver ? 'Drives the jet ski' : 'On the boat'; }, close: closeLocker });
   const crowd = F.podium.podium(ui, { current: () => kitParts.rider.id, close: closeLocker });      // the crew on the dock when something big is won
   M.deck = E.makeMesh(F.riders.deck());
   // The ski, its handlebars and the sled on its strap. m: where the ski is; afloat: the sled follows the water
@@ -128,7 +128,7 @@
     const L = F.spots.now.sun, a = Math.atan2(L[0], L[2]) + 0.6, fx = Math.sin(a), fz = Math.cos(a), spot = (x, y, z) => [x * fz + z * fx, y, cz - x * fx + z * fz];      // spot: across the dock, up, towards the camera
     E.begin({ pos: spot(ridX, cy + 0.42, d), target: spot(ridX, cy, 0), roll: 0, fov, clock: t }, t % F.waveglsl.period, Math.round(w * s), Math.round(h * s));
     E.matrix(m3, 0, by, cz, a, 0, 0); E.draw(M.deck, m3);
-    ids.forEach((id, i) => { const q = spot(X(i), by, id === riders.id ? 0.22 : 0); E.matrix(m1, q[0], q[1], q[2], a + riders.turn(id), 0, 0); human(F.emotes.pose(riders.move(id), riders.since(id), t + i * 5.3), stretch(m1, tall(id)), { id, suit: kitParts.suit.a }); });
+    ids.forEach((id, i) => { const q = spot(X(i), by, id === riders.id ? 0.22 : 0); E.matrix(m1, q[0], q[1], q[2], a + riders.turn(id), 0, 0); human(F.emotes.pose(riders.move(id), riders.since(id), t + i * 5.3), stretch(m1, tall(id)), { id, suit: F.gear.hue(kit, id) }); });
     E.finish({ focus: { x: 0, y: by + 1.0, z: cz, r: 3.2 }, wake: null, dots: null });
     const xs = ids.map((id, i) => slim ? w * (i + 0.5) / n : E.project(spot(X(i), by, 0))[0] * w); riders.place(xs, xs[1] - xs[0]);
   }
@@ -452,7 +452,7 @@
   const bare = g => g.mode === 'solo' || g === hg && alone();
   // Everyone and everything on the water, for the game g.
   function figures(g, fell) {
-    const k = P.seen(g.ski), r = g.rider, who = cast(), DR = { id: who.driver, suit: who.driver === who.rider ? kitParts.suit.a : [0.80, 0.24, 0.17], wet: 0.4 };
+    const k = P.seen(g.ski), r = g.rider, who = cast(), DR = { id: who.driver, suit: F.gear.hue(kit, who.driver), wet: 0.4 };
     E.matrix(m1, k.x, k.y, k.z, k.psi, k.pit, k.rol); drawSki(k, m1, bare(g) ? 'bare' : true);
     if (k.flip && driver) human(driver.pose().body, null, { ...DR, sub: true, hide: cam.kind === 'first' }); else { const d = F.jetski.driverPose(k, g.t, g.look, kitParts.ski.id); d.hair = windy(k.V, g.t + 3); human(d, m1, { ...DR, hide: onJet(g.mode) && cam.kind === 'first' }); }
     if (fell) {
@@ -468,7 +468,7 @@
     }
     const b = g.boat; if (b && Math.hypot(b.x - r.x, b.z - r.z) < 700) {
       const o = F.boat.place(b, g.t); E.matrix(mb, o.x, o.y, o.z, o.psi, o.th, o.ph); E.draw(M.support, mb);
-      if (Math.hypot(b.x - r.x, b.z - r.z) < 160) for (const c of F.boat.crew(g.t)) { const p = E.at(mb, c.at); E.matrix(m2, p[0], p[1], p[2], o.psi + c.turn, o.th, o.ph); human(c.body, stretch(m2, tall(who.boat)), { id: who.boat, suit: c.suit || [0.2, 0.55, 0.62] }); }
+      if (Math.hypot(b.x - r.x, b.z - r.z) < 160) for (const c of F.boat.crew(g.t)) { const p = E.at(mb, c.at); E.matrix(m2, p[0], p[1], p[2], o.psi + c.turn, o.th, o.ph); human(c.body, stretch(m2, tall(who.boat)), { id: who.boat, suit: F.gear.hue(kit, who.boat) }); }
     }
     for (const o of F.scenery.place(g, g.t, cam.pos)) { E.matrix(m2, o.x, o.y, o.z, o.psi || 0, o.th || 0, o.ph || 0, o.s || 1); if (o.mirror) { m2[0] *= -1; m2[1] *= -1; m2[2] *= -1; } E.draw(M[o.mesh], m2); }
   }

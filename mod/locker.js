@@ -2,7 +2,7 @@
 // create(root, {current, change, close}) -> {open(), close(), isOpen}. All parts and figures come from Foil.gear.
 (function (root) {
   const GROUPS = [['board', 'Board'], ['wing', 'Front wing'], ['mast', 'Mast'], ['tail', 'Tail'], ['ski', 'Jet ski'], ['paint', 'Colors']];
-  const PAINT = [['colour', 'Board'], ['suit', 'Wetsuit']];
+  const PAINT = [['colour', 'Board']];      // what the riders wear is picked on the Riders page
   const LEVEL = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
   const STATS = ['lift', 'speed', 'turn', 'pump', 'glide', 'steady', 'height'], SKI = ['pull', 'top', 'bite', 'rope', 'plow', 'bed', 'trick'];
 
@@ -174,7 +174,7 @@
     const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)];
     for (const b of $$('[data-id]')) b.dataset.name0 = b.getAttribute('aria-label');
     const std = $('.lok-std'), done = $('.lok-done'), buy = $('.lok-buy'), fmt = v => v.toLocaleString('en-US'); let shop = null;      // shop: in the campaign the gear has to be bought. {shells, owns(k, id), price(k, id), buy(k, id)}
-    const wants = () => !shop ? [] : (tab === 'paint' ? ['colour', 'suit'] : tab === 'ski' ? ['ski', 'skin'] : [tab]).filter(k => !shop.owns(k, sel[k])), cost = () => wants().reduce((a, k) => a + shop.price(k, sel[k]), 0);
+    const wants = () => !shop ? [] : (tab === 'paint' ? ['colour'] : tab === 'ski' ? ['ski', 'skin'] : [tab]).filter(k => !shop.owns(k, sel[k])), cost = () => wants().reduce((a, k) => a + shop.price(k, sel[k]), 0);
     const tabs = $$('.lok-seg'), modes = $$('.lok-mode'), book = $('.lok-book'); let reading = false;
     // Every trick there is, what it pays and how to do it
     function write() {
@@ -186,7 +186,7 @@
     }
     function read(on) { reading = on; if (on) { write(); book.scrollTop = 0; } book.hidden = !on; el.classList.toggle('lok-read', on); for (const m of modes) { const y = !!m.dataset.mode === on; m.setAttribute('aria-selected', String(y)); m.tabIndex = y ? 0 : -1; } }
     let open = false, tab = 'board', sel = G.clean(null), current = sel;   // current = what he was riding when the locker opened
-    const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]), std0 = () => ({ ...G.DEFAULT, rider: sel.rider, fits: sel.fits });      // standard kit, same person
+    const same = (a, b) => Object.keys(G.DEFAULT).every(k => a[k] === b[k]), std0 = () => ({ ...G.DEFAULT, rider: sel.rider, fits: sel.fits, hues: sel.hues, suit: sel.suit });      // standard kit, same person
 
     function render() {
       const p = G.parts(sel), now = G.stats(sel), was = G.stats(current);

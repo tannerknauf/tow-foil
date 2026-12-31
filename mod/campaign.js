@@ -67,7 +67,7 @@
   // The shop. The standard kit is his from the start.
   const PRICES = {
     board: { pocket: 800, mid: 700 }, wing: { cruiser: 900, glider: 1100, racer: 1400 }, mast: { m65: 400, m95: 600 }, tail: { big: 400, small: 500 },
-    ski: { sport: 2000, rescue: 2200, stand: 2400 }, colour: 150, suit: 150, skin: 150,
+    ski: { sport: 2000, rescue: 2200, stand: 2400 }, colour: 150, skin: 150,
   };
   const PRIZES = { skin: { champ: { how: 'Win a season on tour', ok: s => s.titles > 0 }, world: { how: 'Win the World Championship', ok: s => s.worlds > 0 } } }, prizeOf = (k, id) => PRIZES[k] && PRIZES[k][id];      // not for sale: these have to be won
   const FOUND = { bottom: 40, top: 40, snap: 60, cutback: 60, roundhouse: 100, tip: 100, barrel: 200, air: 100, spin: 150, backflip: 150 };      // first time he lands each one
@@ -111,7 +111,7 @@
     const earn = c => { c = round(c); s.shells += c; s.earned += c; return c; };
     function prize(k, id) { const p = prizeOf(k, id); return p && !p.ok(s.stats) ? p.how : ''; }
     function price(k, id) { return id === G.DEFAULT[k] || prizeOf(k, id) ? 0 : typeof PRICES[k] === 'number' ? PRICES[k] : PRICES[k][id] || 0; }
-    function owns(k, id) { { const p = prizeOf(k, id); if (p) return p.ok(s.stats); } return k === 'rider' || k === 'fits' || id === G.DEFAULT[k] || (s.own[k] || []).includes(id); }
+    function owns(k, id) { { const p = prizeOf(k, id); if (p) return p.ok(s.stats); } return ['rider', 'fits', 'hues', 'suit'].includes(k) || id === G.DEFAULT[k] || (s.own[k] || []).includes(id); }
     function buy(k, id) { const p = price(k, id); if (owns(k, id) || prizeOf(k, id) || s.shells < p) return false; s.shells -= p; (s.own[k] = s.own[k] || []).push(id); save(); return true; }
     function kit() { const k = G.clean(s.kit); for (const n in k) if (!owns(n, k[n])) k[n] = G.DEFAULT[n]; return k; }
     function wear(sel) { s.kit = G.clean(sel); s.kit = kit(); save(); return s.kit; }
