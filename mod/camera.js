@@ -37,7 +37,7 @@
   const lean = e => { const q = e / TILT; return TILT * q / sqrt(sqrt(1 + q * q * q * q)) * (1 - step(2.6, 3.1, abs(e))); };
 
   function create() {
-    const S = {}; for (const n of ['yaw', 'base', 'ax', 'az', 'ride', 'ride0', 'down', 'side', 'lift', 'tlift', 'roll', 'fov', 'wide', 'air', 'tube', 'bank', 'push', 'big', 'far', 'hop', 'out', 'go']) S[n] = spring(0);
+    const S = {}; for (const n of ['yaw', 'base', 'ax', 'az', 'ride', 'ride0', 'down', 'side', 'lift', 'tlift', 'roll', 'fov', 'wide', 'air', 'tube', 'bank', 'push', 'big', 'far', 'hop', 'out', 'go', 'ly', 'lp']) S[n] = spring(0);
     let asp = 1.6, under = false, last = null, lx = 0, lz = 0, side = 1, score = 0, orbit = 0;
     const POS = [0, 3, -6], TGT = [0, 1, 0], cam = { pos: POS, target: TGT, up: null, roll: 0, fov: 0.95, update, reset };
 
@@ -47,8 +47,9 @@
     const lineScore = r => -right() + clamp(r.x / (25 * P.W.k), -2, 2) + 1.2 * sin(r.psi);
     function shoulder(g, dt) {
       const r = g.rider, q = lineScore(r); score += (q - score) * min(1, dt / 0.7);
+      if (g.mode === 'tow') return P.W.both ? clamp((r.x - P.OFF[P.parts(r.x, r.z, g.t).id]) / (9 * P.W.k), -1, 1) : -1;      // which side of the peak he is being towed onto
       if (g.mode === 'ride' && g.rideT < 4) {
-        const pick = 2.2 * sin(r.psi) + 0.4 * clamp(q - 1.2 * sin(r.psi), -1, 1), sure = step(0.8, 2.2, g.rideT);
+        const p = P.parts(r.x, r.z, g.t), pick = 0.9 * clamp((r.x - P.OFF[p.id]) / (9 * P.W.k), -1, 1) + 2.2 * sin(r.psi) + 0.4 * clamp(q - 1.2 * sin(r.psi), -1, 1), sure = step(0.8, 2.2, g.rideT);
         if (sure < 0.5 && pick * side < 0) side = -side;
         return mix(clamp(pick * 1.6, -1, 1), side, sure);
       }
@@ -61,6 +62,9 @@
       if (m === 'tow') {
         const dir = atan2(dx, dz), f = 0.4 * min(d, 14) / d, s = sin(k.psi), c = cos(k.psi), look = 1.6 * k.rate;
         o.yaw = dir + 0.3 * wrap(k.psi - dir);
+        if (g.sea) {                                                // on a pick-up: turned part of the way to the swimmer, so the ski and he are both in the picture
+          const e = wrap(atan2(g.sea[0] - k.x, g.sea[1] - k.z) - k.psi); o.yaw += clamp(0.55 * e, -44 * DEG, 44 * DEG) * (1 - step(1.9, 2.8, abs(e)));
+        } else if (g.on && g.up && !g.seat) o.yaw += 40 * DEG * S.side.x * swell(g);      // on the rope: as the swell gets under him the view comes round to it
         o.ax = f * dx + 1.2 * s - look * c; o.az = f * dz + 1.2 * c + look * s;   // look into the turn
       } else {
         const V = hypot(r.vx, r.vz), q = step(1, 2.5, V);
@@ -78,6 +82,9 @@
       o.wide = 0;
       return o;
     }
+
+    // The wave behind them on the rope: 0 while it is far off or still low, 1 once it stands up right behind him.
+    const swell = g => { const p = P.parts(g.rider.x, g.rider.z, g.t); return step(1.2, 3, p.H) * step(0.15, 0.5, P.prof(p, p.s) / p.H) * step(-0.6, 0.8, p.s / p.wf); };
 
     // Lowest camera height that keeps the camera and its sight line `m` metres over the water, tau seconds from now.
     function need(g, x, z, tx, ty, tz, tau, m) {
@@ -101,7 +108,7 @@
     function place(g, dt, aspect) {
       const r = g.rider, wr = S.ride.x, wd = S.down.x, pull = 1 + S.wide.x;
       const tb = clamp(S.tube.x, 0, 1) * (1 - wd), par = (a, b, c) => mix(mix(a, b, wr), c, wd);
-      const dist = mix(par(6.5 * (1 + 0.14 * (P.W.k - 1)), S.big.x, 8.2 * (1 + 0.14 * (P.W.k - 1))), 3.3, tb) * pull * (1 + 0.22 * S.air.x + 0.1 * step(7, 12, r.V)), yaw = S.yaw.x + orbit - S.side.x * par(0.2, 0.0, 0.2);
+      const dist = mix(par(6.5 * (1 + 0.14 * (P.W.k - 1)), S.big.x, 8.2 * (1 + 0.14 * (P.W.k - 1))), 3.3, tb) * pull * (1 + 0.22 * S.air.x + 0.1 * step(7, 12, r.V) - 0.22 * S.go.x), yaw = S.yaw.x + orbit - S.side.x * par(0.2, 0.0, 0.2);
       const x = r.x + S.ax.x * wd - dist * sin(yaw), z = r.z + S.az.x * wd - dist * cos(yaw);
       const near = 4.5 * wd, tx = r.x + S.ax.x - near * sin(yaw), tz = r.z + S.az.x - near * cos(yaw), base = S.base.x;
       // target
@@ -113,8 +120,11 @@
       let soon = -1e9; for (const q of AHEAD) soon = max(soon, need(g, x, z, tx, ty, tz, q, SAFE));
       const y = rise(S.lift, base + mix(par(3.5, 1.35, 2.5), 1.1, tb) * (1 + 0.3 * S.wide.x) + 0.3 * S.hop.x, soon, need(g, x, z, tx, ty, tz, 0, CLEAR), 5, dt);
       const p = cam.pos, t = cam.target;
+      { // a lip coming down where the camera is: slide out in front of it, so it is seen being thrown
+        let out = 0; if (wr > 0.3 && wd < 0.5 && tb < 0.5) for (; out < 9; out += 0.4) { const o = P.lip(x, z + out, g.t), n = P.lip(x + r.vx * 0.35, z + r.vz * 0.35 + out, g.t + 0.35); if (!(o && y < o.top + 0.5) && !(n && y < n.top + 0.5)) break; }
+        go(S.out, out < 9 ? min(out * 1.15, 9) : 0, 5, dt); }
       if (!isFinite(x + y + z + tx + ty + tz)) return;
-      p[0] = x; p[1] = y; p[2] = z;
+      p[0] = x; p[2] = z + S.out.x; p[1] = max(y, P.floor(x, p[2], g.t) + CLEAR * (1 - tb));
       { // where the usual camera would sit there may be a lip overhead: duck in under a big one, stay over the top of a small one
         const far = par(6.5, 6.3, 7.4) * 1.05, o = wr > 0.5 && wd < 0.5 && (P.lip(r.x - far * sin(yaw), r.z - far * cos(yaw), g.t) || P.lip(r.x - 0.6 * far * sin(yaw), r.z - 0.6 * far * cos(yaw), g.t)); under = !!o && o.H > 3 && P.parts(r.x, r.z, g.t).s < 2.2 * o.H; if (o && !under) p[1] = max(p[1], o.top + 0.6); }
       { // tucked in under the roof behind him, and never closer to the wall than a camera could float
@@ -123,7 +133,11 @@
       t[0] = tx; t[1] = ty; t[2] = tz;
       // in a hard turn the view swings slowly into it and leans, so you see where you are going
       { const b = S.bank.x * (1 - wd), a = mix(-0.40, -0.16, wr) * b, dx = t[0] - p[0], dz = t[2] - p[2], c = cos(a), s = sin(a); t[0] = p[0] + dx * c + dz * s; t[2] = p[2] - dx * s + dz * c;
-        cam.roll = clamp(S.roll.x * 0.5 + 0.125 * b, -9 * DEG, 9 * DEG); cam.fov = S.fov.x + 0.075 * abs(b); }
+        cam.roll = clamp(S.roll.x * 0.5 + 0.125 * b, -9 * DEG, 9 * DEG); cam.fov = S.fov.x + 0.075 * abs(b) + 9 * DEG * S.go.x * wr; }
+      { // last of all, a hand on the tripod: whatever happened above, the picture never swings faster than this nor starts with a jerk
+        const dx = t[0] - p[0], dy = t[1] - p[1], dz = t[2] - p[2], far = hypot(dx, dz) || 1, a = atan2(dx, dz), b = atan2(dy, far);
+        if (S.ly.x === null) { set(S.ly, a); set(S.lp, b); } else { turn(S.ly, a, 13, 82 * DEG, 7, dt); turn(S.lp, b, 13, 60 * DEG, 6, dt); }
+        t[0] = p[0] + far * sin(S.ly.x); t[1] = p[1] + far * Math.tan(S.lp.x); t[2] = p[2] + far * cos(S.ly.x); }
     }
     const bigFor = g => { const p = P.parts(g.rider.x, g.rider.z, g.t); return (5.2 + 0.30 * clamp(p.H, 1, 15)) * (1 + 0.75 * S.far.x); };      // further back from a bigger wave, so its height fits
     const farFor = g => { const p = P.parts(g.rider.x, g.rider.z, g.t); return g.mode === 'ride' ? step(1.4 * p.H, 3 * p.H, p.s) * step(1, 3, p.H) : 0; };      // out on the flat in front: a longer lens from further off, which stands the wave up behind him
@@ -133,10 +147,10 @@
       asp = aspect || 1.6; const r = g.rider, o = goals(g); orbit = 0;
       const x = r.x; side = x < 0 || !P.W.both ? -1 : 1; score = lineScore(r);
       set(S.yaw, wrap(o.yaw)); set(S.ax, o.ax); set(S.az, o.az); set(S.base, P.floor(r.x, r.z, g.t));
-      set(S.ride, g.mode === 'ride' ? 1 : 0); set(S.ride0, S.ride.x); set(S.down, g.mode === 'down' ? 1 : 0); set(S.side, side);
-      set(S.roll, o.roll); set(S.fov, o.fov); set(S.wide, wideFor(aspect || 1.6)); set(S.lift, 0); set(S.air, 0); set(S.bank, 0); set(S.push, 0); set(S.tube, 0); set(S.tlift, 0); set(S.hop, 0); set(S.far, farFor(g)); set(S.big, bigFor(g));
+      set(S.ride, g.mode === 'ride' ? 1 : 0); set(S.ride0, S.ride.x); set(S.down, g.mode === 'down' ? 1 : 0); set(S.side, g.mode === 'tow' ? shoulder(g, 0) : side);
+      set(S.roll, o.roll); set(S.fov, o.fov); set(S.wide, wideFor(aspect || 1.6)); set(S.lift, 0); set(S.air, 0); set(S.bank, 0); set(S.push, 0); set(S.tube, 0); set(S.tlift, 0); set(S.hop, 0); set(S.go, 0); set(S.out, 0); set(S.far, farFor(g)); set(S.big, bigFor(g));
       last = g; lx = r.x; lz = r.z;
-      for (let i = 0; i < 40; i++) place(g, 0.05);                  // let the lift settle
+      for (let i = 0; i < 40; i++) { S.ly.x = null; place(g, 0.05); }                  // let the lift settle
     }
 
     /* ---- the other two views, worked out from the same moving frame ---- */
@@ -158,7 +172,7 @@
       cam.pos = [eye.p[0], y, eye.p[2]]; cam.target = [eye.p[0] + V.f[0], y + V.f[1], eye.p[2] + V.f[2]]; cam.up = V.u; cam.roll = 0; cam.fov = (84 + 11 * step(5, 12, r.V)) * DEG;
     }
     // A drone flying its own line: each shot is [turn round him, distance, height, lens]. It never swings in front, so left stays left.
-    const SHOTS = [[0.4, 21, 11, 42], [1.12, 24, 5, 34], [0.2, 7, 27, 44], [-0.62, 33, 18, 36], [0.85, 15, 8, 46], [-0.2, 27, 7, 32]], HOLD = 8.5;
+    const SHOTS = [[1.05, 21, 7, 42], [1.3, 26, 3.5, 32], [0.55, 13, 22, 44], [0.95, 34, 15, 34], [1.2, 15, 5, 46], [0.75, 27, 6, 32]], HOLD = 8.5;
     function drone(g, dt) {
       const r = g.rider, k = g.ski, on = g.on, D = V.d, sp = hypot(r.vx, r.vz), head = on ? atan2(k.x - r.x, k.z - r.z) : sp > 2 ? atan2(r.vx, r.vz) : V.yaw, snap = !D.a;
       const mx = on ? mix(r.x, k.x, 0.4) : r.x + S.ax.x * S.down.x, mz = on ? mix(r.z, k.z, 0.4) : r.z + S.az.x * S.down.x, my = S.base.x + 0.8;
@@ -190,7 +204,7 @@
 
     // In a pick-up the view belongs to the ski: the usual chase view, from just behind the sled.
     // After a fall it belongs to the swimmer, wherever the sea takes him.
-    const seat = g => { if (g.mode === 'down' && g.swim) { const q = Object.create(g), r = g.rider, u = step(0, 1.2, g.t - (g.downT || 0)); q.rider = Object.assign({}, r, { x: mix(r.x, g.swim[0], u), z: mix(r.z, g.swim[1], u), vx: r.vx * (1 - u), vz: r.vz * (1 - u), air: null }); return q; } if (g.mode !== 'rescue' && g.mode !== 'solo') return g; const k = g.ski, s = sin(k.psi), c = cos(k.psi), q = Object.create(g); q.mode = 'tow'; q.ski = k; q.on = q.seat = true; q.rider = Object.assign({}, g.rider, { x: k.x - 2.4 * s, z: k.z - 2.4 * c, y: k.y, psi: k.psi, vx: k.vx, vz: k.vz, V: k.V, ph: 0, th: 0, air: null }); return q; };
+    const seat = g => { if (g.mode === 'down' && g.swim) { const q = Object.create(g), r = g.rider, u = step(0, 1.2, g.t - (g.downT || 0)); q.rider = Object.assign({}, r, { x: mix(r.x, g.swim[0], u), z: mix(r.z, g.swim[1], u), vx: r.vx * (1 - u), vz: r.vz * (1 - u), air: null }); return q; } if (g.mode !== 'rescue' && g.mode !== 'solo') return g; const k = g.ski, s = sin(k.psi), c = cos(k.psi), q = Object.create(g); q.mode = 'tow'; q.ski = k; q.on = q.seat = true; q.sea = g.mode === 'rescue' && g.phase === 'fetch' && g.swim || null; q.rider = Object.assign({}, g.rider, { x: k.x - 2.4 * s, z: k.z - 2.4 * c, y: k.y, psi: k.psi, vx: k.vx, vz: k.vz, V: k.V, ph: 0, th: 0, air: null }); return q; };
     // the seat has just changed: ease over from the last view instead of cutting
     cam.glide = () => { if (V.last) { V.from = V.last; V.k = 0; } };
     cam.reset2 = () => { last = null; V.f = V.u = null; V.d = {}; V.k = 1; V.last = null; };      // cut to the new place instead of flying there
@@ -211,9 +225,9 @@
         const k = real.ski, kx = k.x - r.x, kz = k.z - r.z, far = hypot(kx, kz), late = step(1.0, 2.5, g.t - (g.downT || 0)); orbit *= 1 - 1.5 * dt;
         turn(S.yaw, far > 5 ? S.yaw.x + late * wrap(atan2(kx, kz) + 0.30 - S.yaw.x) : S.yaw.x, 2.2, 34 * DEG, 1.6, dt); }
       else if (m === 'tow') turn(S.yaw, o.yaw, 4.2, 100 * DEG, 12, dt);
-      else turn(S.yaw, o.yaw, 3.6, 56 * DEG, 2.8, dt);
-      go(S.ax, o.ax, 4, dt); go(S.az, o.az, 4, dt);
-      go(S.base, P.floor(r.x, r.z, g.t), 6, dt); go(S.hop, high, 6, dt); go(S.far, farFor(g), 1.5, dt); go(S.big, bigFor(g), 1.6, dt); go(S.air, real.rider.air || real.ski.fly && real.ski.fly.on && real.mode === 'solo' ? 1 : 0, 5, dt);
+      else turn(S.yaw, o.yaw, 3.6, 50 * DEG, 2.6, dt);
+      { const w = m === 'ride' ? 2.6 : 4; go(S.ax, o.ax, w, dt); go(S.az, o.az, w, dt); }
+      go(S.base, P.floor(r.x, r.z, g.t), 6, dt); go(S.hop, high, 6, dt); go(S.far, farFor(g), 1.5, dt); go(S.big, bigFor(g), 1.6, dt); go(S.go, m === 'ride' && g.rideT < 0.8 ? 1 : 0, 3.2, dt);      // letting go: in close and wide for a moment, then it draws back as the wave stands up go(S.air, real.rider.air || real.ski.fly && real.ski.fly.on && real.mode === 'solo' ? 1 : 0, 5, dt);
       { const k = real.ski, hard = v => Math.sign(v) * step(0.12, 0.85, abs(v)); go(S.bank, m === 'tow' ? hard(clamp(k.rate * min(1, k.V / 6) / 0.95, -1, 1)) : m === 'ride' && !real.rider.air ? hard(clamp(real.rider.ph / 0.72, -1, 1)) : 0, 1.9, dt); }
       go(S.side, shoulder(g, dt), 1.8, dt); go(S.tube, m === 'ride' && (real.inTube || under) ? 1 : 0, 5, dt);
       go(S.roll, o.roll, 5, dt); go(S.fov, o.fov, 2.5, dt); go(S.wide, wideFor(aspect), 4, dt);
