@@ -45,13 +45,13 @@
 .hud-tick.hud-line{background:var(--hot,#ff5c2b)}
 .hud-mark{position:absolute;left:17px;font-size:13px;line-height:14px;white-space:nowrap;transform:translateY(50%)}
 .hud-k-speed{min-width:92px}
-.hud-k-speed .hud-val{font-size:clamp(40px,5vw,66px);line-height:.92;font-stretch:112%;letter-spacing:-.035em}
+.hud-k-speed .hud-val{min-width:1.98em;font-size:clamp(40px,5vw,66px);line-height:.92;font-stretch:112%;letter-spacing:-.035em}
 .hud-k-speed .hud-val small{font-size:.28em;font-weight:600;letter-spacing:0;font-stretch:88%;margin-left:.35em}
 .hud-k-speed .hud-track{width:13px}.hud-k-speed .hud-mark{left:23px}.hud-k-speed .hud-tick{width:21px}
 .hud-k-speed .hud-zone.hud-good{left:-5px;right:-5px;border:solid #fff;border-width:2px 0}
 .hud-ride .hud-towonly{display:none}.hud-tow .hud-rideonly{display:none}
 .hud-carried .hud-k-push .hud-fill{background:var(--ok)}.hud-carried .hud-k-push .hud-val{color:var(--ok)}
-.hud-k-push{min-width:84px}
+.hud-k-push{min-width:84px}.hud-k-grip,.hud-k-next{min-width:70px}      /* wide enough for their longest word, so nothing shuffles sideways */
 .hud-fast .hud-fill{background:var(--ok)}.hud-fast .hud-tick.hud-jump{background:var(--ok)}.hud-fast .hud-word-jump{color:var(--ok);font-weight:700}
 .hud-alert .hud-fill{background:var(--hot,#ff5c2b)}
 .hud-alert .hud-val,.hud-alert .hud-lab{color:var(--warn)}
@@ -75,7 +75,7 @@
 @media (min-width:560px){.touch .hud-panel{top:14px;left:76px}}
 @media (max-width:900px){.touch .hud-pad{left:50%;right:auto;bottom:14px;margin-left:-75px}}
 @media (max-width:600px){.touch .hud-pad{left:14px;right:auto;margin:0}}
-@media (max-width:480px){.touch .hud-bars{gap:4px}.touch .hud-cell{min-width:50px}.touch .hud-k-speed{min-width:68px}.touch .hud-k-push{min-width:62px}.touch .hud-lab{font-size:12px}}
+@media (max-width:480px){.touch .hud-bars{gap:4px}.touch .hud-cell{min-width:50px}.touch .hud-k-speed{min-width:68px}.touch .hud-k-push{min-width:62px}.touch .hud-k-grip,.touch .hud-k-next{min-width:54px}.touch .hud-lab{font-size:12px}}
 .is-down .hud-panel,.is-down .hud-cause{visibility:hidden}
 `;
 

@@ -92,6 +92,8 @@
       if (z > W.B0) { const e = ends(z), f = P.FAST[id]; c.beginPath(); c.moveTo(X(P.OFF[id] - e[0] * f), Y); c.lineTo(X(P.OFF[id] + e[1] * f), Y); c.lineWidth = (2 + 2.4 * big) * (0.45 + 0.55 * swell); c.strokeStyle = '#fff'; c.stroke(); }
       if (z < W.B0 + 40 * K && Y < v.h - 8) seen.push([Y + 4, A]);
     }
+    // where to be when a wave picks him up: just off the outer tip of the reef
+    if (g.mode === 'tow' && g.on) { const x = X(0), y = at(-95 * K), q = Math.max(7, 40 * K * v.k), here = Math.hypot(g.rider.x, g.rider.z + 95 * K) < 60 * K; c.beginPath(); c.arc(x, y, q, 0, 7); if (here) { c.fillStyle = 'rgba(255,217,160,.35)'; c.fill(); } c.setLineDash([3.2, 2.6]); c.lineWidth = 3.6; c.strokeStyle = 'rgba(4,24,34,.5)'; c.stroke(); c.lineWidth = 1.8; c.strokeStyle = '#ffd9a0'; c.stroke(); c.setLineDash([]); }
     const mid = beach(c, v, at); c.save(); c.textAlign = 'center'; c.fillStyle = W.id === 'peahi' ? '#fff' : '#5b4318'; c.font = '600 9px Archivo, "Helvetica Neue", Arial, sans-serif'; c.fillText('BEACH', v.w / 2, mid + 3); c.restore();
     for (const [Y, A] of seen) { const R = v.w / 2, dy = Y - 4 - R, x = R - Math.sqrt(Math.max(0, R * R - dy * dy)) + 7; if (Math.abs(dy) < R * 0.9) text(label(A), x, Y); }
     return at;
