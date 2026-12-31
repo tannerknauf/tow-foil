@@ -421,7 +421,7 @@
       const c = coach.update(g, push, dt), go = g.mode === 'rescue' ? ui.classList.contains('go') : !!c && c.tone === 'go';                 // no words: the map lights up when it is time to let go
       if (go !== ui.classList.contains('go')) { ui.classList.toggle('go', go); if (go) audio.event('up'); }
       if (input.range !== range) { range = input.range; store.set('range', range); }
-      hud.update(g, input, push); radar.update(g, push); audio.update(g, dt, push);
+      showBars(); hud.update(g, input, push); radar.update(g, push);      // checked every frame: whichever way he got here, the bars are there when he is on the rope, on the wave or out on the ski audio.update(g, dt, push);
     }
     touch.update(!playing ? 'down' : onJet(g.mode) ? 'tow' : g.mode, g.mode === 'rescue' ? g.canDrop : g.up, g.mode === 'rescue' ? 'Drop him' : g.mode === 'solo' ? '-' : 'Let go');
   }
