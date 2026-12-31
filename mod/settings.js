@@ -6,13 +6,14 @@
     ['stance', 'Stance', [['regular', 'Regular'], ['goofy', 'Goofy']]],
     ['light', 'Light', [['day', 'Midday'], ['gold', 'Golden hour']]],
     ['sound', 'Sound', null],
+    ['music', 'Lobby music', null],
     ['feel', 'Trackpad speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]],
     ['graphics', 'Graphics', [['fast', 'Fast'], ['auto', 'Auto'], ['high', 'High']]],
     ['bars', 'Bars and map', null],
     ['shake', 'Camera shake', null],
   ];
   const KEYS = [['Arrows', 'Drive the jet ski'], ['Up a wave', 'Hold Down or carve to flip or spin'], ['Space', 'Let go, then pump'], ['N', 'Skip to the next wave (Free Play)'], ['Trackpad', 'Lean the foiler'], ['V', 'Change camera'], ['C', 'Centre the finger'], ['P', 'Pause'], ['H', 'Home']];
-  const DEFAULTS = { mode: 'medium', camera: 'third', stance: 'regular', sound: true, feel: 'normal', graphics: 'auto', light: 'day', bars: true, shake: true };
+  const DEFAULTS = { mode: 'medium', camera: 'third', stance: 'regular', sound: true, music: false, feel: 'normal', graphics: 'auto', light: 'day', bars: true, shake: true };
 
   const CSS = `
 .set-wrap{position:fixed;inset:0;z-index:40;overflow:auto;padding:clamp(18px,5vh,56px) clamp(18px,5vw,76px);background:rgba(5,22,31,.80);-webkit-backdrop-filter:blur(14px) saturate(1.15);backdrop-filter:blur(14px) saturate(1.15);pointer-events:auto;font:500 17px/1.3 Archivo,'Helvetica Neue',Arial,sans-serif;font-stretch:88%;color:#fff;text-shadow:none;-webkit-user-select:none;user-select:none;animation:set-fade .18s ease-out}
