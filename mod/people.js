@@ -81,9 +81,13 @@ void person(vec3 q, inout vec3 n, out vec3 c, out vec3 m, inout float occ) {
     c *= 0.92 + 0.2 * f0.b; float side = smoothstep(0.004, 0.0, abs(q.z + 0.004) - 0.022) * step(y, uKn.y + 0.40) * step(0.17, ax); c = mix(c, vec3(0.040, 0.045, 0.050), side);
     float seam = max(ln(y - uKn.y - 0.13, 0.0012), ln(y - uKn.y + 0.13, 0.0012)); c = mix(c, vec3(0.045), seam * step(y, uKn.y + 0.3)); if (y > uEl.y && el > 0.120 && el < 0.136 && ax > 0.19) c = uSuit * uSuit * 0.8;
     m.x = mix(m.x + 0.08 * f1.a, 0.60, uWet * 0.8);
-  } else if (kind == 2) {                                                                                          // tow vest: soft foam under woven cloth
-    c = uSuit * uSuit * 0.85 * (0.86 + 0.28 * f0.b); n = normalize(n + (f1.bab - 0.5) * 0.14); if (ax < 0.0055 && q.z > 0.0) { c = vec3(0.03); m = vec3(0.35, 0.6, 0.0); }
-    if (q.z > 0.06 && q.x > 0.045 && q.x < 0.105 && abs(y - uNk.y + 0.125) < 0.010) c = vec3(0.72); m.x = mix(m.x, 0.50, uWet);
+  } else if (kind == 2) {                                                                                          // the inflatable vest: black neoprene, air bladders under tight ripstop, piping and a yoke in the colour from the locker. The panels are the ones in blender/vest.py
+    float h = y - uNk.y; vec2 e = q.z > 0.0 ? abs(vec2(ax - 0.074, h + 0.165)) - vec2(0.018, 0.075) : abs(vec2(ax, h + 0.135)) - vec2(0.067, 0.080); float pan = (q.z > 0.0 ? 0.030 : 0.045) - length(max(e, 0.0)) - min(max(e.x, e.y), 0.0);
+    float aw = fwidth(pan) + 1e-5, in1 = smoothstep(-aw, aw, pan), pipe = 1.0 - smoothstep(0.0022, 0.0022 + aw, abs(pan)), vis = 1.0 - smoothstep(0.0006, 0.0022, length(fwidth(q)));
+    vec3 own = uSuit * uSuit * 0.85; c = mix(vec3(0.0135, 0.0150, 0.0170), vec3(0.030, 0.033, 0.037) * (1.0 + 0.25 * vis * step(0.86, max(fract(q.x * 170.0), fract(y * 170.0)))), in1) * (0.86 + 0.28 * f0.b);
+    float yoke = (q.z > 0.0 ? 0.0 : in1) * smoothstep(0.0, 0.0012 + aw, h + 0.052 + 0.18 * ax) + step(0.0, h - 0.004) * 0.0; c = mix(c, own * (0.88 + 0.24 * f0.b), max(pipe, yoke));
+    if (q.z < 0.0) c = mix(c, vec3(0.0135), ln(h + 0.150, 0.0011) * in1); m = vec3(mix(0.74, 0.50, in1), 0.0, 0.0); n = normalize(n + (f1.bab - 0.5) * 0.10 + vec3(0.0, cr * 0.10, 0.0));
+    if (ax < 0.0048 && q.z > 0.0) { c = vec3(0.022 + 0.02 * step(0.5, fract(y * 260.0)) * vis); m = vec3(0.38, 0.5, 0.0); } m.x = mix(m.x, m.x * 0.68, uWet);
   } else if (kind == 4) {                                                                                          // hair: fine strands cut out of a wide strip, thinning towards the tips
     float s = vK.x, u = vK.y, v = vK.z, far = 1.0 - smoothstep(0.35, 1.3, fwidth(u) * 34.0), fine = mix(0.5, vn(u * 34.0 + s * 310.0), far), keep = 0.55 * vn(u * 12.0 + s * 970.0) + 0.45 * fine, d = keep - pow(v, 2.6) * 0.95 - pow(abs(u * 2.0 - 1.0), 4.0) * 0.55 - 0.02;
     cover = clamp(d / max(fwidth(d) * 1.3, 0.03) + 0.5, 0.0, 1.0); if (cover < 0.06) discard;
@@ -94,6 +98,11 @@ void person(vec3 q, inout vec3 n, out vec3 c, out vec3 m, inout float occ) {
     if (g > 0.05 && g < 0.15) c = mix(c, vec3(0.36, 0.42, 0.50), 0.16 * f1.b) * (1.0 + 0.22 * sin((q.x + q.z + y) * 2300.0) * vis); else if (g > 0.15 && g < 0.25) c *= 1.0 + 0.10 * vis * step(0.86, max(fract(q.x * 170.0), fract(y * 170.0))); m = vec3(mix(vK.x, 0.62, uWet * 0.6), 0.0, 0.0); c *= mix(1.0, 0.78, uWet);
   } else if (kind == 9) { n = normalize(n + (f0.bab - 0.5) * 0.12 + (f1.bab - 0.5) * 0.13 + vec3(0.0, cr * 0.24, 0.0)); c *= 0.90 + 0.2 * f0.b; m = vec3(vK.x + 0.08 + 0.14 * f1.a, 0.0, 0.05); }      // leather
   else if (kind == 10) { n = normalize(n + (f1.bab - 0.5) * 0.05); c *= 0.85 + 0.30 * f1.b; m.x += 0.12 * f0.b; }                                    // armour plate, metal
+  else if (kind == 11 && vK.y > 0.2 && vK.y < 0.8) {                                                                 // the rash guard and the board shorts (marks from blender/dress.py): navy, with the front or a stripe in the colour from the locker
+    float d, w; if (vK.y < 0.45) { float s = uEl.x / 0.312; d = mix(0.140, 0.062, smoothstep(uNk.y - 0.19, uNk.y + 0.02, y)) * s + 0.016 * s * smoothstep(0.12, 0.0, abs(y - uNk.y + 0.20)) - ax; } else { float h = y - uKn.y - 0.055; d = min(h - 0.024, 0.060 - h); }
+    w = fwidth(d) + 1e-5; float k = smoothstep(-w, w, d), seam = 1.0 - smoothstep(0.0009, 0.0009 + w, abs(d)); vec3 navy = vec3(0.010, 0.020, 0.060), own = uSuit * uSuit * 0.85; c = mix(navy, own, k) * (0.90 + 0.2 * f0.b); c *= 1.0 - 0.45 * seam;
+    n = normalize(n + (f1.bab - 0.5) * 0.10 + vec3(0.0, cr * 0.12, 0.0)); m = vec3(mix(vK.x, 0.56, uWet * 0.7), 0.0, 0.0); c *= mix(1.0, 0.84, uWet);
+  }
   else if (kind == 11) { float own = step(0.10, max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))); c = mix(uSuit * uSuit * c * 0.9, c, own) * (0.90 + 0.2 * f0.b); if (vK.y > 0.9) m = vec3(0.4, 0.0, 0.0); }      // painted in the colour picked in the locker
 }
 // what plain lighting leaves out: light soaking through skin, the sheen along hair, lit strips

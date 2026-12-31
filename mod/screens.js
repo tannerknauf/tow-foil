@@ -10,6 +10,9 @@
     'Launched off a bump': ['Launched off a bump', 'Ease off as he comes over a crest, so he stays low.'],
     'Dragged through whitewater': ['Dragged through whitewater', 'Steer around the broken white part and tow him over smooth water.'],
     'Breached the foil': [0, '', 'The wing came out of the water and let go. Lean forward sooner, or be past the jump mark on the speed line before you pull up.'],
+    'The ski landed sideways': ['The ski landed sideways', 'Let go of the arrow a little before you come down, and it straightens out.', ''],
+    'The ski landed upside down': ['The ski landed upside down', 'A flip needs a big jump. Let go of the arrow once it is most of the way round.', ''],
+    'The ski landed on its end': ['The ski landed on its end', 'Let go of the arrow once it is most of the way round, and it levels out.', ''],
     'The whitewater rolled the ski': ['The whitewater rolled the ski', 'A flipped ski ends the run. Go round the end of the whitewater, or hit small whitewater straight on and with speed.', ''],
     'The lip landed on you': [0, '', 'Inside a barrel, stay in tight against the face. The edge of the falling water is no place to be.'],
     'Clipped by the lip': [0, '', 'Not enough room for your head. Only big, hollow waves have a barrel you can fit in, and you have to be low on the face.'],
@@ -32,6 +35,8 @@
     'Touched down and stuck': [0, '', 'The board dropped onto the water and dragged. Slide back a touch as soon as it starts to sink.'],
     'Caught by the whitewater': [0, '', 'Turn along the wave sooner, away from the white part.'],
     'Ran out of water at the beach': ['Rode it to the beach', '', 'All the way to the sand. Turn off the wave earlier to stay in deep water.'],
+    'Pulled out clean': [0, '', 'That is how to finish a wave. Do more on the next one before you go.'],
+    'Kicked out': [0, '', 'Over the back and done. What happens out there does not count against you.'],
     'Rode it all the way': [0, '', 'That was the whole wave. Try a faster wing from the locker, or go again.'],
     'Ran out of speed': [0, 'Keep the rope tight.', 'Stay on the steep face. If the wave line drops below its mark, pump with Space and turn back to the wave.'],
   };
@@ -78,14 +83,17 @@
 .scr-card dl{display:flex;flex-wrap:wrap;gap:4px clamp(16px,2.2cqw,30px);margin-top:14px}.scr-card dl div{display:flex;flex-direction:column-reverse}.scr-card dd{font-size:clamp(22px,2.5cqw,30px);line-height:1.1;font-weight:700;font-stretch:112%;font-variant-numeric:tabular-nums}.scr-card dt{font-size:15px;font-weight:500}.scr-card dl[hidden]{display:none}
 .scr-card ul{list-style:none;padding:0;margin-top:14px;font-size:17px;line-height:25px;font-weight:600}.scr-card li span{color:#ffd9a0;margin-left:10px;white-space:nowrap;font-weight:700}.scr-card li.x{color:#a6f0b8}
 .scr-act{display:flex;flex-wrap:wrap;align-items:center;gap:8px 26px;margin-top:18px}
-.scr-act .scr-go{order:-1;padding:0 24px;height:52px;font-size:19px;white-space:nowrap}
+.scr-act .scr-go{padding:0 24px;height:52px;font-size:19px;white-space:nowrap}
 .scr-act .scr-go kbd{margin-left:14px;font:inherit;font-size:14px;font-weight:600;font-stretch:88%;opacity:.85}
+.scr-act .scr-next{order:-1;padding:0 22px;height:52px;border-radius:3px;background:rgba(4,18,26,.34);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75);font-weight:700;font-size:19px;font-stretch:112%;white-space:nowrap}.scr-act .scr-next:hover{box-shadow:inset 0 0 0 2.5px #fff}.scr-act .scr-next kbd{margin-left:14px;font:inherit;font-size:14px;font-weight:600;font-stretch:88%;opacity:.85}
+.scr-act .scr-go{order:-2}
 .scr-act .scr-kit{font-weight:600;font-size:17px;white-space:nowrap;text-decoration:underline;text-decoration-color:rgba(255,255,255,.45);text-underline-offset:6px;text-decoration-thickness:1.5px}
 .scr-act .scr-kit:hover{text-decoration-color:#fff}
 .scr-cue{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);font-size:clamp(17px,1.9cqw,23px);font-weight:600;font-stretch:100%;white-space:nowrap}
 .scr-cue kbd{margin-right:12px;padding:3px 12px 4px;border-radius:3px;background:var(--hot,#ff5c2b);text-shadow:none;font:inherit;font-weight:700}
 @media (max-width:1280px){.scr-cue{bottom:calc(clamp(64px,17vh,140px) + 118px)}}
 .touch .scr-cue{bottom:auto;top:70px;font-size:17px;white-space:normal;text-align:center;width:min(400px,calc(100% - 150px))}.touch .scr-cue kbd,.touch .scr-keys{display:none}
+@media (max-width:480px){.touch .scr-cue{top:200px;width:calc(100% - 32px)}}
 /* names pinned to things out on the water */
 .scr-mark{position:absolute;left:0;top:0;font-size:14px;font-weight:600;line-height:1.1;white-space:nowrap;text-align:center;will-change:transform;text-shadow:0 0 3px rgba(4,20,30,.75),0 1px 10px rgba(4,20,30,.75),0 0 26px rgba(4,20,30,.6)}
 .scr-mark b{display:block;font-size:24px;font-stretch:112%;font-weight:700;letter-spacing:-.01em}
@@ -111,7 +119,7 @@
 <div class="scr-cue" id="cue" role="status" hidden></div>
 <div aria-live="polite"><section class="scr-card" id="down-card" hidden>
  <h2 id="down-why"></h2><dl id="down-ride" hidden></dl><ul id="down-got" hidden></ul><p id="down-tip"></p>
- <div class="scr-act"><button type="button" class="scr-kit" id="down-locker">Locker</button><button type="button" class="scr-kit" id="restart">Start over</button><button type="button" class="scr-kit" id="down-home" hidden>Missions</button><button type="button" class="scr-go" id="pickup">Pick him up<kbd class="scr-keys">Space</kbd></button></div>
+ <div class="scr-act"><button type="button" class="scr-next" id="down-next" hidden>Next wave<kbd class="scr-keys">N</kbd></button><button type="button" class="scr-kit" id="down-locker">Locker</button><button type="button" class="scr-kit" id="restart">Start over</button><button type="button" class="scr-kit" id="down-home" hidden>Missions</button><button type="button" class="scr-go" id="pickup">Pick him up<kbd class="scr-keys">Space</kbd></button></div>
 </section></div>
 <section class="scr-card scr-err" id="error-card" role="alert" hidden>
  <h2>The game stopped</h2><p id="error-msg"></p>
@@ -135,7 +143,7 @@
     spots.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const n = spots.children[([...spots.children].indexOf(doc.activeElement) + d + spots.children.length) % spots.children.length]; choose(n); n.focus(); });
     const start = $('start-screen'), down = $('down-card'), err = $('error-card'), home = $('home'), gear = $('gear');
     const kits = [$('start-locker'), $('down-locker')], who = $('start-riders');
-    let downAt = 0, blocked = false;
+    let downAt = 0, blocked = false, wait = 250;
     const call = (name, v) => { if (typeof cb[name] === 'function') cb[name](v); };
 
     const showStart = () => { hideDown(); start.hidden = false; kits[0].hidden = who.hidden = false; home.hidden = true; };
@@ -144,7 +152,7 @@
     // facts: [[number, what it is]] about the ride just finished
     // o: {head, got: [html lines], only: one button with these words and nothing else to choose, home: show the way back to the missions}
     function showDown(why, wasRide, tip, facts, o) {
-      o = o || {}; const got = $('down-got'); got.hidden = !(o.got && o.got.length); got.innerHTML = got.hidden ? '' : o.got.map(h => `<li>${h}</li>`).join(''); $('pickup').firstChild.textContent = o.only || 'Pick him up'; $('restart').hidden = !!o.only; kits[1].hidden = !!o.bare; $('down-home').hidden = !o.home;
+      o = o || {}; const got = $('down-got'); got.hidden = !(o.got && o.got.length); got.innerHTML = got.hidden ? '' : o.got.map(h => `<li>${h}</li>`).join(''); $('pickup').firstChild.textContent = o.only || 'Pick him up'; $('restart').hidden = !!(o.only || o.keep); $('down-next').hidden = !!o.only || !o.next; wait = o.only ? 700 : 250; kits[1].hidden = !!(o.bare || o.only); $('down-home').hidden = !o.home || !!o.last; $('down-home').textContent = o.home || '';
       const R = $('down-ride'); R.hidden = !(facts && facts.length); R.innerHTML = R.hidden ? '' : facts.map(f => `<div><dt>${f[1]}</dt><dd>${f[0]}</dd></div>`).join('');
       const d = describe(why, wasRide, tip);
       $('down-why').textContent = o.head || d.head; $('down-tip').textContent = d.tip;
@@ -167,7 +175,7 @@
     for (const b of kits) b.addEventListener('click', () => { if (!blocked) call('locker'); });
     who.addEventListener('click', () => { if (!blocked) call('riders'); });
     $('start').addEventListener('click', begin);
-    $('restart').addEventListener('click', again); $('down-home').addEventListener('click', () => { if (!down.hidden) { hideDown(); call('home'); } }); $('pickup').addEventListener('click', pick);
+    $('restart').addEventListener('click', again); $('down-home').addEventListener('click', () => { if (!down.hidden) { hideDown(); call('home'); } }); $('pickup').addEventListener('click', pick); $('down-next').addEventListener('click', () => { if (!down.hidden) call('next'); });
     $('reload').addEventListener('click', () => win.location.reload());
     gear.addEventListener('click', e => { if (!blocked) { if (e.detail) gear.blur(); call('settings'); } });
     home.addEventListener('click', () => { if (!blocked) { home.blur(); call('home'); } });
@@ -177,12 +185,12 @@
       const space = e.code === 'Space' || e.key === ' ', enter = e.key === 'Enter';
       if (!(space || enter) || e.ctrlKey || e.metaKey || e.altKey) return;
       const f = doc.activeElement;
-      if (f === gear || f === home || f === $('reload') || f === $('restart') || f === $('down-home') || f === who || kits.includes(f) || f && f.dataset && f.dataset.own !== undefined) { e.stopImmediatePropagation(); return; }   // the focused button handles it
+      if (f === gear || f === home || f === $('reload') || f === $('restart') || f === $('down-next') || f === $('down-home') || f === who || kits.includes(f) || f && f.dataset && f.dataset.own !== undefined) { e.stopImmediatePropagation(); return; }   // the focused button handles it
       if (start.hidden && down.hidden) return;                                                          // in play: the game's key
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.repeat) return;
       if (!start.hidden) begin();
-      else if (win.performance.now() - downAt > -1) pick();      // a late "let go" press must not skip the card
+      else if (win.performance.now() - downAt > wait) pick();      // a late "let go" press must not skip the card
     }, true);
 
     showStart();

@@ -262,7 +262,7 @@
         d[o + 3] = x / l; d[o + 4] = y / l; d[o + 5] = z / l;
       }
       const D = m.round ? rounded(d, n) : d; const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = buf(D); attr(0, 3, 12, 0); attr(1, 3, 12, 3); attr(2, 3, 12, 6); attr(3, 3, 12, 9); gl.bindVertexArray(null);
-      return { vao, n: D.length / 12, b, kind: m.kind || 0 };
+      return { vao, n: D.length / 12, b, kind: m.kind || 0, tint: m.tint };
     }
 
     // one unit sphere split at the waist and pulled apart makes every limb

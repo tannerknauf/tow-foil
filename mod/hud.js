@@ -16,7 +16,8 @@
   // Wave push: what the wave gives against what he needs to keep gliding. Half full is just enough; past that the wave carries him and the bar turns green.
   const share = p => { const v = max(0, num(p, 0)); return v / (1 + v); };
   const makeBars = () => ({
-    speed: { label: 'Speed', on: 'tow ride solo', lo: 0, hi: 12 * P.W.SPEED, zones: [[P.BAND[0], P.BAND[1], 'good towonly']],
+    health: { label: 'Health', on: 'rescue', lo: 0, hi: 1, zones: [[0, 0.35, 'bad']], marks: [], text: v => v > 0 && v < 0.01 ? '1%' : round(v * 100) + '%' },      // the one in the water, while the ski is on its way to him
+    speed: { label: 'Speed', on: 'tow ride solo rescue', lo: 0, hi: 12 * P.W.SPEED, zones: [[P.BAND[0], P.BAND[1], 'good towonly']],
       marks: [[P.BAND[0], mph(P.BAND[0]), 'towonly'], [P.BAND[1], mph(P.BAND[1]), 'towonly'], [P.JUMP.V, 'jump', 'line rideonly'], ...(P.F.VWOB < 11.6 * P.W.SPEED ? [[P.F.VWOB, 'wobble', 'line rideonly']] : [])], text: v => mph(v) + '<small>mph</small>' },
     grip: { label: 'Grip', on: 'tow', lo: 0, hi: 1, zones: [[0, 0.3, 'bad']], marks: [], text: v => v > 0.8 ? 'Good' : v > 0.3 ? 'Slipping' : 'Going' },
     next: { label: 'Next wave', on: 'tow solo', lo: 0, hi: 1, zones: [], marks: [[1 - 12 * P.W.k / P.W.L, '', 'line']], text: v => { const d = (1 - v) * P.W.L; return d < 12 * P.W.k ? 'Here' : round(d * 0.3281) * 10 + ' ft'; } },
@@ -30,7 +31,9 @@
 .hud-panel{position:absolute;left:clamp(16px,2.6vw,38px);bottom:clamp(14px,3.4vh,30px)}
 .hud-bars{display:flex;align-items:flex-end;gap:clamp(12px,1.7vw,24px)}
 .hud-cell{display:none;min-width:60px}
-.hud-tow .hud-in-tow,.hud-ride .hud-in-ride,.hud-solo .hud-in-solo{display:block}.hud-solo .hud-towonly,.hud-solo .hud-rideonly{display:none}
+.hud-tow .hud-in-tow,.hud-ride .hud-in-ride,.hud-solo .hud-in-solo,.hud-rescue .hud-in-rescue{display:block}.hud-solo .hud-towonly,.hud-solo .hud-rideonly,.hud-rescue .hud-towonly,.hud-rescue .hud-rideonly{display:none}
+.hud-k-health{min-width:76px}.hud-k-health .hud-val{font-size:clamp(28px,3.2vw,42px);line-height:1;font-stretch:112%;letter-spacing:-.02em}.hud-k-health .hud-track{width:13px}
+.touch .hud-k-health .hud-val{font-size:28px}
 .hud-lab{white-space:nowrap;font-size:14px;font-weight:600}
 .hud-val{font-weight:700;font-size:17px;line-height:20px;white-space:nowrap}
 .hud-track{position:relative;height:var(--h);width:9px;margin:9px 0 8px 2px}
@@ -125,18 +128,19 @@
       const on = cells.push.v > (carried ? 0.47 : 0.5); if (on !== carried) { carried = on; bars.classList.toggle('hud-carried', on); }
     }
 
-    function update(g, input, push) {
+    function update(g, input, push, well) {
       if (!visible || !g || !g.rider) return;
       const now = performance.now(), dt = clamp((now - last) / 1000, 0, 0.1); last = now;
       const fresh = g !== game, k = fresh ? 1 : 1 - exp(-dt / 0.11);       // a new game snaps straight to its values
       game = g;
-      const r = g.rider, ride = g.mode === 'ride' || (g.mode === 'down' && !!g.wasRide), m = ride ? 'ride' : g.mode === 'solo' ? 'solo' : 'tow'; cells.speed.b.hi = m === 'solo' ? 19 : 12 * P.W.SPEED;
+      const r = g.rider, ride = g.mode === 'ride' || (g.mode === 'down' && !!g.wasRide), m = ride ? 'ride' : g.mode === 'solo' || g.mode === 'rescue' ? g.mode : 'tow'; cells.speed.b.hi = m === 'solo' || m === 'rescue' ? 1.05 * Math.sqrt(P.SKI.THRUST / P.SKI.DRAG / 24) : 12 * P.W.SPEED;
       const words = fresh || m !== mode || now - textAt >= 100;
       if (words) textAt = now;
-      if (m !== mode) { mode = m; panel.className = 'hud-panel hud-' + m; }
+      const was = mode; if (m !== mode) { mode = m; panel.className = 'hud-panel hud-' + m; }
 
       show('speed', num(r.V, 0), k, words, !ride && (g.stress === 'slow' || g.stress === 'fast') && g.mode === 'tow');
-      if (ride) {
+      if (m === 'rescue') { show('health', well, m !== was ? 1 : k, words, num(well, 1) < 0.35); stress = null; }
+      else if (ride) {
         pushes(push, fresh, dt, words);
         show('wind', num(g.wind, 1), k, words, false);
       } else {

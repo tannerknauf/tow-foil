@@ -140,6 +140,7 @@
     function first(g, dt, eye) {
       if (!eye) return; const r = g.rider, sp = hypot(r.vx, r.vz); let f, u, rate = 9;
       if (g.mode === 'down') { f = n3([eye.f[0], clamp(eye.f[1], -0.5, 0.35), eye.f[2]]); u = n3([eye.u[0] * 0.35, 1, eye.u[2] * 0.35]); rate = 5; }
+      else if (g.ski.fly && g.seat) { const q = P.seen(g.ski), a = P.axes(q.psi, q.pit, q.rol); f = a.f; u = a.u; f = n3([f[0] - 0.16 * u[0], f[1] - 0.16 * u[1], f[2] - 0.16 * u[2]]); rate = 16; }      // driving: he goes round with the ski
       else if (r.air) { const st = sin(r.th), ct = cos(r.th), s = sin(r.psi), c = cos(r.psi), cf = cos(r.ph), sf = sin(r.ph); f = [ct * s, st, ct * c]; u = [-cf * st * s - sf * c, cf * ct, -cf * st * c + sf * s]; f = n3([f[0] - 0.16 * u[0], f[1] - 0.16 * u[1], f[2] - 0.16 * u[2]]); rate = 16; }
       else {
         let yaw = r.psi + step(1, 3, sp) * 0.5 * wrap(atan2(r.vx, r.vz) - r.psi); if (g.on) { const d = atan2(g.ski.x - r.x, g.ski.z - r.z); yaw += 0.75 * wrap(d - yaw); }
@@ -168,7 +169,7 @@
     cam.view = (kind, cut) => { if (kind === V.kind && !cut) return; V.kind = kind; V.k = cut ? 1 : 0; V.from = cut ? null : { p: cam.pos.slice(), t: cam.target.slice(), f: cam.fov }; V.f = V.u = null; V.d = {}; V.t = 0; V.shot = 0; };
     // Call once a frame after update(): eye is { p, f, u } of his head in the world.
     cam.finish = (real, dt, eye) => {
-      const g = seat(real); if (real.ski.trick && V.kind === 'first' && g !== real) { const k = real.ski; g.rider.air = {}; g.rider.psi = k.psi; g.rider.th = k.pit; g.rider.ph = k.rol; }      // he goes round with it
+      const g = seat(real);
       cam.up = null; if (V.game !== real) { V.game = real; V.f = V.u = null; V.d = {}; V.t = 0; V.shot = 0; V.k = 1; }
       if (V.kind === 'first') first(g, dt, eye); else if (V.kind === 'drone') drone(g, dt);
       if (V.k >= 1) V.last = { p: cam.pos.slice(), t: cam.target.slice(), f: cam.fov };
@@ -183,7 +184,7 @@
 
     // In a pick-up the view belongs to the ski: the usual chase view, from just behind the sled.
     // After a fall it belongs to the swimmer, wherever the sea takes him.
-    const seat = g => { if (g.mode === 'down' && g.swim) { const q = Object.create(g), r = g.rider, u = step(0, 1.2, g.t - (g.downT || 0)); q.rider = Object.assign({}, r, { x: mix(r.x, g.swim[0], u), z: mix(r.z, g.swim[1], u), vx: r.vx * (1 - u), vz: r.vz * (1 - u), air: null }); return q; } if (g.mode !== 'rescue' && g.mode !== 'solo') return g; const A = g.ski.trick, k = A ? Object.assign({}, g.ski, { psi: A.go, rate: 0 }) : g.ski, s = sin(k.psi), c = cos(k.psi), q = Object.create(g); q.mode = 'tow'; q.ski = k; q.on = true; q.rider = Object.assign({}, g.rider, { x: k.x - 2.4 * s, z: k.z - 2.4 * c, y: k.y, psi: k.psi, vx: k.vx, vz: k.vz, V: k.V, ph: 0, th: 0, air: null }); return q; };
+    const seat = g => { if (g.mode === 'down' && g.swim) { const q = Object.create(g), r = g.rider, u = step(0, 1.2, g.t - (g.downT || 0)); q.rider = Object.assign({}, r, { x: mix(r.x, g.swim[0], u), z: mix(r.z, g.swim[1], u), vx: r.vx * (1 - u), vz: r.vz * (1 - u), air: null }); return q; } if (g.mode !== 'rescue' && g.mode !== 'solo') return g; const k = g.ski, s = sin(k.psi), c = cos(k.psi), q = Object.create(g); q.mode = 'tow'; q.ski = k; q.on = q.seat = true; q.rider = Object.assign({}, g.rider, { x: k.x - 2.4 * s, z: k.z - 2.4 * c, y: k.y, psi: k.psi, vx: k.vx, vz: k.vz, V: k.V, ph: 0, th: 0, air: null }); return q; };
     // the seat has just changed: ease over from the last view instead of cutting
     cam.glide = () => { if (V.last) { V.from = V.last; V.k = 0; } };
     cam.reset2 = () => { last = null; V.f = V.u = null; V.d = {}; V.k = 1; V.last = null; };      // cut to the new place instead of flying there
@@ -206,7 +207,7 @@
       else if (m === 'tow') turn(S.yaw, o.yaw, 4.2, 100 * DEG, 12, dt);
       else turn(S.yaw, o.yaw, 4.2, 62 * DEG, 4, dt);
       go(S.ax, o.ax, 4, dt); go(S.az, o.az, 4, dt);
-      go(S.base, P.floor(r.x, r.z, g.t) + 0.62 * high, 6, dt); go(S.air, real.rider.air || real.ski.trick && real.mode === 'solo' ? 1 : 0, 5, dt);
+      go(S.base, P.floor(r.x, r.z, g.t) + 0.62 * high, 6, dt); go(S.air, real.rider.air || real.ski.fly && real.ski.fly.on && real.mode === 'solo' ? 1 : 0, 5, dt);
       { const k = real.ski, hard = v => Math.sign(v) * step(0.12, 0.85, abs(v)); go(S.bank, m === 'tow' ? hard(clamp(k.rate * min(1, k.V / 6) / 0.95, -1, 1)) : m === 'ride' && !real.rider.air ? hard(clamp(real.rider.ph / 0.72, -1, 1)) : 0, 1.9, dt); }
       go(S.side, shoulder(g, dt), 1.8, dt); go(S.tube, m === 'ride' && (real.inTube || under) ? 1 : 0, 5, dt);
       go(S.roll, o.roll, 5, dt); go(S.fov, o.fov, 2.5, dt); go(S.wide, wideFor(aspect), 4, dt);
