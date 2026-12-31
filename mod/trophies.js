@@ -23,7 +23,7 @@
     { id: 'tube', name: 'The green room', how: 'Spend 1.5 seconds inside a barrel', pay: 400, ok: s => s.tube >= 1.5, at: s => [s.tube, 1.5] },
     { id: 'ten', name: 'The full book', how: 'Land all ten foil tricks', pay: 800, ok: s => TEN.every(k => s.foil[k] > 0), at: s => [TEN.filter(k => s.foil[k] > 0).length, 10] },
     { id: 'ski', name: 'Not in the manual', how: 'Land three different tricks on the ski', pay: 300, ok: s => kinds(s.ski) >= 3, at: s => [kinds(s.ski), 3] },
-    { id: 'double', name: 'Twice around', how: 'Land any double on the ski', pay: 600, ok: s => ['flip2', 'spin2', 'spin3', 'spin4', 'front2', 'flip3'].some(k => s.ski[k] > 0) },
+    { id: 'double', name: 'Twice around', how: 'Land a 720 or a double backflip on the ski', pay: 600, ok: s => ['flip2', 'spin2', 'spin3', 'spin4', 'front2', 'flip3'].some(k => s.ski[k] > 0) },
     { id: 'spots', name: 'Three coasts', how: 'Stay on a wave for 30 seconds at every spot', pay: 300, ok: s => SPOTS.every(k => s.spots[k] >= 30), at: s => [SPOTS.filter(k => s.spots[k] >= 30).length, 3] },
     { id: 'fifty', name: 'Salt in the ears', how: 'Ride 50 waves', pay: 300, ok: s => s.waves >= 50, at: s => [s.waves, 50] },
     { id: 'lots', name: 'Local', how: 'Ride 250 waves', pay: 1000, ok: s => s.waves >= 250, at: s => [s.waves, 250] },

@@ -20,18 +20,15 @@
   };
   // On the jet ski, with nobody on the rope
   const JET = {
-    jump: { name: 'Jump', base: 100, rate: 260, how: 'Hit a wave with speed, get air and come down level.' },
-    roll: { name: 'Barrel roll', base: 1100, rate: 500, how: 'Hit the wave at a slant, so one side is higher, and hold Down on the way up.' },
-    spin: { name: '360', base: 1200, rate: 500, how: 'Carve into the lip and keep holding that arrow in the air. Let go before you land.' },
-    flip: { name: 'Backflip', base: 1300, rate: 700, how: 'Go straight up a steep face and hold Down on the way up. Let go before you land.' },
-    front: { name: 'Front flip', base: 1500, rate: 700, how: 'Come off the gas on the way up, then punch Up right at the lip and hold it.' },
-    cork: { name: 'Corkscrew', base: 1700, rate: 700, how: 'Carve up the face and hold Down at the same time, so it flips and spins together.' },
-    flip2: { name: 'Double backflip', base: 4200, rate: 900, how: 'Off a big, steep wave with lots of speed, hold Down all the way through two flips.' },
-    spin2: { name: '720', base: 3000, rate: 600, how: 'Carve hard off a big wave and hold the arrow for two full spins.' },
-    spin3: { name: '1080', base: 5500, rate: 700, how: 'Three full spins. Carve hard into the lip of a big set wave at full speed and hold the arrow.' },
-    spin4: { name: '1440', base: 8500, rate: 800, how: 'Four full spins. Needs the Stand-up and the biggest wave you can find.' },
-    front2: { name: 'Double front flip', base: 4600, rate: 900, how: 'A front flip off a really big wave, held all the way through two.' },
-    flip3: { name: 'Triple backflip', base: 9000, rate: 900, how: 'Needs the Stand-up, the biggest wave you can find and full speed.' },
+    jump: { name: 'Jump', base: 60, rate: 140, how: 'Hit a wave with speed, let off the gas in the air and come down straight, nose a little up.' },
+    spin: { name: '360', base: 1400, rate: 500, how: 'On the Stand-up, carve hard up a steep wave and hold that arrow over the lip. Let go when you are nearly round.' },
+    roll: { name: 'Barrel roll', base: 1700, rate: 500, how: 'Climb a steep wave at a slant, press Down just before the lip and hold it. Let go when you are nearly round.' },
+    flip: { name: 'Backflip', base: 2000, rate: 600, how: 'On the Stand-up, go straight up a big, steep wave. Press Down just before the lip, hold it, and let go when the nose comes back over.' },
+    front: { name: 'Front flip', base: 2400, rate: 600, how: 'Come off the gas on the way up a big wave, punch Up right before the lip and hold it.' },
+    cork: { name: 'Corkscrew', base: 2800, rate: 700, how: 'Carve up a big, steep wave and press Down just before the lip, so it flips and spins together. Bring both round.' },
+    spin2: { name: '720', base: 4000, rate: 700, how: 'Two full spins. Takes a long, hard carve up the biggest wave of the set, on the Stand-up.' },
+    flip2: { name: 'Double backflip', base: 6500, rate: 900, how: 'Two in one jump. The Stand-up, a giant at Nazar\u00e9 and a perfect lip. Hold Down all the way.' },
+    spin3: { name: '1080', base: 6000, rate: 700 },      // more than the ski has in it, so it is not in the book; the name is here so a spin never counts back
   };
   const IDS = Object.keys(TRICKS), AIRS = ['air', 'spin', 'backflip'], TURNS = ['bottom', 'top', 'snap', 'cutback', 'roundhouse', 'tip'];
   const LINK = 2.8, TOP = 8, STALE = [1, 0.8, 0.65, 0.5, 0.4];       // seconds to start the next move; highest multiplier; the same move again is worth less
@@ -42,7 +39,7 @@
     let turn = null, air = null, tube = null, last = null, w = 0, psi = null, quiet = 0, cut = -9, wasRide = false, dip = 0, moves = [], lineNo = 0, sums = { v: 0, lean: 0, leanT: 0, busy: 0, idle: 9, size: 1 };
     const s = {
       link: LINK,       on: false, t: 0, ride: 0, line: null, live: null, events: [], done: {}, count: 0, best: null, bestLine: 0, topMult: 1, longest: 0, air: 0, high: 0, tube: 0, streak: 0, final: null,
-      facts: () => ({ time: s.time, turns: s.turns || 0, linked: s.linked, longest: s.longest, mult: s.topMult, bestLine: s.bestLine, pts: s.ride, air: s.air, tube: s.tube, done: s.done }), judged,      // the ride so far, for the goals
+      facts: () => ({ time: s.time, turns: s.turns || 0, linked: s.linked, longest: s.longest, mult: s.topMult, bestLine: s.bestLine, pts: s.ride, air: s.air, high: s.high, tube: s.tube, done: s.done }), judged,      // the ride so far, for the goals
       reset() { s.streak = 0; s.on = wasRide = false; s.link = LINK; s.final = null; clear(); }, update,
     };
     function clear() { turn = air = tube = last = psi = null; w = quiet = 0; cut = -9; Object.assign(s, { t: 0, time: 0, ride: 0, line: null, live: null, done: {}, count: 0, best: null, bestLine: 0, topMult: 1, longest: 0, air: 0, high: 0, tube: 0, turns: 0, linked: 0 }); moves = []; lineNo = 0; sums = { v: 0, lean: 0, leanT: 0, busy: 0, idle: 9, size: 1 }; }
@@ -65,7 +62,7 @@
     // Just the ski: a trick is worth more the longer it stays up. The next wave is a while away, so the line waits for it.
     const jetId = (id, n) => { for (; n > 1; n--) if (JET[id + n]) return id + n; return id; },      // more turns than there is a name for: the biggest one there is, never back to the first
       whirl = f => { const w = abs(f.tw), v = abs(f.tf), r = abs(f.tr), n = a => round(a / 2 / PI); return (w > 1.3) + (v > 1.3) + (r > 1.3) > 1 ? 'cork' : v >= w && v >= r ? jetId(f.tf > 0 ? 'flip' : 'front', n(v)) : r >= w ? 'roll' : jetId('spin', n(w)); };
-    const jetPts = (id, t, top) => JET[id].base + JET[id].rate * t + 60 * max(0, top - 1);
+    const jetPts = (id, t, top) => JET[id].base + JET[id].rate * t + 120 * max(0, top - 1);
     function jet(g, dt) {
       const k = g.ski; if (!s.on) { if (s.final) return s; clear(); s.on = s.ski = true; s.link = 1.8 * P.W.L / P.W.C; } s.t += dt; s.time = g.over; s.live = null;
       if (k.fly && k.fly.on) { const id = whirl(k.fly); s.live = { id, name: JET[id].name, pts: jetPts(id, k.leapt, k.leapTop) }; } else if (k.leapt > 0.75) s.live = { id: 'jump', name: JET.jump.name, pts: jetPts('jump', k.leapt, k.leapTop) };

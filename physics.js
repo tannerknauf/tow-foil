@@ -339,8 +339,8 @@
   // What his hands and weight are doing. Returns true while it is in the air
   function stunt(k, dt, t, st, u) {
     k.inU = u; k.inS = st; if (k.flip) { k.wind = 0; return false; } if (k.fly) return true;
-    const down = u < -0.3, was = k.gasOff || 0; k.press = down ? (k.press || 0) + dt : 0; k.gasOff = u > 0.3 ? 0 : was + dt; if (u > 0.3 && was > 0.12) k.punch = 0.32; else k.punch = u > 0.3 ? max(0, (k.punch || 0) - dt) : 0;
-    const want = down ? 1 - 0.8 * step(TRICK.KEEP, TRICK.KEEP + TRICK.TIRE, k.press) : k.punch > 0 && k.free2 === 1 ? -0.8 : 0;
+    const down = u < -0.3, was = k.gasOff || 0; k.press = down ? (k.press || 0) + dt : 0; k.gasOff = u > 0.3 ? 0 : was + dt; if (u > 0.3 && was > 0.12) k.punch = 0.42; else k.punch = u > 0.3 ? max(0, (k.punch || 0) - dt) : 0;
+    const want = down ? 1 - 0.8 * step(TRICK.KEEP, TRICK.KEEP + TRICK.TIRE, k.press) : k.punch > 0 && k.free2 === 1 ? -0.95 : 0;
     k.wind = (k.wind || 0) + clamp(want - (k.wind || 0), -dt / TRICK.FADE, dt / TRICK.WIND);
     const swing = clamp(-k.rate / (0.8 * topRate(k.V)), -1, 1); k.carve = abs(swing) > 0.55 ? min(1, (k.carve || 0) + dt / 0.45) : max(0, (k.carve || 0) - dt / 0.15);      // a spin takes a real carve, held
     return false;
@@ -395,7 +395,7 @@
     const trick = f.on && turned > 1.1, across = -vx * cos(k.psi) + vz * sin(k.psi), from = k.rol;
     k.scrub = 0.5; k.flip = { t: 0, how: 'side', dir: Math.sign(abs(from) > 0.6 ? from : across) || 1, h: 1, from, splash: true,
       why: over ? 'The ski landed upside down' : why === 'nose' ? 'The nose went under' : why === 'side' || why === 'spin' ? 'The ski landed sideways' : why === 'tail' ? 'The ski landed on its tail' : why === 'tip' ? 'The ski landed on its edge' : 'The ski came down too hard',
-      tip: !trick || !over && (why === 'side' || why === 'spin') ? why === 'spin' ? 'side' : over ? 'tip' : why : turned < TAU - 0.4 ? f.big < 0.72 * S.FLIP ? f.wind < 0.6 ? 'early' : 'weak' : 'short' : left < Math.PI ? 'over' : 'short' };
+      tip: !trick || !over && (why === 'side' || why === 'spin') ? why === 'spin' ? 'side' : over ? 'tip' : why : turned < TAU - 0.4 ? f.big < 0.72 * S.FLIP ? abs(f.wind) < 0.6 ? 'early' : 'weak' : 'short' : left < Math.PI ? 'over' : 'short' };
   }
   // the ski as it looks right now, part way through a trick
   function seen(k) {

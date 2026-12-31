@@ -89,6 +89,8 @@
     const id = kitParts.ski.id, skin = kitParts.skin; if (skiId !== id + skin.id) { skiId = id + skin.id; for (const n of ['hull', 'bars', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.jetski.hull(id, skin)); M.bars = E.makeMesh(F.jetski.bars(skin)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
   }
   useKit(mine(kit));
+  // Ski day and the ski challenges are ridden on a borrowed Stand-up. It goes back the moment he leaves
+  const borrow = on => { if (!campaign) return; const own = mine(career.kit()), ski = on && run && run.m.lend || own.ski; if (ski !== kit.ski) useKit({ ...own, ski }); };
   const locker = F.locker.create(ui, { current: () => kit, level: () => level, spots: F.spots.IDS.map(id => ({ id, name: F.spots.LOOKS[id].name.replace(/ \(.*/, '') })), here: () => P.W.id, change(sel) { useKit(sel); }, close: closeLocker, shop: () => campaign ? career : null, landed: () => career.tricks, page: () => campaign ? career.page : null, bought() { audio.event('buy'); }, tab(k) { lockSki = k === 'ski'; } });
   let lockSki = false;
   const riders = F.riders.create(ui, { current: () => kit.rider, pick(id) { useKit({ ...kit, rider: id }); }, fit: id => kit.fits[id], wear(id, f) { useKit({ ...kit, fits: { ...kit.fits, [id]: f } }); }, hue: id => kit.hues[id], paint(id, c) { useKit({ ...kit, hues: { ...kit.hues, [id]: c } }); }, role: id => { const c = cast(); return id === c.rider ? 'Riding' : id === c.driver ? 'Drives the jet ski' : 'On the boat'; }, close: closeLocker });
@@ -109,7 +111,7 @@
   }
   // page: the locker or the riders page
   function openPage(page, at) {
-    if (inLocker) return; inLocker = page; spin = 0.6; input.unlock(); screens.setBlocked(true); document.body.classList.add('locker');
+    if (inLocker) return; borrow(false); inLocker = page; spin = 0.6; input.unlock(); screens.setBlocked(true); document.body.classList.add('locker');
     hud.setVisible(false); radar.setVisible(false); page.open(at || (page === locker && alone() ? 'ski' : '')); if (alone()) lockSki = true;
   }
   function closeLocker() {                                           // a new kit starts a new tow
@@ -155,7 +157,7 @@
   // keep: the same run goes on from the boat, as it does in a heat
   function fresh(keep) {
     field.reset();
-    setPaused(false); ended = after = result = null; fresher = []; spun = false; tricks.reset(); board.reset(); if (!keep || !run) { run = deal(); sheet = []; }
+    setPaused(false); ended = after = result = null; fresher = []; spun = false; tricks.reset(); board.reset(); if (!keep || !run) { run = deal(); sheet = []; } borrow(playing);
     endShow(); if (playing) lightUp(run && (run.m.light || run.id === 'tour' && run.heat.through === 1) ? 'gold' : opt.light); const look = !keep && run && run.heat && !run.heat.time;
     g = P.newGame(level, playing || !g ? { boat: true, side: Math.random() < 0.5 ? -1 : 1, wave: Math.random(), solo: alone() } : undefined); acc = 0; pumpReq = false; ui.classList.remove('go'); ui.classList.add('towing'); tumble = driver = null; lift = null; screens.cue(''); screens.marks([]); lastMode = 'tow'; releaseReq = false; g.look = 0; carded = false; health.reset();
     wake.reset(); coach.reset && coach.reset(); dots.clear(); cam.reset(g); screens.hideDown();
@@ -181,7 +183,7 @@
     if (!after) { leaveWave(); if (run && run.id === 'tour' && R.late(run.heat) && !run.end) { run.end = career.tourEnd(level); } }
     const book = after === 'book', back = today; today = false; playing = false; ended = after = run = null; if (lesson) { lesson = null; setMode(wantLevel || 'medium'); } setPaused(false); input.unlock(); releaseReq = pumpReq = false; document.body.classList.remove('playing'); ui.classList.remove('go', 'towing');
     lightUp(opt.light); tumble = driver = null; lift = null; screens.cue(''); g = P.newGame(level); homeStart(); wake.reset(); dots.clear(); screens.hideDown(); screens.showStart(); hud.setVisible(false); radar.setVisible(false); audio.event('up'); canvas.focus({ preventScroll: true });
-    if (back) setGame(lobby.mode); else if (campaign) { lobby.mission = career.next(); toSpot(lobby.spot); } lobby.show(true); board.setVisible(false); if (book) openPage(locker, 'book');
+    if (back) setGame(lobby.mode); else if (campaign) { lobby.mission = career.next(); toSpot(lobby.spot); } borrow(false); lobby.show(true); board.setVisible(false); if (book) openPage(locker, 'book');
   }
   // Space after a fall: over to the ski, which goes and gets him.
   let pinnedBy = -1, lift = null, late = 0, driver = null; const health = F.health.create();
@@ -311,9 +313,11 @@
     if (run && run.heat) after = 'again'; screens.showDown('', false, 'The rescue team has him, and he will be fine. ' + tip, null, { head: 'He blacked out', only: run ? run.id === 'daily' ? 'Try again' : 'Restart the mission' : 'Back to the boat', home: homeWord() });
   }
   // Just the ski: the same points and lines, and the run lasts until it goes over.
-  const DOWN = {      // what went wrong with the flip
-    weak: 'Not enough from the wave. Hit the steepest part with more speed, and lean back as you climb it.', short: 'So close. Keep holding the arrow until it is nearly round.',
-    over: 'Too far round. Let go of the arrow sooner, and it opens up and levels out.', side: 'Let go of the arrow sooner, so it has time to swing back straight.',
+  const DOWN = {      // what went wrong, and what to do about it
+    early: 'He leaned back too soon and had nothing left at the lip. Press the arrow about half a second before the top.', weak: 'Not enough wave for that. Pick a bigger, steeper one and hit it straight, with speed.',
+    short: 'So close. Hold the arrow until it is nearly round: tucked in, it turns faster.', over: 'Too far round. Let go of the arrow sooner, and hold the other way to slow it down.',
+    side: 'It has to point where it is going when it lands. Straighten up before the lip, or finish the spin.', nose: 'The nose dug in. Let off the gas in the air and it comes up, or lean back a little.',
+    tail: 'The nose was too high. A touch of gas in the air brings it down.', tip: 'It came down on its edge. Leave the wave straight, not at a slant.', hard: 'A long way to fall. Ease off before a wave that big, or land on its back slope.',
   };
   const goalList = f => run && run.m.goals.length ? run.m.goals.map((q, i) => { const n = fresher.find(z => z.i === i); return { text: q.text, ok: run.hit[i] || !!career.goals(run.id)[i], now: q.v ? career.near(run, i, g.mode === 'ride' ? f : null) : q.now ? q.now(f, run) : '', secs: q.secs ? { need: q.secs, now: g.mode === 'ride' ? f.time : null} : null, fresh: n ? n.pay : 0 }; }) : null;
   let cups = [];      // trophies won on the ski since the last card
@@ -330,7 +334,7 @@
     const up = !!(k.fly && k.fly.on); if (up !== spun) { spun = up; if (spun) audio.event('jump'); }
     if (!ended && k.flip) { ended = { t: 0, why: k.flip.why, tip: k.flip.tip }; k.flip.keep = true; }
     if (ended && (ended.t += dt) > 2 && !ended.shown) {
-      ended.shown = true; const f = result ? result.f : null, N = F.scoreboard.num; result = null; const old = +store.get('jet', 0) || 0, facts = f ? [[N(f.pts), 'points'], ...(f.best ? [[f.best.name, 'best trick, ' + N(f.best.pts)]] : []), ...(f.air ? [[f.air.toFixed(1) + ' s', 'longest in the air']] : []), [Math.round(f.fast * P.MPH) + ' mph', 'top speed']] : null;
+      ended.shown = true; const f = result ? result.f : null, N = F.scoreboard.num; result = null; const old = +store.get('jet', 0) || 0, facts = f ? [[N(f.pts), 'points'], ...(f.best ? [[f.best.name, 'best trick, ' + N(f.best.pts)]] : []), ...(f.air ? [[f.air.toFixed(1) + ' s', 'longest in the air']] : []), ...(f.high > 0.3 ? [[Math.round(f.high * 3.281) + ' ft', 'highest jump']] : []), [Math.round(f.fast * P.MPH) + ' mph', 'top speed']] : null;
       if (f && f.pts > old) { store.set('jet', f.pts); if (old) facts.push(['Your best', 'last best ' + N(old)]); }
       const his = ended.why || ''; let tip = DOWN[ended.tip] || 'Take whitewater straight on and with speed, or go round the end of it.'; if (ui.classList.contains('touch')) tip = tip.replace(/the arrow/g, 'the button');
       const left = run && run.id !== 'daily' ? run.m.goals.filter((q, i) => !career.goals(run.id)[i]) : [], n = run && run.m.goals.length; if (left.length) tip = `${n - left.length} of ${n} goals done. Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}. ` + tip;
