@@ -161,13 +161,13 @@
     const on = e && e.id === 'stand', A = k.fly, st = steerOf(k), V = Math.max(0, num(k.V, 0)), pit = A ? 0 : clamp(num(k.pit, 0), -.9, .9), rol = A ? 0 : clamp(num(k.rol, 0), -.8, .8), air = clamp(num(k.air, 0), 0, 1), fast = Math.min(1, V / 11), vy = num(k.vy, 0);
     const fresh = S.y === undefined || !(dt >= 0) || dt > .25; if (fresh) Object.assign(S, { yv: 0, xv: 0, zv: 0, txv: 0, tzv: 0, yawv: 0, stv: 0, ay: 0, af: 0, vy, V, chop: 0, t: 0 });
     else if (dt > 0) { const m = 1 - Math.exp(-dt / .03), n = 1 - Math.exp(-dt / .10); S.ay += (clamp((vy - S.vy) / dt, -30, 45) - S.ay) * m; S.af += (clamp((V - S.V) / dt, -9, 9) - S.af) * n; S.chop += (Math.min(1, Math.abs(S.ay) / 9) - S.chop) * (1 - Math.exp(-dt / (Math.abs(S.ay) / 9 > S.chop ? .15 : 1.4))); S.t += dt; }
-    S.vy = vy; S.V = V;
+    S.vy = vy; S.V = V; S.dt = fresh ? 0 : dt;
     const tuck = A ? num(A.tuck, 0) : 0, coil = A ? 0 : clamp(Math.abs(num(k.wind, 0)), 0, 1), lean = clamp(st * (.25 + .75 * Math.min(1, V / 4.5)) * .6 + .4 * clamp(num(k.rate, 0) * V / 7, -1, 1), -1, 1), rough = S.chop * Math.min(1, V / 5);
     // over chop and in the air he is up off the seat, on his legs; before a trick he coils, in it he folds up small. The landing goes into his knees
     const y = on ? -.05 * fast - .05 * rough - .05 * Math.abs(lean) + .02 * air - .24 * tuck - .16 * coil : .075 * rough + .05 * Math.abs(lean) * fast + .10 * air - .06 * tuck - .05 * coil;
-    const x = (on ? -.15 : -.085) * lean + .10 * Math.sin(rol), z = -.05 * coil - .04 * tuck + .10 * Math.sin(pit) + (on ? -.02 * fast : .03 * air);
+    const x = (on ? -.15 : -.085) * lean + .10 * Math.sin(rol), z = -.05 * coil - .04 * tuck + .10 * Math.sin(pit) + (on ? -.02 * fast - .05 * Math.abs(lean) : .03 * air);
     const tx = -.42 * lean + .38 * Math.sin(rol), tz = .30 + .12 * fast + .15 * rough + .50 * Math.sin(pit) + .12 * air + (on ? .12 : .35) * tuck + (on ? .06 : .15) * coil + .16 * Math.abs(lean);
-    const look = clamp(num(e && e.look, 0), 0, 1), mate = clamp(num(e && e.mate, 1.9), -1.95, 1.95), yaw = mate * look + (1 - look) * (-.55 * st - .10 * clamp(num(k.rate, 0), -1.5, 1.5));      // where he turns, or back at the foiler
+    const look = clamp(num(e && e.look, 0), 0, 1) * (1 - .7 * Math.abs(st)), mate = clamp(num(e && e.mate, 1.9), -1.95, 1.95), yaw = mate * look + (1 - look) * (-.55 * st - .10 * clamp(num(k.rate, 0), -1.5, 1.5));      // where he turns, or back at the foiler
     if (fresh) Object.assign(S, { y, x, z, tx, tz, yaw, st });
     else for (let n = Math.ceil(dt / .006), h = n ? dt / n : 0; n > 0; n--) {
       go(S, 'y', y, on ? 10 : 11, .62, h, -.55 * S.ay); go(S, 'x', x, 7, .85, h); go(S, 'z', z, 8, .85, h, -.35 * S.af); go(S, 'tx', tx, 6.5, .75, h); go(S, 'tz', tz, 7, .72, h, -.9 * S.af + .25 * Math.min(0, S.yv)); go(S, 'yaw', yaw, 8, .9, h);
@@ -176,17 +176,19 @@
     return S;
   }
   const calm = {}, one = {};
+  // elbows swing round to where they want to be, they do not flick across
+  function elbow(e, S, sh, w, x, y, z) { const k = S.dt > 0 && (e[0] || e[1] || e[2]) ? 1 - Math.exp(-S.dt * 9) : 1, a = joint(sh, w, .29, .26, e[0] + (x - e[0]) * k, e[1] + (y - e[1]) * k, e[2] + (z - e[2]) * k); let l = 0; for (let i = 0; i < 3; i++) l += (e[i] = a[i] - (sh[i] + w[i]) / 2) ** 2; l = Math.sqrt(l) || 1; for (let i = 0; i < 3; i++) e[i] /= l; return a; }
   function driverPose(k, t, lookBack, id, S) {
     const on = id === 'stand', PIVOT = pivot(id); k = k || {}; t = num(t, 0);
     if (!S || S.y === undefined) { S = calm; S.y = undefined; one.id = id; one.look = clamp(num(lookBack, 0), 0, 1); feel(S, k, NaN, one); }
-    const V = Math.max(0, num(k.V, 0)), buzz = .004 * Math.min(1, V / 8) * (1 - clamp(num(k.air, 0), 0, 1)) * Math.sin(t * 17), breath = .004 * Math.sin(t * 1.9), ang = barsAngle(k), twist = clamp(.36 * S.yaw, -.62, .62);
+    const V = Math.max(0, num(k.V, 0)), buzz = .004 * Math.min(1, V / 8) * (1 - clamp(num(k.air, 0), 0, 1)) * Math.sin(t * 17), breath = .004 * Math.sin(t * 1.9), ang = barsAngle(k), twist = clamp(.36 * S.yaw * (1 - .85 * Math.abs(steerOf(k))) + .55 * ang, -.62, .62);      // shoulders turn with the bars, and with his head
     let hip = V3(S.x, (on ? .885 : SEAT) + S.y + buzz, (on ? -1.0 + .62 * Math.min(0, S.y) : -.15) + S.z), T; const j = {}, fold = on ? Math.max(0, -S.y) * .45 : 0;
     { const l = Math.hypot(S.tx, 1, S.tz + fold); T = V3(S.tx / l, 1 / l, (S.tz + fold) / l); }
     const UPR = .425, side = V3(1, 0, 0), grips = [0, 0], sh = [0, 0];
     for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; grips[i] = add(PIVOT, spin(V3(s * GRIP[0], GRIP[1], GRIP[2]), ang)); }
     const wrist = i => add(grips[i], spin(V3((i ? -1 : 1) * .005, .036, -.074), ang)), chest = () => { const c = add(hip, T, UPR), q = spin(side, twist), d = q[0] * T[0] + q[1] * T[1] + q[2] * T[2], x = q[0] - T[0] * d, y = q[1] - T[1] * d, z = q[2] - T[2] * d, l = Math.hypot(x, y, z); j.Lc = V3(x / l, y / l, z / l); sh[0] = add(c, j.Lc, .18); sh[1] = add(c, j.Lc, -.18); };
     // his hands never leave the grips: too far off and his back and hips go to them, too close and he sits back
-    for (let n = 0; n < 6; n++) { chest(); let far = 0; for (let i = 0; i < 2; i++) { const w = wrist(i), q0 = dist(w, sh[i]), e = q0 > .54 ? q0 - .54 : q0 < .30 ? q0 - .30 : 0; if (!e) continue; far = 1; const l = e / q0 * .75, d = V3((w[0] - sh[i][0]) * l, (w[1] - sh[i][1]) * l, (w[2] - sh[i][2]) * l), nk = add(add(hip, T, UPR), d); hip = add(hip, d, .3); const q = add(nk, hip, -1), m = Math.hypot(q[0], q[1], q[2]); T = V3(q[0] / m, q[1] / m, q[2] / m); } if (!far) break; }
+    for (let n = 0; n < 6; n++) { chest(); let far = 0; for (let i = 0; i < 2; i++) { const w = wrist(i), q0 = dist(w, sh[i]), e = q0 > .54 ? q0 - .54 : q0 < .27 && n < 3 ? (q0 - .27) * .4 : 0; if (!e) continue; far = 1; const l = e / q0 * .75, d = V3((w[0] - sh[i][0]) * l, (w[1] - sh[i][1]) * l, (w[2] - sh[i][2]) * l), nk = add(add(hip, T, UPR), d); hip = add(hip, d, .3); const q = add(nk, hip, -1), m = Math.hypot(q[0], q[1], q[2]); T = V3(q[0] / m, q[1] / m, q[2] / m); } if (!far) break; }
     chest(); const front = V3(j.Lc[1] * T[2] - j.Lc[2] * T[1], j.Lc[2] * T[0] - j.Lc[0] * T[2], j.Lc[0] * T[1] - j.Lc[1] * T[0]);
     j.P = hip; j.nk = add(add(hip, T, .478 + breath), front, -.005); j.Lh = V3(Math.cos(twist * .35), -.10 * S.tx, -Math.sin(twist * .35));
     // the head stays level and turns much further than the chest
@@ -195,7 +197,7 @@
     // arms: elbows out and down, the hands turn with the bars. Legs: feet planted, knees round the seat or over the toes
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, n = i ? 'R' : 'L', w = wrist(i), h = add(add(hip, j.Lh, s * .095), V3(0, -.02, .01)), foot = on ? V3(s * .165, .135, s > 0 ? -.74 : -.98) : V3(s * .335, .172, FOOT);
-      j['sh' + n] = sh[i]; j['wr' + n] = w; j['el' + n] = joint(sh[i], w, .29, .26, s * .9, -.62, -.55); j['ha' + n] = add(grips[i], spin(V3(s * .010, .010, .02), ang)); j['bar' + n] = spin(V3(-s, 0, 0), ang);
+      j['sh' + n] = sh[i]; j['wr' + n] = w; j['el' + n] = elbow(S['e' + n] || (S['e' + n] = [0, 0, 0]), S, sh[i], w, s * j.Lc[0], s * j.Lc[1] - .55, s * j.Lc[2] - .45); j['ha' + n] = add(grips[i], spin(V3(s * .010, .010, .02), ang)); j['bar' + n] = spin(V3(-s, 0, 0), ang);
       j['hip' + n] = h; j['an' + n] = foot; j['kn' + n] = on ? joint(h, foot, .43, .43, s * .30 - .25 * S.tx, .1, 1) : joint(h, foot, .43, .43, s * .55, .25, 1); j['toe' + n] = V3(foot[0] + s * .02, foot[1] - .05, foot[2] + .19);
     }
     const out = S.j || (S.j = {}); for (const n in j) { const v = j[n], q = out[n] || (out[n] = [0, 0, 0]); q[0] = v[0]; q[1] = v[1]; q[2] = v[2]; }
