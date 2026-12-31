@@ -291,7 +291,7 @@
       const [rt, fw] = PADS[i], h = floor2(k.x + s * fw - c * rt, k.z + c * fw + s * rt, t), dep = h - (k.y + fw * sp - rt * sr) + M * G / (4 * KH); if (dep <= 0) continue;
       const F = clamp(KH * dep - CH * (k.vy + fw * k.pv - rt * k.rv - rise), 0, k.vy - rise > 1.5 ? 4200 : 9500); up += F; tp += F * fw; tr -= F * rt; if (i === 0) bow = dep; if (i === 1) stern = dep;
     }
-    const push = min(S.THRUST * max(0, k.thr) * clamp(sp, 0, 0.6), 0.25 * M * G), most = 1 + (S.HOP - 1) * (1 - min(1, max(0, k.vy) / 12.5) ** 2) - push / (M * G) + 14 * (k.give || 0); up = min(up, most * M * G);      // a planing hull only carries so much: more than that and it digs in
+    const push = min(S.THRUST * max(0, k.thr) * clamp(sp, 0, 0.6), 0.25 * M * G), most = 1 + (S.HOP - 1) * (1 - min(1, max(0, k.vy) / 10.8) ** 2) - push / (M * G) + 14 * (k.give || 0); up = min(up, most * M * G);      // a planing hull only carries so much: more than that and it digs in
     const wet = clamp(up / (0.45 * M * G), 0, 1), jet = clamp(stern / 0.10, 0, 1) * (1 - sand * step(-0.5, 0.3, c * Math.sign(k.thr))); k.air = 1 - wet;     // on the sand only the way back to the water works
     const T = S.THRUST * k.thr * jet * (1 - 0.35 * k.wash);
     const Df = S.DRAG * (28 * V + 24 * V * V + 170 * V * exp(-(((V - 3) / 1.6) ** 2))) * Math.sign(vf) * wet;     // includes the hump before planing
@@ -305,7 +305,7 @@
     // every bit of climb is paid for in speed, and the harder it is squeezed into the ramp the more it digs in. What it has at the top is what it takes off with.
     { k.give = max(0, (k.give || 0) - 1.7 * dt); const deep = floor2(k.x, k.z, t) - 0.16 - k.give - k.y; let N = up / (M * G);
       if (deep > 0) {
-        k.y += deep; k.skim = 0.12; const n2 = 1 + hx * hx + hz * hz, need = max(0, clamp(wa.ht + hx * k.vx + hz * k.vz, -25, 25) - k.vy), J = min(need / n2, max(0, most - N) * G * dt); k.vy += J; k.vx -= J * hx; k.vz -= J * hz; N += J / (dt * G);
+        k.y += min(deep, 20 * dt); k.skim = 0.12; const n2 = 1 + hx * hx + hz * hz, need = max(0, clamp(wa.ht + hx * k.vx + hz * k.vz, -25, 25) - k.vy), J = min(need / n2, max(0, most - N) * G * dt); k.vy += J; k.vx -= J * hx; k.vz -= J * hz; N += J / (dt * G);
         const wx = k.vx, wz = k.vz - wa.u, v = hypot(wx, wz), rest = need - J * n2, up1 = (hx * wx + hz * wz) / max(v, 0.1); if (rest > 0 && up1 > 0.02) { const lose = min(rest / up1, 62 * dt, 0.5 * v); k.vx -= lose * wx / v; k.vz -= lose * wz / v; }
       } else k.skim = max(0, (k.skim || 0) - dt);
       k.load += (min(N, 12) - k.load) * min(1, dt / 0.03);
