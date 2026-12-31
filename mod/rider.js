@@ -195,7 +195,7 @@
   function lipOver(r, t) { const Q = root.Phys; if (!Q || !Q.parts) return 0; const p = Q.parts(r.x, r.z, t), k = Q.W.k; return clamp(num(p.hol, 0) * 1.6, 0.25, 1) * ease(24 * k, 5 * k, abs(p.d)) * ease(-1, 1.5, p.s) * ease(9 * k, 4 * k, p.s) * ease(1.6, 4, p.H); }
 
   // Face down on the rescue sled, holding the front handles. Origin: middle of the mat's top, +z towards the ski.
-  // o: { t, V, half: half the sled's width, u: 0 to 1 how far he is aboard, S: his own weight on the mat from frame to frame, vy: how fast the sled goes up or down, dt }
+  // o: { t, V, half, len: half the sled's width and its length, u: 0 to 1 how far he is aboard, S: his own weight on the mat from frame to frame, vy: how fast the sled goes up or down, dt }
   // Slow, he lifts his chest and looks about. Fast, he lies flat and tight. Over bumps he comes off the mat and lands on it again.
   function prone(o) {
     const t = o.t || 0, v = ease(1.5, 8, o.V || 0), hw = o.half || 0.5, u = o.u === undefined ? 1 : clamp(o.u, 0, 1), S = o.S, slow = (1 - v) * u, off = 1 - ease(0.2, 1, u); let b = 0.006 * v * sin(t * 13);
@@ -203,11 +203,12 @@
     if (S) b += num(S.y, 0);
     const br = 0.005 * sin(t * 2.3), up = 0.075 * slow + br, yaw = (0.55 * sin(t * 0.53) + 0.2 * sin(t * 1.3)) * slow, nod = 0.05 - 0.05 * v, sw = 0.02 * sin(t * 1.1);
     const P = V(sw * 0.5, 0.13 + b * 0.8 - 0.05 * off, -0.38), nk = V(sw * 0.3, 0.20 + b + up, 0.115 - 0.015 * slow), T = unit(sub(nk, P)), hu = unit(V(0.15 * sin(yaw), 0.80 + 0.25 * slow, 0.50 - 0.22 * slow)), look = unit(perp(V(sin(yaw), nod, cos(yaw)), hu), NOSE), c = add(P, T, B.SHOULDER);
-    const j = { P, nk, Lh: V(1, 0, 0), Lc: V(1, 0.03 * sin(t * 1.1), 0), hu, look, hc: add(add(nk, hu, 0.155), look, 0.012), barL: TOES, barR: V(1, 0, 0) };
+    const j = { P, nk, Lh: V(1, 0, 0), Lc: V(1, 0.03 * sin(t * 1.1), 0), hu, look, hc: add(add(nk, hu, 0.155), look, 0.012) };
     for (let q = 0; q < 2; q++) {
       const s = q ? -1 : 1, k = q ? 'R' : 'L', kick = off * 0.16 * sin(t * 15 + q * PI) + 0.05 * slow * max(0, sin(t * 0.9 + q * 2.4)), sh = add(c, j.Lc, s * B.SHW), hip = add(P, j.Lh, s * B.HIPW), an = V(s * (0.15 + 0.05 * v), 0.105 + b * 0.5 + max(-0.04, kick), -1.21 + 0.02 * sin(t * 0.9 + q));
-      ik(sh, V(s * hw * 0.72, 0.10, 0.62), B.UPPER, B.FORE, V(s, -0.25 - 0.8 * slow, -0.1), 0.05, EL); ik(hip, an, B.THIGH, B.SHIN, V(s * 0.5, -0.5, 0), 0.075, KN);
-      j['sh' + k] = sh; j['el' + k] = EL[0]; j['wr' + k] = EL[1]; j['ha' + k] = add(EL[1], V(0, -0.02, 0.085), 1); j['hip' + k] = hip; j['kn' + k] = KN[0]; j['an' + k] = KN[1]; j['toe' + k] = add(KN[1], V(s * 0.03, -0.045, -0.185), 1);
+      const bar = V(s * hw * 0.84, 0.066, 0.27 * num(o.len, 2) - 0.07), in1 = V(s * -0.060, 0.050, -0.030);      // the front pair of handles, built in jetski.js
+      ik(sh, add(bar, in1, 1), B.UPPER, B.FORE, V(s, -0.25 - 0.8 * slow, -0.1), 0.05, EL); ik(hip, an, B.THIGH, B.SHIN, V(s * 0.5, -0.5, 0), 0.075, KN);
+      j['sh' + k] = sh; j['el' + k] = EL[0]; j['wr' + k] = EL[1]; j['ha' + k] = add(EL[1], in1, -1); j['bar' + k] = NOSE; j['hip' + k] = hip; j['kn' + k] = KN[0]; j['an' + k] = KN[1]; j['toe' + k] = add(KN[1], V(s * 0.03, -0.045, -0.185), 1);
     }
     return { limbs: NONE, balls: NONE, j: keep(j, {}), grip: 1, fingers: NONE };
   }

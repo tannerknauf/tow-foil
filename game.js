@@ -397,7 +397,7 @@
     { const k = g.ski, near = Math.hypot(k.x - g.rider.x, k.z - g.rider.z) < 60 || g.on || onJet(g.mode);
       if (k.slam > 0.15 && near) { dots.burst(k.x, P.height(k.x, k.z, g.t), k.z, 0.8 + 1.6 * k.slam, k.vx * 0.6, 0.3, k.vz * 0.6); if (g.on || onJet(g.mode)) { kick = 0.05 + 0.13 * k.slam; kickT = 0; audio.event('land'); } k.slam = 0; }
       if (g.skiHit) { const h = g.skiHit; g.skiHit = null; dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, h === 'punch' ? 2.2 : 3.4, k.vx * 0.4, 1.2, k.vz * 0.4); kick = h === 'punch' ? 0.16 : 0.30; kickT = 0; audio.event('splash'); }
-      if (k.flip && !driver) { if (k.flip.why && near) { dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, 3.2, k.vx * 0.4, 1.2, k.vz * 0.4); kick = 0.26; kickT = 0; audio.event('splash'); } driver = F.tumble.create({ goofy: false }); driver.start({ x: k.x, y: k.y + (k.flip.why ? 0.3 : 0.6), z: k.z, psi: k.psi, th: 0, ph: 0.3 * k.flip.dir, vx: k.vx * 0.8 + 1.5 * k.flip.dir, vy: 2.4, vz: k.vz * 0.9, stand: 1 }, 'Tipped over sideways'); }
+      if (k.flip && !driver) { if (k.flip.why && near) { dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, 3.2, k.vx * 0.4, 1.2, k.vz * 0.4); kick = 0.26; kickT = 0; audio.event('splash'); } driver = F.tumble.create({ goofy: false }); driver.start({ x: k.x, y: k.y + (k.flip.why ? 0.3 : 0.6), z: k.z, psi: k.psi, th: 0, ph: 0.3 * k.flip.dir, vx: k.vx * 0.8 + 1.5 * k.flip.dir, vy: 2.4, vz: k.vz * 0.9, stand: 1 }, 'Tipped over sideways', undefined, driverNow()); }
       if (driver) { driver.look = [k.x, k.z]; { const h = driver.pose().head, x = k.x - h[0], z = k.z - h[2], d = Math.hypot(x, z); if (d > 1.7) { const m = Math.min(1, dt * (0.6 + 1.5 * Math.max(0, d - 1.7))) * (d - 1.7) / d; driver.tug(x * m, z * m); } } driver.step(dt, g.t, P.height, P.foam); for (const e of driver.events) dots.burst(e.x, e.y, e.z, e.power, 0, 1, 0); driver.events.length = 0; if (!k.flip || k.flip.up > 1.05) driver = null; } }
     if (g.spill) { tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.shown = true; tumble.start({ x: g.spill.x, y: g.ski.y + 0.4, z: g.spill.z, psi: g.ski.psi, th: 0, ph: 0.4, vx: g.ski.vx, vy: 2, vz: g.ski.vz, stand: 0.6 }, 'Dragged through whitewater'); tumT = 0; lift = null; g.spill = null; audio.event('splash'); }
     if (g.mode === 'rescue') {
@@ -443,16 +443,15 @@
   function onSled(g) {
     const L = kitParts.ski.sled, u = lift ? clamp(lift.t / 0.7, 0, 1) : 1, e = u * u * (3 - 2 * u), o = E.at(mSled, [0, 0.155, -0.12 - L.len * 0.47]), p = lift ? lift.p : o;
     const x = p[0] + (o[0] - p[0]) * e, z = p[2] + (o[2] - p[2]) * e, y = p[1] - 0.25 + (o[1] - p[1] + 0.25) * e + 0.35 * Math.sin(Math.PI * e);
-    m2h.set(mSled); m2h[12] = x; m2h[13] = y; m2h[14] = z; human(Object.assign(F.rider.prone({ t: g.t, V: g.ski.V, half: L.half, u, S: lying, vy: g.ski.vy, dt: lying.t === undefined ? 0 : g.t - lying.t }), { hair: windy(g.ski.V, g.t) }), m2h, { id: kitParts.rider.id, suit: kitParts.suit.a, wet: 1 });
+    m2h.set(mSled); m2h[12] = x; m2h[13] = y; m2h[14] = z; human(Object.assign(F.rider.prone({ t: g.t, V: g.ski.V, half: L.half, len: L.len, u, S: lying, vy: g.ski.vy, dt: lying.t === undefined ? 0 : g.t - lying.t }), { hair: windy(g.ski.V, g.t) }), m2h, { id: kitParts.rider.id, suit: kitParts.suit.a, wet: 1 });
     lying.t = g.t;
     const b = E.at(mSled, [L.half + 0.10, 0.20, -L.len * 0.66]); E.matrix(m3, b[0], b[1], b[2], sledPsi, sledTh, -1.42); E.draw(M.board, m3); E.draw(M.foil, m3);
   }
   // The driver, with his weight on his legs and one eye on the foiler: now and then on the rope, all the time once he has let go
   // his joints in the world, as he was drawn last, moved along to where he is now
-  function bodyNow() {
-    if (!his || !his.j || !his.j.hc) return null; const r = g.rider, o = {}, dx = r.x - m3[12], dy = r.y - m3[13], dz = r.z - m3[14]; if (Math.hypot(dx, dy, dz) > 3) return null;
-    for (const n in his.j) { const p = o[n] = E.at(m2h, his.j[n]); p[0] += dx; p[1] += dy; p[2] += dz; } return o;
-  }
+  const inWorld = (j, m, dx, dy, dz) => { const o = {}; for (const n in j) { const p = o[n] = E.at(m, j[n]); p[0] += dx; p[1] += dy; p[2] += dz; } return o; };
+  function bodyNow() { if (!his || !his.j || !his.j.hc) return null; const r = g.rider, dx = r.x - m3[12], dy = r.y - m3[13], dz = r.z - m3[14]; return Math.hypot(dx, dy, dz) > 3 ? null : inWorld(his.j, m2h, dx, dy, dz); }
+  function driverNow() { const k = g.ski, dx = k.x - m1[12], dy = k.y - m1[13], dz = k.z - m1[14]; return !seat.j || seat.g !== g || Math.hypot(dx, dy, dz) > 3 ? null : inWorld(seat.j, m1, dx, dy, dz); }
   const seat = {}, seek = { id: '', look: 0, mate: 0 };
   function helm(g, k) {
     const r = g.rider, id = kitParts.ski.id, dt = seat.g === g && seat.id === id ? g.t - seat.at : NaN, a = Math.atan2(r.x - k.x, r.z - k.z) - k.psi, b = Math.atan2(Math.sin(a), Math.cos(a)), far = Math.hypot(r.x - k.x, r.z - k.z); seat.g = g; seat.id = id; seat.at = g.t;

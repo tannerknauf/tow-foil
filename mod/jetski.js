@@ -161,7 +161,7 @@
     const on = e && e.id === 'stand', A = k.fly, st = steerOf(k), V = Math.max(0, num(k.V, 0)), pit = A ? 0 : clamp(num(k.pit, 0), -.9, .9), rol = A ? 0 : clamp(num(k.rol, 0), -.8, .8), air = clamp(num(k.air, 0), 0, 1), fast = Math.min(1, V / 11), vy = num(k.vy, 0);
     const fresh = S.y === undefined || !(dt >= 0) || dt > .25; if (fresh) Object.assign(S, { yv: 0, xv: 0, zv: 0, txv: 0, tzv: 0, yawv: 0, stv: 0, ay: 0, af: 0, vy, V, chop: 0, t: 0 });
     else if (dt > 0) { const m = 1 - Math.exp(-dt / .03), n = 1 - Math.exp(-dt / .10); S.ay += (clamp((vy - S.vy) / dt, -30, 45) - S.ay) * m; S.af += (clamp((V - S.V) / dt, -9, 9) - S.af) * n; S.chop += (Math.min(1, Math.abs(S.ay) / 9) - S.chop) * (1 - Math.exp(-dt / (Math.abs(S.ay) / 9 > S.chop ? .15 : 1.4))); S.t += dt; }
-    S.vy = vy; S.V = V; S.dt = fresh ? 0 : dt;
+    S.vy = vy; S.V = V; S.dt = fresh ? -1 : dt;
     const tuck = A ? num(A.tuck, 0) : 0, coil = A ? 0 : clamp(Math.abs(num(k.wind, 0)), 0, 1), lean = clamp(st * (.25 + .75 * Math.min(1, V / 4.5)) * .6 + .4 * clamp(num(k.rate, 0) * V / 7, -1, 1), -1, 1), rough = S.chop * Math.min(1, V / 5);
     // over chop and in the air he is up off the seat, on his legs; before a trick he coils, in it he folds up small. The landing goes into his knees
     const y = on ? -.05 * fast - .05 * rough - .05 * Math.abs(lean) + .02 * air - .24 * tuck - .16 * coil : .075 * rough + .05 * Math.abs(lean) * fast + .10 * air - .06 * tuck - .05 * coil;
@@ -177,7 +177,7 @@
   }
   const calm = {}, one = {};
   // elbows swing round to where they want to be, they do not flick across
-  function elbow(e, S, sh, w, x, y, z) { const k = S.dt > 0 && (e[0] || e[1] || e[2]) ? 1 - Math.exp(-S.dt * 9) : 1, a = joint(sh, w, .29, .26, e[0] + (x - e[0]) * k, e[1] + (y - e[1]) * k, e[2] + (z - e[2]) * k); let l = 0; for (let i = 0; i < 3; i++) l += (e[i] = a[i] - (sh[i] + w[i]) / 2) ** 2; l = Math.sqrt(l) || 1; for (let i = 0; i < 3; i++) e[i] /= l; return a; }
+  function elbow(e, S, sh, w, x, y, z) { const k = S.dt >= 0 && (e[0] || e[1] || e[2]) ? 1 - Math.exp(-S.dt * 9) : 1, a = joint(sh, w, .29, .26, e[0] + (x - e[0]) * k, e[1] + (y - e[1]) * k, e[2] + (z - e[2]) * k); let l = 0; for (let i = 0; i < 3; i++) l += (e[i] = a[i] - (sh[i] + w[i]) / 2) ** 2; l = Math.sqrt(l) || 1; for (let i = 0; i < 3; i++) e[i] /= l; return a; }
   function driverPose(k, t, lookBack, id, S) {
     const on = id === 'stand', PIVOT = pivot(id); k = k || {}; t = num(t, 0);
     if (!S || S.y === undefined) { S = calm; S.y = undefined; one.id = id; one.look = clamp(num(lookBack, 0), 0, 1); feel(S, k, NaN, one); }
