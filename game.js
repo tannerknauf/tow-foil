@@ -345,7 +345,7 @@
   // How a heat came out: the headline, what it paid, what someone had to say about it, and where to go next
   function heatCard(got) {
     const h = run.heat, t = R.table(h), me = t.find(r => r.me), e = run.end, foe = me.place === 1 ? t[1] : t[0], quote = `${foe.name}: \u201c${R.say(foe.id, me.place === 1 ? 'lost' : 'won', run.id + h.waves.join())}\u201d`, th = R.TH[me.place];
-    const c = { got, home: homeWord(), facts: [[R.two(h.waves).toFixed(1), 'heat total'], ...t.filter(r => !r.me).map(r => [r.total.toFixed(1), r.name])], tip: R.story(h) + ' ' + quote, head: me.place === 1 ? 'You won the heat' : `${th} in the heat` };
+    const c = { got, home: homeWord(), facts: [[R.two(h.waves).toFixed(1), 'heat total'], ...t.filter(r => !r.me).map(r => [r.total.toFixed(1), r.name])], tip: R.story(h) + ' ' + quote, head: me.place === 1 ? 'You won the heat' : `${th} in the heat` }; if (me.place > h.through) { c.near = { now: (t[h.through - 1].total - me.total).toFixed(1), text: `behind ${t[h.through - 1].name}` }; c.tip = quote; }
     if (!e) { after = 'again'; c.only = 'Surf it again'; return c; }
     if (e.through) { after = 'again'; c.head = me.place === 1 ? 'You won the semi-final' : 'Through to the final'; c.only = 'On to the final'; return c; }
     after = 'home'; c.last = true; c.only = 'Back to the tour'; const where = F.spots.LOOKS[e.spot].name; c.head = e.final ? me.place === 1 ? `You won ${where}` : `${th} at ${where}` : 'Out in the semi-final';

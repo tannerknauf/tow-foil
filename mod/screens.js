@@ -78,6 +78,8 @@
 .scr .scr-start{height:58px;padding:0 34px;font-size:22px;margin-top:14px;text-align:left}
 .scr .scr-start kbd{margin-left:18px;font:inherit;font-size:15px;font-weight:600;font-stretch:88%;opacity:.85}
 .scr-card{position:absolute;left:clamp(18px,4vw,60px);bottom:clamp(20px,5.5cqh,52px);width:min(620px,calc(100% - 36px));animation:scr-rise .28s cubic-bezier(.2,.8,.3,1)}
+/* the side he reads on goes dark, so words hold up over foam and sand */
+.scr-card::before{content:"";position:fixed;z-index:-1;left:0;top:0;bottom:0;width:min(820px,100%);background:linear-gradient(90deg,rgba(4,22,34,.66),rgba(4,22,34,.50) 45%,transparent);pointer-events:none}@container (max-width:700px){.scr-card::before{background:linear-gradient(to top,rgba(4,22,34,.80),rgba(4,22,34,.52) 60%,transparent)}}
 .scr-card h2{font-size:clamp(28px,4.4cqw,52px);line-height:1;font-weight:700;font-stretch:120%;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}
 .scr-card p{margin-top:12px;font-size:clamp(16px,1.6cqw,19px);max-width:33em;text-wrap:pretty}
 .scr-card dl{display:flex;flex-wrap:wrap;gap:4px clamp(16px,2.2cqw,30px);margin-top:14px}.scr-card dl div{display:flex;flex-direction:column-reverse}.scr-card dd{font-size:clamp(22px,2.5cqw,30px);line-height:1.1;font-weight:700;font-stretch:112%;font-variant-numeric:tabular-nums}.scr-card dt{font-size:15px;font-weight:500}.scr-card dl[hidden]{display:none}

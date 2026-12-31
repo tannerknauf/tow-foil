@@ -131,7 +131,7 @@
           // moving up a place: his row climbs into it
           const rank = H ? root.Foil.rivals.place(H) : 0; if (rank !== waves._rank) { waves._up = rank && waves._rank && rank < waves._rank ? 2 : 0; waves._rank = rank; } else if (waves._up > 0) waves._up -= dt;
           if (H) set(ol, 'html', (H.through > 1 ? `<h3>Top ${H.through} go through</h3>` : '') + root.Foil.rivals.table(H).map(r => `<li class="${r.me ? 'sb-me' : ''}${r.me && waves._up > 0 ? ' sb-up' : ''}"><span>${r.place}</span><span>${r.name}</span><b>${r.total.toFixed(1)}</b></li>`).join(''));
-          set(waves.lastChild, 'text', H ? Q.live !== null ? chase(H, Q.live) : v.mode === 'down' ? '' : root.Foil.rivals.story(H) : Q.list.length ? '' : 'Your best 2 waves add up. Each is out of 10.');      // said once: after his first score the table speaks for itself
+          set(waves.lastChild, 'text', H ? Q.live !== null ? chase(H, Q.live) : v.mode === 'down' || H.done ? '' : root.Foil.rivals.story(H) : Q.list.length ? '' : 'Your best 2 waves add up. Each is out of 10.');      // said once: after his first score the table speaks for itself
           const open = !!down && !down.hidden; if (open !== waves._open) { waves._open = open; waves.classList.remove('sb-side'); if (open && down.offsetTop < waves.getBoundingClientRect().bottom + 8) waves.classList.add('sb-side'); }
         }
         // pulling out: hold it straight until the bar is full
