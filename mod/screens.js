@@ -91,6 +91,10 @@
 .scr-judge li{width:66px;font-size:14px;line-height:18px;font-weight:600}
 .scr-judge li i{display:block;position:relative;width:11px;height:62px;margin-bottom:7px;background:rgba(255,255,255,.3)}.scr-judge li i u{position:absolute;inset:0;background:#fff;transform-origin:50% 100%;transform:scaleY(var(--v));animation:scr-fill .42s cubic-bezier(.2,.8,.3,1) calc(.22s + .15s*var(--i)) both}
 .scr-judge .scr-low{color:var(--warn)}.scr-judge .scr-low i u{background:var(--hot)}
+/* with the score on it, everything else on the card steps back a size */
+.scr-card:has(.scr-judge:not([hidden])) h2{font-size:clamp(23px,2.9cqw,36px)}.scr-card .scr-judge:not([hidden])~dl{margin-top:16px}.scr-card .scr-judge:not([hidden])~dl dd{font-size:clamp(17px,1.7cqw,21px)}.scr-card .scr-judge:not([hidden])~dl dt{font-size:14px}.scr-card .scr-judge:not([hidden])~p{font-size:clamp(15px,1.4cqw,17px)}.scr-card .scr-judge:not([hidden])~ul{font-size:16px;line-height:23px;margin-top:12px}
+@container (max-height:640px){.scr-judge{margin-top:10px}.scr-judge>b{font-size:56px}.scr-judge>b small{margin-top:8px;font-size:15px;line-height:18px}.scr-judge li i{height:34px;margin-bottom:5px}.scr-card .scr-judge:not([hidden])~dl{margin-top:10px}.scr-card .scr-near{margin-top:9px}.scr-card .scr-judge:not([hidden])~ul,.scr-card .scr-judge:not([hidden])~p{margin-top:8px}.scr-act{margin-top:12px}}
+@container (max-width:560px){.scr-judge{gap:14px}.scr-judge>b{font-size:60px;min-width:1.35em}.scr-judge ol{gap:4px}.scr-judge li{width:auto;flex:1 1 0;min-width:44px;font-size:12px;line-height:16px}.scr-judge li i{height:44px}}
 @keyframes scr-fill{from{transform:scaleY(0)}}@keyframes scr-stamp{0%{transform:scale(1.5);opacity:0}60%{transform:scale(.97);opacity:1}}
 /* the one thing he came closest to */
 .scr-card .scr-near{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 12px;width:max-content;max-width:100%;margin-top:13px;font-size:16px;line-height:21px;font-weight:600}.scr-near b{font-size:20px;font-weight:700;color:var(--gold);white-space:nowrap}
@@ -104,7 +108,7 @@
 .scr-act .scr-kit:hover{text-decoration-color:#fff}
 .scr-cue{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);font-size:clamp(17px,1.9cqw,23px);font-weight:600;font-stretch:100%;white-space:nowrap}
 .scr-cue kbd{margin-right:12px;padding:3px 12px 4px;border-radius:3px;background:var(--hot,#ff5c2b);text-shadow:none;font:inherit;font-weight:700}
-@media (max-width:1280px){.scr-cue{bottom:calc(clamp(64px,17vh,140px) + 118px)}}
+@media (max-width:640px){.scr-cue{bottom:calc(clamp(64px,17vh,140px) + 118px)}}
 .touch .scr-cue{bottom:auto;top:70px;font-size:17px;white-space:normal;text-align:center;width:min(400px,calc(100% - 150px))}.touch .scr-cue kbd,.touch .scr-keys{display:none}
 @media (max-width:480px){.touch .scr-cue{top:200px;width:calc(100% - 32px)}}
 /* names pinned to things out on the water */

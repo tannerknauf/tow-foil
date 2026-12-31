@@ -16,6 +16,7 @@
 .sb-waves td b{display:inline-block;min-width:42px;padding:0 6px;border-radius:2px;text-align:right;font-weight:600}
 .sb-waves .sb-in td b{background:#fff;color:#07141b;font-weight:700}.sb-waves .sb-now{color:var(--gold)}.sb-waves .sb-out{color:rgba(255,255,255,.78)}
 .sb-waves .sb-pop td b{animation:sb-pop .5s cubic-bezier(.2,.8,.3,1)}
+.sb-waves p:empty{display:none}.sb-waves li.sb-up{animation:sb-climb .7s cubic-bezier(.2,.8,.3,1)}
 .sb-waves p{margin-top:6px;font-size:14px;line-height:18px}.sb-riding .sb-waves p,.sb-riding .sb-waves ol{display:none}.sb-riding .sb-vs p{display:block;font-weight:700}.sb-vs p{max-width:270px;text-wrap:pretty}
 .sb-clock{display:flex;align-items:baseline;justify-content:space-between;gap:20px;margin-bottom:4px;font-size:16px;line-height:30px;font-weight:700;white-space:nowrap}.sb-clock[hidden]{display:none}.sb-clock b{font-size:30px;font-weight:700;font-stretch:112%;letter-spacing:-.01em}.sb-clock.sb-soon b{color:var(--gold)}.sb-clock.sb-last b{color:var(--warn)}
 .sb-out-bar{position:fixed;left:50%;bottom:clamp(86px,17vh,150px);width:210px;margin-left:-105px;text-align:center;font-size:19px;line-height:25px;font-weight:700;opacity:0;transition:opacity .18s}.sb-out-bar.sb-on{opacity:1}.sb-out-bar i{display:block;height:7px;margin-top:6px;background:rgba(255,255,255,.3);border-radius:4px;overflow:hidden}.sb-out-bar i u{display:block;height:100%;background:var(--ok);transform-origin:0 50%;transform:scaleX(0)}
@@ -23,9 +24,9 @@
 .is-down .sb-waves ol{display:block}
 .is-down .sb-waves.sb-side{position:fixed;top:66px;right:clamp(16px,2.6vw,38px)}
 .sb-goals h3{font-size:18px;line-height:1.2;font-weight:700;font-stretch:112%;margin-bottom:5px}
-.sb-goals p{display:grid;grid-template-columns:18px 1fr auto;gap:0 7px;font-size:15px;line-height:19px;padding:2px 0}
+.sb-goals p{display:grid;grid-template-columns:18px auto auto;width:max-content;max-width:100%;gap:0 7px;font-size:15px;line-height:19px;padding:2px 0}
 .sb-goals i{width:13px;height:13px;margin-top:3px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8)}
-.sb-goals em{font-style:normal;font-weight:700;white-space:nowrap}
+.sb-goals em{margin-left:7px;color:var(--gold);font-style:normal;font-weight:700;white-space:nowrap}
 .sb-goals .sb-ok i{background:var(--ok);box-shadow:none}.sb-goals .sb-ok{color:var(--ok)}
 .sb-goals .sb-new{animation:sb-pop .5s cubic-bezier(.2,.8,.3,1)}
 .sb-tick{display:flex;align-items:baseline;gap:.5em;margin:9px 0 0 25px;font-size:16px;line-height:1;font-weight:600;white-space:nowrap}.sb-tick b{font-size:clamp(38px,4.4vw,58px);line-height:.95;font-weight:700;font-stretch:112%;letter-spacing:-.03em}.sb-tick.sb-ok b,.sb-tick.sb-ok span{color:var(--ok)}
@@ -64,7 +65,7 @@
 @media (max-height:640px){.sb-waves ol,.is-down .sb-waves ol{display:none}}
 .touch .sb-waves ol{display:none!important}.touch .sb-vs p{display:block;margin-top:2px;font-size:13px;line-height:16px}
 @media (max-height:600px){.sb-waves{padding:6px 10px 7px;margin-bottom:6px}.sb-waves table{font-size:14px;line-height:17px}.sb-waves caption{padding-bottom:2px}.sb-waves caption b{font-size:20px;line-height:22px}.sb-waves th,.sb-waves td{padding-top:1px;padding-bottom:1px}.sb-waves:not(.sb-vs) p{display:none}}
-@keyframes sb-pop{from{transform:scale(1.12)}}
+@keyframes sb-pop{from{transform:scale(1.12)}}@keyframes sb-climb{0%{transform:translateY(22px);background:rgba(255,217,160,.35)}}
 /* two of each, so the same thing twice in a row plays twice */
 @keyframes sb-land{0%{transform:scale(1.32)}55%{transform:scale(.97)}}@keyframes sb-land2{0%{transform:scale(1.32)}55%{transform:scale(.97)}}@keyframes sb-mult{0%{transform:scale(1.7)}60%{transform:scale(.94)}}@keyframes sb-mult2{0%{transform:scale(1.7)}60%{transform:scale(.94)}}
 @media (prefers-reduced-motion:reduce){.sb-root *{animation:none!important;transition:none!important}}`;
@@ -127,8 +128,10 @@
           set(waves.querySelector('tbody'), 'html', t.rows.map(r => `<tr class="${r.cls}${r.n === waves._pop ? ' sb-pop' : ''}"><th scope="row"><i style="font-style:normal">Wave </i><span>W</span>${r.n}</th><td>${r.say}</td><td><b>${r.v === null ? '\u2013' : r.v.toFixed(1)}</b></td></tr>`).join(''));
           const ol = waves.children[1], clock = waves.firstChild; set(clock, 'hidden', !H); if (H) { const left = Math.ceil(H.len - H.time); set(clock.firstChild, 'text', H.name); set(clock.lastChild, 'text', H.done ? 'Finished' : left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'Last wave'); set(clock, 'cls', 'sb-clock' + (H.done || left > 30 ? '' : left > 10 ? ' sb-soon' : ' sb-last')); }
           waves.classList.toggle('sb-vs', !!H); set(ol, 'hidden', !H);
-          if (H) set(ol, 'html', (H.through > 1 ? `<h3>Top ${H.through} go through</h3>` : '') + root.Foil.rivals.table(H).map(r => `<li class="${r.me ? 'sb-me' : ''}"><span>${r.place}</span><span>${r.name}</span><b>${r.total.toFixed(1)}</b></li>`).join(''));
-          set(waves.lastChild, 'text', H ? Q.live !== null ? chase(H, Q.live) : v.mode === 'down' ? '' : root.Foil.rivals.story(H) : 'Your best 2 waves add up. Each is out of 10.');
+          // moving up a place: his row climbs into it
+          const rank = H ? root.Foil.rivals.place(H) : 0; if (rank !== waves._rank) { waves._up = rank && waves._rank && rank < waves._rank ? 2 : 0; waves._rank = rank; } else if (waves._up > 0) waves._up -= dt;
+          if (H) set(ol, 'html', (H.through > 1 ? `<h3>Top ${H.through} go through</h3>` : '') + root.Foil.rivals.table(H).map(r => `<li class="${r.me ? 'sb-me' : ''}${r.me && waves._up > 0 ? ' sb-up' : ''}"><span>${r.place}</span><span>${r.name}</span><b>${r.total.toFixed(1)}</b></li>`).join(''));
+          set(waves.lastChild, 'text', H ? Q.live !== null ? chase(H, Q.live) : v.mode === 'down' ? '' : root.Foil.rivals.story(H) : Q.list.length ? '' : 'Your best 2 waves add up. Each is out of 10.');      // said once: after his first score the table speaks for itself
           const open = !!down && !down.hidden; if (open !== waves._open) { waves._open = open; waves.classList.remove('sb-side'); if (open && down.offsetTop < waves.getBoundingClientRect().bottom + 8) waves.classList.add('sb-side'); }
         }
         // pulling out: hold it straight until the bar is full
