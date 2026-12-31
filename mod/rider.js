@@ -195,22 +195,23 @@
   function lipOver(r, t) { const Q = root.Phys; if (!Q || !Q.parts) return 0; const p = Q.parts(r.x, r.z, t), k = Q.W.k; return clamp(num(p.hol, 0) * 1.6, 0.25, 1) * ease(24 * k, 5 * k, abs(p.d)) * ease(-1, 1.5, p.s) * ease(9 * k, 4 * k, p.s) * ease(1.6, 4, p.H); }
 
   // Face down on the rescue sled, holding the front handles. Origin: middle of the mat's top, +z towards the ski.
+  // o: { t, V, half: half the sled's width, u: 0 to 1 how far he is aboard, S: his own weight on the mat from frame to frame, vy: how fast the sled goes up or down, dt }
+  // Slow, he lifts his chest and looks about. Fast, he lies flat and tight. Over bumps he comes off the mat and lands on it again.
   function prone(o) {
-    const t = o.t || 0, v = Math.min(1, (o.V || 0) / 9), suit = o.suit || CORAL, hw = o.half || 0.5, b = 0.012 * v * sin(t * 13), limb = (a, c, r0, r1, k) => ({ a, b: c, r0, r1, c: k });
-    const jo = { Lh: [1, 0, 0], Lc: [1, 0, 0], look: unit([0.10 * sin(t * 0.6), 0.10, 1]), hu: unit([0, 0.86, 0.40]) };
-    const hip = [0, 0.13 + b, -0.30], ch = [0, 0.17 + b, 0.16], nk = [0, 0.24 + b, 0.40], hd = [0, 0.33 + b, 0.55], limbs = [], balls = [], kick = 0.03 * sin(t * 2.1) * (1 - v);
-    limbs.push(limb([0.055, hip[1], hip[2]], [-0.055, hip[1], hip[2]], 0.103, 0.103, INK), limb(hip, [0, 0.15 + b, -0.05], 0.112, 0.1, INK));
-    for (const s of [1, -1]) {
-      const el = [s * 0.34, 0.12, 0.50], ha = [s * hw * 0.72, 0.09, 0.76], sh = [s * 0.18, ch[1] + 0.05, 0.27], kn = [s * 0.14, 0.09, -0.73], an = [s * 0.17, 0.10 + s * kick, -1.14];
-      limbs.push(limb([s * 0.02, 0.15 + b, -0.08], [s * 0.08, ch[1], ch[2] + 0.05], 0.092, 0.1, INK), limb([s * 0.05, 0.17 + b, -0.06], [s * 0.06, ch[1] + 0.03, ch[2]], 0.082, 0.09, suit),
-        limb(sh, el, 0.062, 0.046, INK), limb(el, ha, 0.045, 0.031, INK2), limb([s * 0.095, hip[1], hip[2]], kn, 0.088, 0.058, INK), limb(kn, an, 0.057, 0.036, INK2), limb(an, [an[0] + s * 0.03, an[1] - 0.03, an[2] - 0.18], 0.036, 0.028, SKIN));
-      { const k = s > 0 ? 'L' : 'R'; jo['sh' + k] = sh; jo['el' + k] = el; jo['wr' + k] = ha; jo['ha' + k] = [ha[0], ha[1] - 0.02, ha[2] + 0.09]; jo['hip' + k] = [s * 0.095, hip[1], hip[2]]; jo['kn' + k] = kn; jo['an' + k] = an; jo['toe' + k] = [an[0] + s * 0.03, an[1] - 0.05, an[2] - 0.19]; }
-      balls.push({ p: ha, r: 0.042, c: SKIN }, { p: kn, r: 0.06, c: INK2 });
+    const t = o.t || 0, v = ease(1.5, 8, o.V || 0), hw = o.half || 0.5, u = o.u === undefined ? 1 : clamp(o.u, 0, 1), S = o.S, slow = (1 - v) * u, off = 1 - ease(0.2, 1, u); let b = 0.006 * v * sin(t * 13);
+    if (S && o.dt > 0) { if (S.y === undefined || o.dt > 0.25) { S.y = S.yv = 0; S.vy = o.vy; } const ay = clamp((o.vy - S.vy) / o.dt, -30, 40), n = ceil(o.dt / 0.006), h = o.dt / n; S.vy = o.vy; for (let i = 0; i < n; i++) { S.yv += (-190 * S.y - 14 * S.yv - 0.35 * ay) * h; S.y += S.yv * h; if (S.y < -0.025) { S.y = -0.025; S.yv = max(S.yv, 0); } if (S.y > 0.14) { S.y = 0.14; S.yv = min(S.yv, 0); } } }
+    if (S) b += num(S.y, 0);
+    const br = 0.005 * sin(t * 2.3), up = 0.075 * slow + br, yaw = (0.55 * sin(t * 0.53) + 0.2 * sin(t * 1.3)) * slow, nod = 0.05 - 0.05 * v, sw = 0.02 * sin(t * 1.1);
+    const P = V(sw * 0.5, 0.13 + b * 0.8 - 0.05 * off, -0.38), nk = V(sw * 0.3, 0.20 + b + up, 0.115 - 0.015 * slow), T = unit(sub(nk, P)), hu = unit(V(0.15 * sin(yaw), 0.80 + 0.25 * slow, 0.50 - 0.22 * slow)), look = unit(perp(V(sin(yaw), nod, cos(yaw)), hu), NOSE), c = add(P, T, B.SHOULDER);
+    const j = { P, nk, Lh: V(1, 0, 0), Lc: V(1, 0.03 * sin(t * 1.1), 0), hu, look, hc: add(add(nk, hu, 0.155), look, 0.012), barL: TOES, barR: V(1, 0, 0) };
+    for (let q = 0; q < 2; q++) {
+      const s = q ? -1 : 1, k = q ? 'R' : 'L', kick = off * 0.16 * sin(t * 15 + q * PI) + 0.05 * slow * max(0, sin(t * 0.9 + q * 2.4)), sh = add(c, j.Lc, s * B.SHW), hip = add(P, j.Lh, s * B.HIPW), an = V(s * (0.15 + 0.05 * v), 0.105 + b * 0.5 + max(-0.04, kick), -1.21 + 0.02 * sin(t * 0.9 + q));
+      ik(sh, V(s * hw * 0.72, 0.10, 0.62), B.UPPER, B.FORE, V(s, -0.25 - 0.8 * slow, -0.1), 0.05, EL); ik(hip, an, B.THIGH, B.SHIN, V(s * 0.5, -0.5, 0), 0.075, KN);
+      j['sh' + k] = sh; j['el' + k] = EL[0]; j['wr' + k] = EL[1]; j['ha' + k] = add(EL[1], V(0, -0.02, 0.085), 1); j['hip' + k] = hip; j['kn' + k] = KN[0]; j['an' + k] = KN[1]; j['toe' + k] = add(KN[1], V(s * 0.03, -0.045, -0.185), 1);
     }
-    limbs.push(limb([0.15, ch[1] + 0.05, 0.27], [-0.15, ch[1] + 0.05, 0.27], 0.07, 0.07, INK2), limb([0, ch[1] + 0.05, 0.32], nk, 0.06, 0.055, SKIN2));
-    limbs.push(limb([0, hd[1] - 0.05, hd[2] + 0.03], [0, hd[1] + 0.01, hd[2] + 0.02], 0.062, 0.09, SKIN), limb([0, hd[1] + 0.06, hd[2] - 0.02], [0, hd[1] + 0.02, hd[2] - 0.07], 0.094, 0.09, HAIR), limb([0.05, hd[1] + 0.02, hd[2] + 0.10], [-0.05, hd[1] + 0.02, hd[2] + 0.10], 0.024, 0.024, [0.045, 0.06, 0.07]));
-    jo.P = [0, hip[1], hip[2]]; jo.nk = [0, 0.21 + b, 0.19]; jo.hc = [0, 0.33 + b, 0.33]; jo.barL = [-1, 0, 0]; jo.barR = [1, 0, 0]; return { limbs, balls, j: jo, grip: 1, fingers: [] };
+    return { limbs: NONE, balls: NONE, j: keep(j, {}), grip: 1, fingers: NONE };
   }
+
   const API = { pose, ride, feel, loosen: feel, prone, BONES: B };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).rider = API;
 })(typeof window !== 'undefined' ? window : globalThis);
