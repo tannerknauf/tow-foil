@@ -474,7 +474,7 @@
   function rival() {
     const o = playing && field.rider; if (!o) { if (tagged) { tagged = false; screens.marks([]); } return; }
     const r = o.r, far = Math.hypot(r.x - cam.pos[0], r.z - cam.pos[2]), who = cast(), id = o.body !== who.rider || o.body === 'caitlin' ? o.body : o.body === 'tanner' ? 'grayson' : 'tanner', deck = kitParts.board.thick + 0.007;
-    if (show || far < 420) { E.matrix(m4, r.x, r.y, r.z, r.psi, r.th, r.ph); E.draw(M.board, m4); E.draw(M.foil, m4, true); const b = F.rider.pose(r, { t: g.t, suit: o.suit }); b.hair = windy(r.V, g.t); E.matrix(m5, m4[12] + m4[4] * deck, m4[13] + m4[5] * deck, m4[14] + m4[6] * deck, r.psi, r.th, r.ph, tall(id)); human(b, m5, { id, wet: 1, suit: o.suit }); }
+    if (show || far < 420) { E.matrix(m4, r.x, r.y, r.z, r.psi, r.th, r.ph); E.draw(M.board, m4); E.draw(M.foil, m4, true); const b = F.rider.ride(o.body2 || (o.body2 = {}), { rider: r, t: g.t, mode: 'field' }, {}); b.hair = windy(r.V, g.t); E.matrix(m5, m4[12] + m4[4] * deck, m4[13] + m4[5] * deck, m4[14] + m4[6] * deck, r.psi, r.th, r.ph, tall(id)); human(b, m5, { id, wet: 1, suit: o.suit }); }
     if (show) { screens.marks([]); return; } const w = canvas.clientWidth, h = canvas.clientHeight, q = E.project([r.x, r.y + 2.3 + far * 0.012, r.z]); tagged = true; screens.marks(q && q[0] > 0.05 && q[0] < 0.95 && q[1] > 0.08 && q[1] < 0.8 ? [{ id: 'foe', x: q[0] * w, y: q[1] * h, text: o.score.toFixed(1), sub: o.foe.name }] : []);
   }
   // How he stands, crouches or hangs off the rope right now. Returns where his eyes are.
@@ -483,11 +483,7 @@
     const r = g.rider;
       E.matrix(m3, r.x, r.y, r.z, r.psi, r.th, r.ph);
       const deck = kitParts.board.thick + 0.007, s = tall(kitParts.rider.id), hand = E.inv(m3, g.rope.b); hand[1] -= deck; for (let i = 0; i < 3; i++) hand[i] /= s;
-      const calm = r.load, xw = r.xw;                                // a pump shows in his body: down into the board, then a spring up
-      if (g.mode === 'ride' && g.pumpT >= 0) { const u = Math.min(1, g.pumpT / 0.6); r.load += 1.1 * Math.sin(2 * Math.PI * u) * (u < 0.5 ? 1 : 0.8); r.xw -= 0.35 * Math.sin(Math.PI * u); }
-      const th = r.th, ph = r.ph; if (r.air) { r.th = r.ph = 0; }      // in the air his body turns with the board
-      const dt = clamp(g.t - (sway.t ?? g.t), 0, 1); sway.t = g.t;
-      his = F.rider.pose(r, { loose: g.mode === 'ride' ? F.rider.loosen(sway, r, dt) : (sway.ph = undefined), goofy: opt.stance === 'goofy', tuck: r.air ? r.air.u : 0, towing: g.on ? 1 : clamp(1 - g.rideT / 0.35, 0, 1), handle: hand, t: g.t, suit: kitParts.suit.a }); r.load = calm; r.xw = xw; r.th = th; r.ph = ph;
+      his = F.rider.ride(sway, g, { hand, goofy: opt.stance === 'goofy' });      // his weight and how he holds on: mod/rider.js
       E.matrix(m2h, m3[12] + m3[4] * deck, m3[13] + m3[5] * deck, m3[14] + m3[6] * deck, r.psi, r.th, r.ph, s);
       const o = [m2h[12], m2h[13], m2h[14]], way = v => { const a = E.at(m2h, v); return [(a[0] - o[0]) / s, (a[1] - o[1]) / s, (a[2] - o[2]) / s]; };
       return { p: E.at(m2h, his.eye.p), f: way(his.eye.f), u: way(his.eye.u) };
