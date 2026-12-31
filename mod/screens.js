@@ -93,6 +93,7 @@
 .scr-cue kbd{margin-right:12px;padding:3px 12px 4px;border-radius:3px;background:var(--hot,#ff5c2b);text-shadow:none;font:inherit;font-weight:700}
 @media (max-width:1280px){.scr-cue{bottom:calc(clamp(64px,17vh,140px) + 118px)}}
 .touch .scr-cue{bottom:auto;top:70px;font-size:17px;white-space:normal;text-align:center;width:min(400px,calc(100% - 150px))}.touch .scr-cue kbd,.touch .scr-keys{display:none}
+@media (max-width:480px){.touch .scr-cue{top:200px;width:calc(100% - 32px)}}
 /* names pinned to things out on the water */
 .scr-mark{position:absolute;left:0;top:0;font-size:14px;font-weight:600;line-height:1.1;white-space:nowrap;text-align:center;will-change:transform;text-shadow:0 0 3px rgba(4,20,30,.75),0 1px 10px rgba(4,20,30,.75),0 0 26px rgba(4,20,30,.6)}
 .scr-mark b{display:block;font-size:24px;font-stretch:112%;font-weight:700;letter-spacing:-.01em}
@@ -151,7 +152,7 @@
     // facts: [[number, what it is]] about the ride just finished
     // o: {head, got: [html lines], only: one button with these words and nothing else to choose, home: show the way back to the missions}
     function showDown(why, wasRide, tip, facts, o) {
-      o = o || {}; const got = $('down-got'); got.hidden = !(o.got && o.got.length); got.innerHTML = got.hidden ? '' : o.got.map(h => `<li>${h}</li>`).join(''); $('pickup').firstChild.textContent = o.only || 'Pick him up'; $('restart').hidden = !!(o.only || o.keep); $('down-next').hidden = !!(o.only || o.lesson || o.heat); wait = o.only ? 700 : 250; kits[1].hidden = !!(o.bare || o.only); $('down-home').hidden = !o.home || !!o.last; $('down-home').textContent = o.home || '';
+      o = o || {}; const got = $('down-got'); got.hidden = !(o.got && o.got.length); got.innerHTML = got.hidden ? '' : o.got.map(h => `<li>${h}</li>`).join(''); $('pickup').firstChild.textContent = o.only || 'Pick him up'; $('restart').hidden = !!(o.only || o.keep); $('down-next').hidden = !!o.only || !o.next; wait = o.only ? 700 : 250; kits[1].hidden = !!(o.bare || o.only); $('down-home').hidden = !o.home || !!o.last; $('down-home').textContent = o.home || '';
       const R = $('down-ride'); R.hidden = !(facts && facts.length); R.innerHTML = R.hidden ? '' : facts.map(f => `<div><dt>${f[1]}</dt><dd>${f[0]}</dd></div>`).join('');
       const d = describe(why, wasRide, tip);
       $('down-why').textContent = o.head || d.head; $('down-tip').textContent = d.tip;

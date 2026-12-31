@@ -19,7 +19,9 @@ The people who own this game do not code. Do the technical work for them and exp
 - Every board, wing, mast, tail and ski is good at something and pays for it somewhere else.
 - All three goals of a mission have to be done before the next mission opens.
 - Heats run on a clock (2:30, or 3:00 at Nazaré): as many waves as he can fit in, and the best two count, out of 20, like the WSL. A wave he let go on before the hooter still counts. The table of wave scores is always at the top left.
-- After a fall he can pick the foiler up himself or press N for the next wave. Never in a heat or anything on a clock: there it would be unfair.
+- Next wave (N) is only in Free Play. In a mission, the tour or today's challenge he has to go and pick the foiler up.
+- A fallen foiler is carried along by every broken wave that hits him, a bigger one further, mostly towards the beach and some along the wave. He has a Health bar while the ski is on its way to him. Each wave costs him, big ones a lot, and so does waiting. At nothing he blacks out and the mission starts again (on tour, his heat stops with the waves he has).
+- A goal about staying on a wave says "Stay on one wave for 45 seconds", shows "Best 31 s" beside it, and a counter runs while he is on the wave. A goal that adds up over the run shows "2 of 3".
 - Waves are judged like the WSL, and strictly: a 9 has to be nearly perfect. A fall never scores more than 3. That is only for a fall on the face. Once he is over the back, or clearly on his way over it, the wave is finished clean: a breach, a touchdown or a fall out there costs nothing. On the soft shoulder in front of the wave he holds it straight to finish. Touching down on the face is not a fall either: he loses speed and can pump back up, and his line carries on.
 - The campaign and the tour earn shells, and shells buy gear. In Free Play everything is unlocked.
 - No step offs: he gets into waves on the rope.
@@ -31,6 +33,7 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | File | What it does |
 | --- | --- |
 | `physics.js` | Waves, foil, jet ski and its tricks, rope, jumps, falls, pick-ups. No drawing |
+| `mod/health.js` | How he holds up in the water after a fall, and when he blacks out |
 | `gear.js` | Boards, wings, masts, tails and skis, and what each one changes |
 | `game.js` | Ties it all together, one frame at a time |
 | `engine.js` | Draws the 3D picture |

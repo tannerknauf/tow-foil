@@ -65,4 +65,30 @@ try {                                                               // letting h
   }
   say(ok === n, 'letting him off while sliding backwards works ' + ok + ' of ' + n + ' times, in ' + worst.toFixed(1) + ' s at most', 'the ski runs away with no controls');
 } catch (e) { say(false, 'letting him off while sliding backwards', e.stack.split('\n').slice(0, 3).join(' ')); }
+try {                                                               // a fallen foiler: waves carry him, tire him, and if nobody comes he blacks out. Bigger surf, sooner
+  const P = require('../physics.js'), T = require('../mod/tumble.js'), H = require('../mod/health.js'), D = 1 / 60, row = {};
+  for (const spot of ['napali', 'peahi', 'nazare']) {
+    P.setSpot(spot); const W = P.W, outs = [], far = [], at15 = []; let leash = 0;
+    for (let i = 0; i < 12; i++) {
+      let t = 100 + i * 37.7; const z = W.B0 + (20 + 22 * (i % 6)) * W.k, x = P.OFF[P.waveId(z, t)] - 30 * W.k, b = T.create({}), h = H.create(); b.start({ x, y: P.height(x, z, t) + 0.5, z, psi: -1.3, th: 0, ph: 0.3, vx: -6, vy: 0, vz: 3, stand: 1 }, 'Nose-dived'); h.fall(P.parts(x, z, t).H); let pin = -1, a = 0;
+      for (; a < 240 && !h.out; a += D) {
+        t += D; b.step(D, t, P.height, P.foam); const q = b.pose(), c = q.head, w = P.parts(c[0], c[2], t), over = c[2] - P.shoreZ(c[0]) + 14; if (over > 0) b.tug(0, -over);
+        if (!b.held && P.foamOf(w, w.s) > 0.3 && w.id !== pin && a > 0.15) { pin = w.id; b.hold(P.pinned(w.H), P.sweep(c[0], w)); h.wave(w.H, P.pinned(w.H)); } h.step(D, W.H0 + W.H1, { level: 'medium' }); if (a > 6) leash = Math.max(leash, Math.hypot(q.board.x - c[0], q.board.z - c[2])); if (Math.abs(a - 15) < D / 2) at15.push(h.v); if (Math.abs(a - 30) < D / 2) far.push(c[2] - z);
+      } outs.push(a);
+    }
+    const mid = a => a.sort((x, y) => x - y)[a.length >> 1]; row[spot] = { out: mid(outs), first: outs[0], in15: at15.length ? mid(at15) : 0, far: far.length ? mid(far) : 0, leash };
+  }
+  const r = Object.values(row), h = H.create(); h.v = 0.4; for (let i = 0; i < 60 * 20; i++) h.rest(D);
+  say(r.every(q => q.out < 200 && q.first > 18 && q.in15 > 0.35 && q.far > 15 && q.leash < 7) && row.napali.out > row.peahi.out && row.peahi.out > row.nazare.out && h.v === 1, 'a fallen foiler is carried in and lasts about ' + r.map(q => q.out.toFixed(0)).join(', ') + ' s (N\u0101 Pali, Pe\u02bbahi, Nazar\u00e9)', JSON.stringify(row));
+} catch (e) { say(false, 'a fallen foiler', e.stack.split('\n').slice(0, 3).join(' ')); }
+try {                                                               // spins and flips are named by how many times round, and never start again at one
+  const P = require('../physics.js'), T = require('../mod/tricks.js'), name = (id, turns) => { const t = T.create(), g = P.newGame('medium', { solo: true }); t.update(g, 1 / 60); g.ski.did = { id, turns, t: 2, top: 3, clean: false }; t.update(g, 1 / 60); return t.events.find(e => e.type === 'trick').name; };
+  const spins = [1, 2, 3, 4, 5].map(n => name('spin', n)).join(' '), flips = [1, 2, 3, 4].map(n => name('flip', n)).join(', '), front = name('front', 3);
+  say(spins === '360 720 1080 1440 1440' && flips === 'Backflip, Double backflip, Triple backflip, Triple backflip' && front === 'Double front flip', 'spins count up: ' + spins.slice(0, 17), spins + ' | ' + flips + ' | ' + front);
+} catch (e) { say(false, 'naming the spins', e.stack.split('\n').slice(0, 3).join(' ')); }
+try {                                                               // goals done on one wave remember the best try
+  const C = require('../mod/campaign.js'), mem = {}, c = C.create({ get: (k, d) => mem[k] || d, set: (k, v) => { mem[k] = v; } }), run = c.begin('cliff'), f = { time: 31.4, pts: 900, fast: 10, done: {}, how: 'fell', marks: 1 };
+  const a = c.near(run, 0, null); c.rideEnd(run, f, 'medium'); c.live(c.begin('cliff'), { time: 12, done: {} }, 'medium'); const b = c.near(c.begin('cliff'), 0, null), on = c.near(run, 0, { time: 5 }), again = C.create({ get: (k, d) => mem[k] || d, set() { } }), kept = again.near(again.begin('cliff'), 0, null);
+  say(a === '' && b === 'Best 31 s' && on === 'Best 31 s' && kept === 'Best 31 s' && c.near(run, 2, { pts: 120 }) === '120', 'time on a wave shows the best try: ' + b, [a, b, on, kept].join(' | '));
+} catch (e) { say(false, 'time on a wave', e.stack.split('\n').slice(0, 3).join(' ')); }
 console.log(bad ? '\n' + bad + ' thing(s) broken. Do not approve this yet.' : '\nAll good.'); process.exit(bad ? 1 : 0);

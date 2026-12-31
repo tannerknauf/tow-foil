@@ -514,6 +514,8 @@
   const GRAB = { near: 3.4, V: 5 };
   // How long a wave of this height keeps him under: 3 seconds for a small one, 6 for a giant.
   const pinned = H => 3 + 3 * clamp((H - 1.5) / 7.5, 0, 1);
+  // Broken water takes him with it: how fast, and which way. Most of it is towards the beach, some along the wave, the way it is peeling. A bigger wave takes him further.
+  function sweep(x, w) { const v = W.C * (0.30 + 0.50 * clamp(w.H / 10, 0, 1)); return [(x < OFF[w.id] ? -1 : 1) * 0.35 * v, v]; }
   const swimmer = g => { const s = g.swim || [g.rider.x, g.rider.z]; return [s[0], min(s[1], shoreZ(s[0]) - 14)]; };      // never past waist deep
   // The outside, beyond where waves start to break: the only place to drop him in.
   function outBack(x, z, t) { const p = parts(x, z, t); return z < W.B0 - 34 * W.k && foamOf(p, p.s) < 0.05; }
@@ -863,6 +865,6 @@
     return r.w * (1 - max(0, r.dep || 0) / W.D) * CL / (V * (F.CD0 + F.K * CL * CL + 1.2 / RHO * F.AIR / F.S));
   }
 
-  const API = { CLEAN, MADE, made, LEVELS, setLevel, BASE, setGear, G, RHO, MPH, W, F, S, ROPE, BAND, SPOTS, setSpot(id) { setSpot(id); setGear(kitNow); }, prof, lull, reach, thick, lip, foamOf, OFF, HOL, FAST, PH, NW, HEAD, parts, height, foam, water, newRider, stepRider, newSki, stepSki, stunt, seen, axes, TRICK, setSki, surf, plow, whiteAt, startRescue, pinned, outBack, GRAB, safeSpot, danger, shoreZ, ground, floor: floor2, SKI: S, SKI0, rope, newGame, stepGame, pilot, trim, hold, push, clamp, mix, step, SIZE, waveId, JUMP };
+  const API = { CLEAN, MADE, made, LEVELS, setLevel, BASE, setGear, G, RHO, MPH, W, F, S, ROPE, BAND, SPOTS, setSpot(id) { setSpot(id); setGear(kitNow); }, prof, lull, reach, thick, lip, foamOf, OFF, HOL, FAST, PH, NW, HEAD, parts, height, foam, water, newRider, stepRider, newSki, stepSki, stunt, seen, axes, TRICK, setSki, surf, plow, whiteAt, startRescue, pinned, sweep, outBack, GRAB, safeSpot, danger, shoreZ, ground, floor: floor2, SKI: S, SKI0, rope, newGame, stepGame, pilot, trim, hold, push, clamp, mix, step, SIZE, waveId, JUMP };
   if (typeof module !== 'undefined') module.exports = API; else root.Phys = API;
 })(typeof window !== 'undefined' ? window : globalThis);

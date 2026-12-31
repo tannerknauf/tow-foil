@@ -28,6 +28,9 @@
 .sb-goals em{font-style:normal;font-weight:700;white-space:nowrap}
 .sb-goals .sb-ok i{background:#7fe39a;box-shadow:none}.sb-goals .sb-ok{color:#c4f7d0}
 .sb-goals .sb-new{animation:sb-pop .5s cubic-bezier(.2,.8,.3,1)}
+.sb-tick{display:flex;align-items:baseline;gap:.5em;margin:9px 0 0 25px;font-size:16px;line-height:1;font-weight:600;white-space:nowrap}.sb-tick b{font-size:clamp(38px,4.4vw,58px);line-height:.95;font-weight:700;font-stretch:112%;letter-spacing:-.03em}.sb-tick.sb-ok b,.sb-tick.sb-ok span{color:#a6f0b8}
+.touch .sb-tick b{font-size:34px}
+@media (max-width:559px){.touch .sb-ticking .sb-score,.touch.sb-ticking .sb-score,.touch .sb-root.sb-ticking .sb-score{top:398px}}
 .sb-riding:not(.sb-solo) .sb-goals h3,.sb-riding:not(.sb-solo) .sb-goals p:not(.sb-main):not(.sb-new){display:none}
 .sb-card{padding:13px 16px 14px;border-radius:3px;background:rgba(4,18,26,.72);text-shadow:none}
 .sb-card small{display:flex;justify-content:space-between;align-items:center;font-size:14px;line-height:18px;font-weight:600}
@@ -80,10 +83,10 @@
   function create(host, cb) {
     const doc = host.ownerDocument, st = doc.createElement('style'); st.textContent = CSS; host.appendChild(st);
     const el = doc.createElement('div'); el.className = 'sb-root'; el.hidden = true;
-    el.innerHTML = `<div class="sb-top"><div class="sb-card" role="status" hidden><small><span></span><button type="button" data-own>Skip tutorial</button></small><b></b><p></p><kbd></kbd><div class="sb-dots"><i></i></div></div><div class="sb-waves" hidden><div class="sb-clock" hidden><span></span><b></b></div><ol hidden></ol><table><caption></caption><tbody></tbody></table><p></p></div><div class="sb-goals" hidden><h3></h3><div></div></div></div>
+    el.innerHTML = `<div class="sb-top"><div class="sb-card" role="status" hidden><small><span></span><button type="button" data-own>Skip tutorial</button></small><b></b><p></p><kbd></kbd><div class="sb-dots"><i></i></div></div><div class="sb-waves" hidden><div class="sb-clock" hidden><span></span><b></b></div><ol hidden></ol><table><caption></caption><tbody></tbody></table><p></p></div><div class="sb-goals" hidden><h3></h3><div></div><div class="sb-tick" hidden><b></b><span></span></div></div></div>
 <div class="sb-score" aria-hidden="true"><div class="sb-live sb-off">.</div><div class="sb-line sb-off">.</div><div class="sb-time"><i></i></div><div class="sb-sum"><b>0</b> points<span></span></div></div><div class="sb-out-bar" aria-hidden="true"><span></span><i><u></u></i></div>`;
     host.appendChild(el);
-    const $ = s => el.querySelector(s), card = $('.sb-card'), waves = $('.sb-waves'), goals = $('.sb-goals'), rows = goals.lastChild, live = $('.sb-live'), line = $('.sb-line'), time = $('.sb-time'), bar = time.firstChild, sum = $('.sb-sum'), score = $('.sb-score');
+    const $ = s => el.querySelector(s), card = $('.sb-card'), waves = $('.sb-waves'), goals = $('.sb-goals'), rows = goals.children[1], tick = goals.lastChild, live = $('.sb-live'), line = $('.sb-line'), time = $('.sb-time'), bar = time.firstChild, sum = $('.sb-sum'), score = $('.sb-score');
     card.querySelector('button').addEventListener('click', e => { e.target.blur(); if (cb && cb.skip) cb.skip(); });
     const set = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; if (k === 'html') e.innerHTML = v; else if (k === 'text') e.textContent = v; else if (k === 'cls') e.className = v; else e.hidden = v; } };
     let flash = null, shown = 0, had = 0;
@@ -102,7 +105,9 @@
         const l = v.lesson; set(card, 'hidden', !l);
         if (l) { card.classList.toggle('sb-good', !!l.good); set(card.querySelector('span'), 'text', `Tutorial ${Math.min(l.n + (l.good ? 0 : 1), l.of)} of ${l.of}`); set(card.querySelector('b'), 'text', l.title); set(card.querySelector('p'), 'text', l.good ? 'Got it.' : l.text || ''); const k = card.querySelector('kbd'); set(k, 'hidden', !l.key || !!l.good); if (l.key) set(k, 'text', l.key); card.querySelector('.sb-dots i').style.width = 100 * l.n / l.of + '%'; }
         set(goals, 'hidden', !v.goals || !!l);
-        if (v.goals && !l) { set(goals.firstChild, 'text', v.title); set(goals.firstChild, 'hidden', !!(v.waves && v.waves.heat)); let main = v.goals.findIndex(g => !g.ok); if (main < 0) main = 0; set(rows, 'html', v.goals.map((g, i) => `<p class="${g.ok ? 'sb-ok' : ''}${g.fresh ? ' sb-new' : ''}${i === main ? ' sb-main' : ''}"><i></i><span>${g.text}</span><em>${g.fresh ? '+' + num(g.fresh) + ' ' + SHELL : g.ok ? '' : g.now || ''}</em></p>`).join('')); }
+        if (v.goals && !l) { set(goals.firstChild, 'text', v.title); set(goals.firstChild, 'hidden', !!(v.waves && v.waves.heat)); let main = v.goals.findIndex(g => !g.ok); if (main < 0) main = 0; set(rows, 'html', v.goals.map((g, i) => `<p class="${g.ok ? 'sb-ok' : ''}${g.fresh ? ' sb-new' : ''}${i === main ? ' sb-main' : ''}"><i></i><span>${g.text}</span><em>${g.fresh ? '+' + num(g.fresh) + ' ' + SHELL : g.ok ? '' : g.now || ''}</em></p>`).join(''));
+          // seconds on this wave, for a goal that asks for them: counting while he is on it
+          const c = v.goals.find(g => g.secs), T1 = c && c.secs; set(tick, 'hidden', !T1 || T1.now === null); el.classList.toggle('sb-ticking', !tick.hidden); if (T1 && T1.now !== null) { set(tick.firstChild, 'text', String(Math.floor(T1.now))); set(tick.children[1], 'text', Math.floor(T1.now) === 1 ? 'second on this wave' : 'seconds on this wave'); set(tick, 'cls', 'sb-tick' + (T1.now >= T1.need ? ' sb-ok' : '')); } }
         // the wave scores; beside the card after a ride if there is no room above it
         const Q = v.waves, down = doc.getElementById('down-card'); set(waves, 'hidden', !Q || !!l);
         if (Q && !l) {
