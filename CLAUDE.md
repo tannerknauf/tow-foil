@@ -58,6 +58,7 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `mod/emotes.js` | The emotes on the Riders page. Add one by adding a line to `MOVES` and to `LIST` |
 | `blender/` | Builds the `mod/rider-*.js` files and `mod/ski.js` in Blender. The game does not need it to run. `people.py` is how each person looks, `head.py` eyes and hair, `clothes.py` the wetsuit and vest. Then run `surf.py`, `dress.py` and `vest.py` in that order (plain Python, no Blender): they cut the other surf outfits, tidy them and give Grayson hair, and slim the vest. Names for the buttons are in `gear.js` |
 | `mod/camera.js` `mod/input.js` `mod/touch.js` | Views, keys and trackpad, phones |
+| `mod/replay.js` | Replays: a tape of the last 100 seconds, four filmed cameras, the best moment behind the card after a ride, and the Watch screen (W). It draws a copy; the real game stands still until the card is gone |
 
 ## Things that trip people up
 - The wave formulas live twice, in `physics.js` and in `mod/waveglsl.js`. Change both or the ski will float above the water you can see. The check compares them.

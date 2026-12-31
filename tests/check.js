@@ -94,4 +94,14 @@ try {                                                               // goals don
   const a = c.near(run, 0, null); c.rideEnd(run, f, 'medium'); c.live(c.begin('cliff'), { time: 12, done: {} }, 'medium'); const b = c.near(c.begin('cliff'), 0, null), on = c.near(run, 0, { time: 5 }), again = C.create({ get: (k, d) => mem[k] || d, set() { } }), kept = again.near(again.begin('cliff'), 0, null);
   say(a === '' && b === 'Best 31 s' && on === 'Best 31 s' && kept === 'Best 31 s' && c.near(run, 2, { pts: 120 }) === '120', 'time on a wave shows the best try: ' + b, [a, b, on, kept].join(' | '));
 } catch (e) { say(false, 'time on a wave', e.stack.split('\n').slice(0, 3).join(' ')); }
+try {                                                               // replays: what comes back off the tape is where he was, and no camera ever goes under
+  const P = require('../physics.js'), G = require('../gear.js'), auto = require('../auto.js'), R = require('../mod/replay.js'), DT = 1 / 240; let why = '', secs = 0;
+  for (const spot of Object.keys(P.SPOTS)) {
+    P.setSpot(spot); G.use(G.DEFAULT); const g = P.newGame('easy'), drive = auto.create({ side: -1 }), c = {}, tp = R.tape(), seen = [], q = tp.ghost(); for (let f = 0; f < 60 * 110 && g.mode !== 'down' && g.rideT < 25; f++) { for (let j = 0; j < 4; j++) { drive(g, c, DT); P.stepGame(g, DT, c); } tp.record(g, null, null); if (f % 37 === 0) seen.push([g.t, g.rider.x, g.rider.y, g.rider.z, g.rider.psi]); }
+    for (const [t, x, y, z, psi] of seen) { if (t < tp.from || t > tp.to) continue; tp.read(t, q); if (Math.hypot(q.rider.x - x, q.rider.y - y, q.rider.z - z) > 0.05 || Math.abs(Math.sin(q.rider.psi - psi)) > 0.05) why = why || spot + ': the replay has him in the wrong place'; }
+    const w = tp.range(); if (!w) continue; const d = R.director(tp, w[0], w[1]); secs += w[1] - w[0];
+    for (const a of R.ANGLES) for (let t = w[0]; t < w[1]; t += 0.05) { const v = d.look(a.id, t, 1.6), o = P.lip(v.pos[0], v.pos[2], t); if (!v.pos.every(Number.isFinite) || v.pos[1] < P.height(v.pos[0], v.pos[2], t) + 0.3 || o && v.pos[1] < o.top) why = why || spot + ': the ' + a.name + ' camera went under'; }
+  }
+  say(!why && secs > 10, 'replays: ' + Math.round(secs) + ' seconds of riding filmed from ' + R.ANGLES.length + ' sides', why);
+} catch (e) { say(false, 'replays', e.stack.split('\n').slice(0, 3).join(' ')); }
 console.log(bad ? '\n' + bad + ' thing(s) broken. Do not approve this yet.' : '\nAll good.'); process.exit(bad ? 1 : 0);

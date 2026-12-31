@@ -87,9 +87,9 @@
     const wide = [blur(X, 1.5), blur(Z, 1.0)], mx = blur(X, 0.5), mz = blur(Z, 0.5), go = A(); { let w = 0; for (let i = 0; i < n; i++) { const p = max(0, i - 2), q = min(n - 1, i + 2), dx = mx[q] - mx[p], dz = mz[q] - mz[p]; if (hypot(dx, dz) > 0.12) { const v = atan2(dx, dz); w = i ? w + wrap(v - w) : v; } go[i] = w; } } const dir = blur(go, 0.4);
     // [across towards the open face, towards the beach, up], how tall the picture is where he is (metres), how clear of the water
     const PLAN = {
-      water: i => { const k = jet ? 1.35 : 1; return [side * (6.0 + 0.35 * h[i]) * k, (7.2 + 0.75 * h[i]) * k, 0.6, (4.6 + 0.22 * h[i]) * k, 0.75]; },
+      water: i => { const k = jet ? 1.35 : 1; return [side * (7.6 + 0.6 * h[i]) * k, (6.6 + 0.6 * h[i]) * k, 0.6, (4.6 + 0.24 * h[i]) * k, 0.75]; },
       channel: i => [side * (30 + 2 * h[i]), 13 + 1.1 * h[i], 1.6, (4.8 + 0.24 * h[i]) * (jet ? 1.25 : 1), 1.7],
-      drone: i => { const w = 0.35 * sin((t(i) - a) * 0.22), q = 15 + 0.8 * h[i], c = side * 0.42 + w; return [q * sin(c), q * cos(c), 9.5 + 0.55 * h[i], 6.8 + 0.30 * h[i], 3]; },
+      drone: i => { const w = 0.35 * sin((t(i) - a) * 0.22), q = 17 + 1.1 * h[i], c = side * 0.75 + w; return [q * sin(c), q * cos(c), 5.5 + 0.55 * h[i], 7.2 + 0.5 * h[i], 3]; },
       chase: i => { const d = jet ? 8.5 : 6.6; return [-d * sin(dir[i]), -d * cos(dir[i]) + (jet ? 0 : 1.2 + 0.12 * h[i]), 1.9, jet ? 6.8 : 5.6, 1.0]; },
     };
     function path(id) {
@@ -134,7 +134,7 @@
 .rp-line input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:#fff;border:0}.rp-line input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:0}
 .rp-line i{position:absolute;top:9px;width:3px;height:8px;margin-left:-1px;border-radius:1px;background:var(--hot,#ff5c2b);pointer-events:none}
 .rp-views{display:flex;gap:4px 22px;margin-left:auto}.rp .rp-done{background:var(--hot,#ff5c2b);opacity:1;font-weight:700;font-stretch:112%;padding:0 22px;border-radius:3px;text-decoration:none!important}.rp .rp-done:hover{background:#ff7548}
-.scr-act .rp-watch{font-weight:600;font-size:17px;white-space:nowrap;text-decoration:underline;text-decoration-color:rgba(255,255,255,.45);text-underline-offset:6px;text-decoration-thickness:1.5px}.scr-act .rp-watch:hover{text-decoration-color:#fff}.scr-act .rp-watch kbd{margin-left:8px;font:inherit;font-size:14px;opacity:.85}
+.scr-act .rp-watch{font-weight:600;font-size:17px;white-space:nowrap;text-decoration:underline;text-decoration-color:rgba(255,255,255,.45);text-underline-offset:6px;text-decoration-thickness:1.5px}.scr-act .rp-watch:hover{text-decoration-color:#fff}.scr-act{width:max-content;max-width:calc(100cqw - 78px)}.scr-act .rp-watch kbd{display:inline-block;margin-left:9px;font:inherit;font-size:14px;opacity:.85}
 .is-reel .rad-map{visibility:hidden}.is-film .sb,.is-film .tch-root{display:none!important}
 @media (max-width:700px){.rp-bar{gap:2px 16px}.rp-views{order:3;margin:0;flex:1 0 100%;justify-content:space-between}.rp .rp-done{margin-left:auto}}`;
   const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5v15l13-7.5z"/></svg>', STOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h4.4v15H6zM13.6 4.5H18v15h-4.4z"/></svg>';
