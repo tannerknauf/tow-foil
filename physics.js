@@ -218,7 +218,7 @@
 
     // pitch: tail wing wants the nose up more the faster you go; your weight forward holds it down
     const pm = kw * qS * F.M1 * (tail(max(qS, 1)) - a) - max(0, L) * F.XW * r.xw - kw * qS * F.DAMP / V * r.thv - 40 * r.thv
-      + hullM - r.wet * F.M * G * F.XW * r.xw * 0.4 + r.n1 * rough * 9 + shake * F.IP * 3.2 * sin(r.wph * 0.71 + 1);
+      + hullM - r.wet * F.M * G * F.XW * r.xw * 0.4 + r.n1 * rough * 9 + (ext && ext.m || 0) + shake * F.IP * 3.2 * sin(r.wph * 0.71 + 1);
     r.thv += pm / F.IP * dt; r.th += r.thv * dt;
 
     // roll: you are stood on a stick, so it wants to fall over; leaning steers and catches it
@@ -486,7 +486,16 @@
       else if (g.popping) { f += 760 * F.PUMPF * max(0.5, g.pumpK) * sin(Math.PI * u); up = 420 * sin(Math.PI * u); }
       else { f += 230 * F.PUMPF * g.pumpK * sin(Math.PI * u); up = -260 * g.pumpK * sin(2 * Math.PI * u); }
     }
-    return { x: f * sin(r.psi), y: up, z: f * cos(r.psi), ride: true };
+    return { x: f * sin(r.psi), y: up + (g.pop = spring(g, dt, inp)) * F.M * G * 0.7, z: f * cos(r.psi), m: g.pop * POP, ride: true };
+  }
+  // The pop. A wing only pushes while it is in the water, so all he can add to the climb is one good shove off it with his legs, on the way out.
+  // The shove is as big as the crouch before it: from sinking his weight forward first, or, much better, from a pump that springs up as the wing comes out.
+  const SLOW = 0.88, PUSH = 0.42, POP = 2200;                       // too slow to leave the water, against the jump mark; seconds the shove lasts; how hard his back foot tips the wing up into it (N m)
+  function spring(g, dt, inp) {
+    const r = g.rider, sy = inp.sy === undefined ? (inp.fwd || 0) : inp.sy, u = g.pumpT >= 0 && !g.popping ? g.pumpT / PUMP : -1, k = g.pumpK || 0;
+    g.coil = max((g.coil === undefined ? 0.35 : g.coil) + (0.35 - (g.coil || 0)) * min(1, dt / 0.5), u >= 0 && u < 0.75 ? 0.35 + 0.65 * k * step(0, 0.35, u) : 0, 0.35 + 0.25 * clamp(sy, 0, 1));
+    if (sy > -0.55 || r.dep > 0.62 || r.wet > 0.2 || r.V < SLOW * JUMP.V) { g.push = 0; return 0; }
+    g.push = min(PUSH, (g.push || 0) + dt); return g.coil * step(0.55, 0.95, -sy) * sin(Math.PI * step(-0.15, 1, g.push / PUSH)) * clamp(r.dep / 0.06, 0, 1) * F.PUMPF ** 0.4;      // over in a moment: then they are straight, and there is no more to give
   }
 
   /* ---------- in the barrel ----------
@@ -776,21 +785,21 @@
     const c = cos(a), s = sin(a), d = dot3(k, v) * (1 - c);
     return [v[0] * c + (k[1] * v[2] - k[2] * v[1]) * s + k[0] * d, v[1] * c + (k[2] * v[0] - k[0] * v[2]) * s + k[1] * d, v[2] * c + (k[0] * v[1] - k[1] * v[0]) * s + k[2] * d];
   }
+  // Nothing is added here. He leaves with the speed, the climb and the turning he had, and height is only ever that climb: v * v / 2g.
+  const TUCK = 0.62, OPEN = 0.45;                                    // how much faster he goes round curled up, and how much slower stretched out
+  const turnRate = u => 1 + (u > 0 ? TUCK : OPEN) * u;
   function breach(g, inp) {
-    const r = g.rider; g.pumpT = -1;
-    if (r.V < 0.95 * JUMP.V) { r.fall = { t: 0 }; r.vy = min(r.vy, 1.2); r.vent = 0.3; return; }
-    const p = clamp((r.V / W.SPEED - 8.1) / 4.6, 0, 1), psi = atan2(r.vx, r.vz), a = axes(r.psi, r.th, r.ph);
+    const r = g.rider; g.pumpT = -1; g.push = 0;
+    if (r.V < SLOW * JUMP.V) { r.fall = { t: 0 }; r.vent = 0.3; return; }
+    const psi = atan2(r.vx, r.vz), a = axes(r.psi, r.th, r.ph), sy = inp.sy === undefined ? (inp.fwd || 0) : inp.sy, sx = inp.sx === undefined ? (inp.lean || 0) : inp.sx;
     // How he leaves the water is how he turns in the air, and nothing else is chosen. Pulled straight back he goes over backwards, never quite
-    // square: off to the side, down the wave. Pulled out of a turn, the turn carries on into a flat spin. Anything between is a mix of the two.
-    const sx = inp.sx === undefined ? (inp.lean || 0) : inp.sx, way = 0.45 * sx + 0.55 * clamp(r.ph / 0.6, -1, 1), w = abs(way), R = [-cos(psi), 0, sin(psi)];
-    const pull = max(clamp(-(inp.sy === undefined ? (inp.fwd || 0) : inp.sy), 0, 1), clamp(r.thv / 3, 0, 1)), m = step(0.12, 0.62, w / (w + 0.55 * pull + 0.001)), q = w > 0.12 ? Math.sign(way) : Math.sign(R[2]) || 1;
-    const up = mix(0.30, 1, m), tip = sqrt(1 - up * up), k = [R[0] * tip, -q * up, R[2] * tip], spun = pull > 0.62 || w > 0.34;
-    r.vy = 0.5 * max(0, r.vy) + 3.4 + 4.6 * p; const off = spun ? 1.5 * (1 - m) * q : 0; r.vx += R[0] * off; r.vz += R[2] * off;
-    const d0 = r.y + a.u[1] * COM - height(r.x, r.z, g.t) - F.MAST - COM, long = (r.vy + sqrt(max(0, r.vy * r.vy + 2 * G * d0))) / G + 0.02, rate = 2 * Math.PI / max(0.55, long - 0.09) * (0.74 + 0.44 * max(pull, w));                  // the harder he pulls, the faster he goes round
-    r.air = { t: 0, k, rate, ang: 0, w: 0, u: 0, spun, psi: r.psi, th: r.th, ph: r.ph, go: atan2(r.vx, r.vz), c: [r.x + a.u[0] * COM, r.y + a.u[1] * COM, r.z + a.u[2] * COM], top: 0, need: 0 };
-    const sy = inp.sy === undefined ? (inp.fwd || 0) : inp.sy;
-    r.air.th = max(r.th, 0.1 + 0.28 * clamp(-sy, 0, 1)); r.air.tv = 0.3;     // he leaves the water nose up. Nothing levels him from here but the player
-    r.thv = r.phv = 0; g.jumps = (g.jumps || 0) + 1;
+    // square. Pulled out of a turn, the turn carries on into a spin. Anything between is a mix of the two.
+    const way = 0.45 * sx + 0.55 * clamp(r.ph / 0.6, -1, 1), w = abs(way), R = [-cos(psi), 0, sin(psi)], pull = clamp(-sy, 0, 1);
+    const m = step(0.12, 0.62, w / (w + 0.55 * pull + 0.001)), q = w > 0.12 ? Math.sign(way) : Math.sign(R[2]) || 1, up = mix(0.30, 1, m), tip = sqrt(1 - up * up), k = [R[0] * tip, -q * up, R[2] * tip];
+    // The wing gives him the turning too, in the same last shove, so a weak pop barely turns him. With no height to come round in, it is only a nose-high hop.
+    const kick = clamp((r.vy - 1.8) / 2.4, 0, 1), spun = (pull > 0.62 || w > 0.34) && kick > 0.3, rate = spun ? (3.7 + 1.9 * max(pull, min(1, 1.3 * w))) * (0.72 + 0.28 * kick) : 0;
+    r.air = { t: 0, k, rate, ang: 0, w: spun ? clamp(r.thv, 0, 3) * tip : 0, u: 0, spun, psi: r.psi, th: r.th, ph: r.ph, tv: spun ? 0 : r.thv, go: psi, c: [r.x + a.u[0] * COM, r.y + a.u[1] * COM, r.z + a.u[2] * COM], vy0: r.vy, load0: r.load, tuck: 0, open: 0, tl: max(0.1, 2 * r.vy / G), aim: r.th, top: 0, need: 0 };
+    r.air.y0 = r.air.c[1]; r.thv = r.phv = 0; g.jumps = (g.jumps || 0) + 1;
   }
   function sense(r, t, wingY, wx, wz) {
     const wa = water(r.x, r.z, t);
@@ -802,6 +811,7 @@
     const dk = clamp(1 - max(0, r.dep || 0) / W.D, 0, 1), vf = max(3, (r.vx * sin(r.psi) + (r.vz - wa.u) * cos(r.psi))), qS = 0.5 * RHO * vf * vf * F.S;
     return clamp(F.M * G / (qS * F.CLA) - F.A0 + atan2(r.vy - wa.w * dk, vf), -0.4, 0.4);
   }
+  const DIP = 1.9, LIFT = 0.9;                                       // how fast he can tip the board in the air with his weight, nose down and nose up (rad/s)
   function flight(g, dt, inp) {
     const r = g.rider, t = g.t;
     if (!r.air) r.xw += (0 - r.xw) * min(1, dt / 0.15); r.lw += (0 - r.lw) * min(1, dt / 0.15); r.stand = 1; r.wet = 0; r.vent = 0.3;
@@ -814,49 +824,52 @@
       if (nose < 0.02 || r.clr < 0.02 || f.t > 1.4) { r.fall = null; r.wet = 1; r.om = [cos(r.psi) * 2.5, 0, -sin(r.psi) * 2.5]; r.down = 'Breached the foil'; }
       return;
     }
-    if (r.land) {                                                    // the wing is back in: legs soak it up and it flies on
-      const l = r.land, wa = water(r.x, r.z, t); l.t += dt; const a = -49 * (r.clr - l.to) - 14 * r.clrv; r.clrv += a * dt; r.clr += r.clrv * dt;
-      r.vx *= 1 - l.drag * dt; r.vz *= 1 - l.drag * dt; r.x += r.vx * dt; r.z += r.vz * dt;
+    if (r.land) {                                                    // the wing is back in, still wrapped in air: it bites bit by bit while his legs fold
+      const l = r.land, wa = water(r.x, r.z, t); l.t += dt; const bite = mix(l.bite, 1, step(0, l.hang, l.t)), most = 4 * bite * clamp((r.V / JUMP.V) ** 2, 0.2, 1.3), pen = max(0, -r.clr);
+      const slam = pen > 0 ? clamp(130 * pen - 9 * r.clrv, 0, 60) * min(1, pen / 0.03) : 0, a = clamp(-49 * (r.clr - l.to) - 14 * r.clrv, -G, (most - 1) * G) + slam; r.clrv += a * dt; r.clr += r.clrv * dt;
+      const slow = l.drag * (1 - step(0, 1.2 * l.hang, l.t)) + (pen > 0 ? 0.55 : 0); r.vx *= 1 - slow * dt; r.vz *= 1 - slow * dt; r.x += r.vx * dt; r.z += r.vz * dt;
       const h = height(r.x, r.z, t); r.y = h + r.clr; r.vy = wa.ht + wa.hx * r.vx + wa.hz * r.vz + r.clrv; r.V = hypot(r.vx, r.vz); r.flow = r.V; r.w = wa.w;
-      r.dep = F.MAST - r.clr; r.foam = foam(r.x, r.z, t); r.load += (clamp(1 + a / G, 0, 3) - r.load) * min(1, dt / 0.05);
+      r.dep = F.MAST - r.clr; r.foam = foam(r.x, r.z, t); r.load += (clamp(1 + a / G, 0, 3) - r.load) * min(1, dt / 0.05); l.load = r.load;
       r.psi += atan2(sin(l.go - r.psi), cos(l.go - r.psi)) * min(1, dt / (0.12 * l.ease)); r.ph += (0 - r.ph) * min(1, dt / (0.14 * l.ease));
-      const th = steady(r, wa); r.th += (th - r.th) * min(1, dt / (0.12 * l.ease)); r.wet = clamp(-r.clr / 0.05, 0, 1);
-      if (l.t > 0.42 * l.ease + 0.08) { r.land = null; r.th = th; r.thv = r.phv = 0; r.vent = 0; r.xw = r.fwd = trim(r.flow, 1); g.blend = 0.8; }
+      const flat = Math.atan(wa.hx * sin(r.psi) + wa.hz * cos(r.psi)), th = max(steady(r, wa), flat - 0.08), was = r.th; r.th += (th - r.th) * min(1, dt / (0.13 * l.ease)); r.wet = clamp(pen / 0.05, 0, 1);
+      if (pen > 0 && !l.skim) { l.skim = true; l.slap = -r.clrv; if (l.slap > F.SLAP * r.forgive * 1.5) { r.om = [cos(r.psi) * 2, 0, -sin(r.psi) * 2]; r.land = null; r.wet = 1; r.down = 'Landed too hard'; return; } }      // down on the board: too fast and it stops dead under him, otherwise it skips and he has only lost speed
+      if (l.t > l.hang + 0.22 && (abs(r.clr - l.to) < 0.12 && abs(r.clrv) < 0.6 || l.t > l.hang + 0.75)) { r.thv = clamp((r.th - was) / dt, -0.6, 0.6); r.land = null; r.phv = 0; r.vent = 0; r.xw = r.fwd = trim(r.flow, 1); g.blend = 0.7; }
       return;
     }
-    const A = r.air, sx = inp.sx === undefined ? (inp.lean || 0) : inp.sx, sy = inp.sy === undefined ? (inp.fwd || 0) : inp.sy; A.t += dt;
-    // Finger back: tucked up, so it goes round faster. Finger forward: stretched out over the front foot, so it slows. That is all he can do about it now.
-    A.u += ((A.spun ? clamp(-sy, 0, 1) : 0) - A.u) * min(1, dt / 0.09);
-    const left = A.spun ? 2 * Math.PI - A.ang : 0; let want = A.spun ? A.rate * (1 + 0.22 * A.u - 0.5 * clamp(sy, 0, 1)) : 0;
-    { const drop = max(0, A.c[1] - height(A.c[0], A.c[2], t) - F.MAST - COM); A.tl = max(0.06, (r.vy + sqrt(r.vy * r.vy + 2 * G * drop)) / G); }      // seconds until the wing is back in
-    if (A.spun && abs(left) < 2.4) want = mix(want, clamp(left / A.tl, -1.5, 9), g.lv.spot);         // the easier modes help him find the landing
-    A.w += (want - A.w) * min(1, dt / 0.09); A.ang += A.w * dt;
-    r.vy -= G * dt; r.vx *= 1 - 0.03 * dt; r.vz *= 1 - 0.03 * dt; const c = A.c; c[0] += r.vx * dt; c[1] += r.vy * dt; c[2] += r.vz * dt;
-    const wa = water(c[0], c[2], t), slope = Math.atan(wa.hx * sin(A.go) + wa.hz * cos(A.go)), aim = 0.6 * slope - 0.07;   // near level, nose a touch down, going the way he points
-    A.psi += atan2(sin(A.go - A.psi), cos(A.go - A.psi)) * min(1, dt / 0.25); A.tv += ((A.spun ? 0 : (sy > 0 ? -2.5 : -0.9) * sy + 0.07) - A.tv) * min(1, dt / 0.11); A.th = clamp(A.th + (A.tv + (aim - A.th) * (A.spun ? 2.2 : g.lv.level)) * dt, -1.2, 1.3); A.ph += (0 - A.ph) * min(1, dt / 0.25);
-    const b = axes(A.psi, A.th, A.ph), f = turnBy(b.f, A.k, A.ang), u = turnBy(b.u, A.k, A.ang), low = 1 - 0.22 * A.u;
+    const A = r.air, sy = inp.sy === undefined ? (inp.fwd || 0) : inp.sy; A.t += dt; const c = A.c;
+    { const x = c[0] + r.vx * A.tl, z = c[2] + r.vz * A.tl, wl = water(x, z, t + A.tl), drop = c[1] - wl.h - F.MAST - COM, d = r.vy * r.vy + 2 * G * drop; A.tl += (max(0.03, (r.vy + sqrt(max(0, d))) / G) - A.tl) * min(1, dt / 0.03);      // where and when he comes down
+      // Coming down right: nose dipped towards the way he is falling, so the wing slices in and does not slap, but never so far that the board follows it under
+      const slope = Math.atan(wl.hx * sin(A.go) + wl.hz * cos(A.go)), path = atan2(r.vy - G * A.tl - wl.w, max(3, r.vx * sin(A.go) + (r.vz - wl.u) * cos(A.go))); A.aim += (clamp(mix(slope, path, 0.45), -0.55, 0.35) - A.aim) * min(1, dt / 0.06); }
+    // Finger back: curled up, so he goes round faster. Finger forward: stretched out, so he goes round slower. How much he is turning was settled when he left the water.
+    const left = A.spun ? 2 * Math.PI - A.ang : 0; let u = A.spun ? clamp(-sy, -1, 1) : 0;
+    if (A.spun) { const v = left / A.tl / A.rate; u = mix(u, clamp(v > 1 ? (v - 1) / TUCK : (v - 1) / OPEN, -1, 1), g.lv.spot); }      // the easier modes help him find the landing
+    A.u += (u - A.u) * min(1, dt / 0.11); A.tuck = max(0, A.u); A.open = max(0, -A.u); A.w += (A.rate * turnRate(A.u) - A.w) * min(1, dt / 0.10); A.ang += A.w * dt;
+    const wind = 0.6 * F.AIR * hypot(r.vx, r.vy, r.vz) / F.M * dt; r.vx *= 1 - wind; r.vz *= 1 - wind; r.vy -= G * dt + r.vy * wind; c[0] += r.vx * dt; c[1] += r.vy * dt; c[2] += r.vz * dt;
+    A.psi += atan2(sin(A.go - A.psi), cos(A.go - A.psi)) * min(1, dt / 0.25); A.tv += ((A.spun ? 0 : -(sy > 0 ? DIP : LIFT) * sy + 0.07) - A.tv) * min(1, dt / 0.13); A.th = clamp(A.th + (A.tv + (A.aim - A.th) * (A.spun ? 2.2 : g.lv.level)) * dt, -1.2, 1.3); A.ph += (0 - A.ph) * min(1, dt / 0.32);
+    const b = axes(A.psi, A.th, A.ph), f = turnBy(b.f, A.k, A.ang), uu = turnBy(b.u, A.k, A.ang), low = 1 - 0.22 * A.tuck;
     r.th = Math.asin(clamp(f[1], -1, 1)); r.psi = atan2(f[0], f[2]);
-    { const sp = sin(r.psi), cp = cos(r.psi), st = sin(r.th), ct = cos(r.th); r.ph = atan2(-u[0] * cp + u[2] * sp, -u[0] * st * sp + u[1] * ct - u[2] * st * cp); }
-    r.x = c[0] - u[0] * COM * low; r.y = c[1] - u[1] * COM * low; r.z = c[2] - u[2] * COM * low; r.load = 0.7 + 1.4 * A.u;
-    const wx = r.x - u[0] * F.MAST, wy = r.y - u[1] * F.MAST, wz = r.z - u[2] * F.MAST; sense(r, t, wy, wx, wz); r.vent = 0.3; r.foam = 0;
-    if (A.tl > 0.14) {                                               // where the finger has to be to come down right: the ring on the pad
-      if (A.spun) { const v = left / A.tl / A.rate; A.need = clamp(v < 1 ? (1 - v) / 0.5 : (1 - v) / 0.22, -1, 1); }
-      else { const v = (aim - A.th) / A.tl - 0.07; A.need = clamp(v < 0 ? -v / 2.5 : -v / 0.9, -1, 1); }
+    { const sp = sin(r.psi), cp = cos(r.psi), st = sin(r.th), ct = cos(r.th); r.ph = atan2(-uu[0] * cp + uu[2] * sp, -uu[0] * st * sp + uu[1] * ct - uu[2] * st * cp); }
+    r.x = c[0] - uu[0] * COM * low; r.y = c[1] - uu[1] * COM * low; r.z = c[2] - uu[2] * COM * low; r.load += (0.35 + 1.2 * A.tuck - r.load) * min(1, dt / 0.10);
+    const wx = r.x - uu[0] * F.MAST, wy = r.y - uu[1] * F.MAST, wz = r.z - uu[2] * F.MAST; sense(r, t, wy, wx, wz); r.vent = 0.3; r.foam = 0;
+    if (A.tl > 0.12) {                                               // where the finger has to be to come down right: the ring on the pad
+      if (A.spun) { const v = left / A.tl / A.rate; A.need = clamp(v > 1 ? (1 - v) / TUCK : (1 - v) / OPEN, -1, 1); }
+      else { const v = (A.aim - A.th) / A.tl - 0.07; A.need = clamp(v < 0 ? -v / DIP : -v / LIFT, -1, 1); }
     }
     r.xw += (clamp(sy, -1, 1) * 0.9 - r.xw) * min(1, dt / 0.1);
-    A.top = max(A.top, r.clr); if (A.t < 0.12) return;
-    const hd = [c[0] + u[0] * 0.85, c[1] + u[1] * 0.85, c[2] + u[2] * 0.85], hit = r.dep > 0.04, flop = r.clr < 0 || hd[1] < height(hd[0], hd[2], t) + 0.1;
+    A.top = max(A.top, c[1] - A.y0); if (A.t < 0.08) return;          // top: how far up he went from where he left the water
+    const hd = [c[0] + uu[0] * 0.85, c[1] + uu[1] * 0.85, c[2] + uu[2] * 0.85], hit = r.dep > 0.04 && r.clrv < 0, flop = r.clr < 0 || hd[1] < height(hd[0], hd[2], t) + 0.1;
     if (!hit && !flop) return;
-    // Landing. Good: mast close to upright, board pointing the way he travels, near level. More room nose up than nose down.
-    const go = [sin(A.go), 0, cos(A.go)], rt = [-cos(A.go), 0, sin(A.go)], tol = g.lv.land, pit = Math.asin(clamp(f[1], -1, 1)) - aim, fwd = dot3(f, go), yaw = atan2(dot3(f, rt), fwd), rol = Math.asin(clamp(dot3(u, rt), -1, 1));
-    let over = max(pit > 0 ? pit / 0.42 : -pit / 0.36, abs(rol) / 0.5, abs(yaw) / 0.6) / tol; const any = g.lv.any && hit && u[1] > 0.12; if (any) over = min(over, 0.95);      // on Easy, foil first is good enough
+    // Landing. The wing goes in along the way he falls, mast upright, pointing where he is going. The faster he comes down, the less it forgives.
+    const go = [sin(A.go), 0, cos(A.go)], rt = [-cos(A.go), 0, sin(A.go)], hard = max(0, -r.clrv), tol = g.lv.land * (1 - 0.35 * step(3.5, 8.5, hard)), pit = Math.asin(clamp(f[1], -1, 1)) - A.aim, fwd = dot3(f, go), yaw = atan2(dot3(f, rt), fwd), rol = Math.asin(clamp(dot3(uu, rt), -1, 1));
+    const by = { high: max(0, pit) / 0.34, low: max(0, -pit) / 0.27, side: abs(yaw) / 0.48, tilt: abs(rol) / 0.42 }; let over = max(by.high, by.low, by.side, by.tilt) / tol; const any = g.lv.any && hit && uu[1] > 0.12; if (any) over = min(over, 0.95);      // on Easy, foil first is good enough
     const white = foam(wx, wz, t) > 0.45;
-    if ((any || u[1] > 0.3 && fwd > 0) && over < 1 && !white && (hit || r.clr < 0)) {
-      const drag = 0.08 + 0.7 * over * over; r.air = null; r.land = { t: 0, to: F.CLEAR * 0.95, drag, go: A.go, ease: 1 + min(1.2, max(abs(yaw), abs(pit)) * 0.6) }; r.ph = rol; r.clr = clamp(r.clr, 0.05, F.MAST); r.clrv = clamp(r.clrv, -7.5, 0);
-      g.landed = { clean: over < 0.5, t: g.rideT }; g.carry = 1; g.still = 0; return;
+    if ((any || uu[1] > 0.3 && fwd > 0) && over < 1 && !white && (hit || r.clr < 0)) {
+      // bite: how much of its lift the wing has as it goes in. hang: how long the air stays on it. impact: 0 to 1, for the picture and the sound
+      r.air = null; r.land = { t: 0, to: F.CLEAR * 0.95, bite: 0.62 - 0.42 * over, hang: 0.12 + 0.38 * over * over, drag: 0.12 + 0.9 * over * over, go: A.go, over, hard, impact: clamp((hard - 1) / 6, 0, 1), load: r.load, skim: false, ease: 1 + min(1.2, max(abs(yaw), abs(pit)) * 0.6) }; r.ph = rol;
+      g.landed = { clean: over < 0.45, t: g.rideT, over, hard }; g.carry = 1; g.still = 0; return;
     }
-    r.om = A.k.map(v => v * A.w); r.air = null; r.wet = 1;
-    r.down = A.spun ? (white && over < 1 ? 'Landed in the whitewater' : left > 0 ? 'Did not get all the way round' : 'Spun too far') : white ? 'Landed in the whitewater' : pit > 0.3 ? 'Landed nose high' : pit < -0.25 ? 'Landed nose first' : 'Landed off balance';
+    r.om = A.k.map(v => v * A.w); r.air = null; r.wet = 1; const most = Object.keys(by).reduce((a, b) => by[a] >= by[b] ? a : b);
+    r.down = white && over < 1 ? 'Landed in the whitewater' : A.spun && abs(left) > 0.5 ? (left > 0 ? 'Did not get all the way round' : 'Spun too far') : white ? 'Landed in the whitewater' : { high: 'Landed nose high', low: 'Landed nose first', side: 'Landed sideways', tilt: 'Landed off balance' }[most];
   }
 
   // Is the wave carrying you? 1 = enough rising water to hold speed with no rope.
