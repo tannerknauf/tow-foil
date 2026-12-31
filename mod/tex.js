@@ -48,7 +48,7 @@
     return { data: out, hOverS: rh / rs };                             // height in metres when the slope has an r.m.s. of 1
   }
 
-  /* ---- foam: sheets of bubbles that tear into lace. r = how soon it breaks up, g = billows, torn heaps with sharp folds between them, b = soft lumps, a = streaks ---- */
+  /* ---- foam: sheets of bubbles that tear into lace. r = how soon it breaks up, g = churned heaps, domes on domes with folds between them, b = soft lumps, a = streaks ---- */
   function cells(n, m, seed) {                                       // distance to the nearest two of m x m jittered points, on a tile
     const rand = seeded(seed), P = new Float32Array(m * m * 2); for (let i = 0; i < P.length; i++) P[i] = rand(); const out = new Float32Array(n * n);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
@@ -72,15 +72,30 @@
     }
     return out;
   }
+  function rough(n, m, seed) {                                       // smooth hills and hollows, about -0.6..0.6, with no trace of the squares they are made on
+    const rand = seeded(seed), X = new Float32Array(m * m), Y = new Float32Array(m * m), out = new Float32Array(n * n), f = t => t * t * t * (t * (t * 6 - 15) + 10); for (let i = 0; i < m * m; i++) { const a = rand() * TAU; X[i] = cos(a); Y[i] = sin(a); }
+    for (let y = 0; y < n; y++) { const v = y / n * m, iy = floor(v), b = v - iy, fb = f(b), r = iy * m, q = (iy + 1) % m * m; for (let x = 0; x < n; x++) { const u = x / n * m, i = floor(u), a = u - i, fa = f(a), j = (i + 1) % m, p0 = X[r + i] * a + Y[r + i] * b, p1 = X[r + j] * (a - 1) + Y[r + j] * b, p2 = X[q + i] * a + Y[q + i] * (b - 1), p3 = X[q + j] * (a - 1) + Y[q + j] * (b - 1), t = p0 + (p1 - p0) * fa; out[y * n + x] = t + (p2 + (p3 - p2) * fa - t) * fb; } }
+    return out;
+  }
+  function domes(n, m, seed, wx, wy, k) {                            // round heads crowding each other, pulled about by the churn wx, wy
+    const rand = seeded(seed), P = new Float32Array(m * m * 3), out = new Float32Array(n * n); for (let i = 0; i < P.length; i++) P[i] = rand();
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const o = y * n + x, u = (x + k * wx[o]) / n * m + m, v = (y + k * wy[o]) / n * m + m, ix = floor(u), iy = floor(v); let s = 0;
+      for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const q = ((iy + j) % m * m + (ix + i) % m) * 3, r = 0.62 + 0.36 * P[q + 2], dx = ix + i + P[q] - u, dy = iy + j + P[q + 1] - v, d = 1 - (dx * dx + dy * dy) / (r * r); if (d > 0) s = max(s, sqrt(d) * r); }
+      out[o] = s;
+    }
+    return out;
+  }
   function foam(n = 512) {
-    const out = new Uint8Array(n * n * 4), wx = smooth(n, 6, 5), wy = smooth(n, 6, 6), c1 = cells(n, 9, 11), c2 = cells(n, 21, 12), c3 = cells(n, 52, 13), s1 = smooth(n, 5, 21), s2 = smooth(n, 13, 22), s3 = smooth(n, 31, 23), s4 = smooth(n, 71, 24), h1 = smooth(n, 7, 31), h2 = smooth(n, 15, 32), h3 = smooth(n, 33, 33), h4 = smooth(n, 80, 34);
-    const at = (F, x, y) => F[((y % n + n) % n | 0) * n + ((x % n + n) % n | 0)];
-    const heap = (F, x, y) => sqrt(abs(2 * at(F, x, y) - 1));       // rounded on top, a sharp fold where one meets the next
+    const out = new Uint8Array(n * n * 4), wx = smooth(n, 6, 5), wy = smooth(n, 6, 6), c1 = cells(n, 9, 11), c2 = cells(n, 21, 12), c3 = cells(n, 52, 13), s1 = smooth(n, 5, 21), s2 = smooth(n, 13, 22), s3 = smooth(n, 31, 23), s4 = smooth(n, 71, 24);
+    const gx = rough(n, 6, 5), gy = rough(n, 6, 6), d1 = domes(n, 8, 41, gx, gy, 70), d2 = domes(n, 19, 42, gx, gy, 50), d3 = domes(n, 45, 43, gx, gy, 30), d4 = domes(n, 100, 44, gx, gy, 14), r1 = rough(n, 5, 21), r2 = rough(n, 11, 22), r3 = rough(n, 24, 23), r4 = rough(n, 53, 24), r5 = rough(n, 110, 25);
+    const at = (F, x, y) => F[((y % n + n) % n | 0) * n + ((x % n + n) % n | 0)], byte = v => 255 * max(0, min(1, v));
     for (let y = 0, o = 0; y < n; y++) for (let x = 0; x < n; x++) {
       const i = y * n + x, dx = (wx[i] - 0.5) * 62, dy = (wy[i] - 0.5) * 62, a = at(c1, x + dx, y + dy), b = at(c2, x + 0.6 * dx, y + 0.6 * dy), c = at(c3, x + 0.3 * dx, y);
       const web = 1 - min(1, 1.9 * a) * 0.52 - min(1, 1.7 * b) * 0.31 - min(1, 1.4 * c) * 0.17;           // 1 on the threads, 0 in the middle of the holes
       const lump = 0.45 * s1[i] + 0.28 * s2[i] + 0.17 * s3[i] + 0.10 * s4[i];
-      out[o++] = 255 * max(0, min(1, 0.78 * web + 0.44 * (lump - 0.28))); out[o++] = 255 * max(0, min(1, 0.36 * heap(h1, x + dx, y + dy) + 0.29 * heap(h2, x + 1.1 * dy, y + 1.1 * dx) + 0.21 * heap(h3, x + 0.7 * dx, y - 0.7 * dy) + 0.14 * heap(h4, x, y))); out[o++] = 255 * lump; out[o++] = 255 * (0.5 * s2[i] + 0.3 * s3[i] + 0.2 * s4[i]);
+      out[o++] = byte(0.78 * web + 0.44 * (lump - 0.28)); out[o++] = byte(0.58 + 1.119 * (0.38 * d1[i] + 0.29 * d2[i] + 0.20 * d3[i] + 0.13 * d4[i] - 0.665));
+      out[o++] = byte(0.462 + 0.871 * (0.45 * r1[i] + 0.28 * r2[i] + 0.17 * r3[i] + 0.10 * r4[i])); out[o++] = byte(0.471 + 1.08 * (0.46 * r2[i] + 0.29 * r3[i] + 0.17 * r4[i] + 0.08 * r5[i]));
     }
     return out;
   }
