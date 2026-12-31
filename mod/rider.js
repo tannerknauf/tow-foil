@@ -73,17 +73,17 @@
     W.q = 0.075 + 0.07 * fast + 0.055 * turn + 0.30 * duck + 0.09 * fear + 0.05 * bad + 0.27 * press + 0.10 * S.hit + 0.09 * S.tow + live * 0.4;
     if (A) W.q = lerp(-0.03, 0.17 + (spun ? 0.10 : 0.02) + 0.15 * tuck, up) + 0.05 * near;
     // weight goes over before the board does: lw is what he asks of it, ph is what it has done so far
-    W.hx = 0.055 + 0.8 * live + 0.30 * W.q - 0.12 * lw + 0.42 * side + 0.02 * bad * n1; W.hz = 0.055 + 0.13 * xw + 0.40 * fore + 0.03 * bad * n2 + 0.05 * press - 0.15 * S.tow * (0.4 + 0.6 * heave) + 0.03 * fast;
-    W.tx = -0.17 - 0.95 * max(0, W.q - 0.05) - 0.10 * lw + 0.45 * side - 0.25 * tuck - 0.06 * fear + 0.07 * bad * n3 + 0.4 * live; W.tz = 0.10 + 0.24 * xw + 0.55 * fore + 0.10 * fast + 0.12 * duck - 0.30 * S.tow * (0.4 + 0.6 * heave) + 0.08 * press + 0.06 * bad * n1 - 0.05 * near;
+    W.hx = 0.055 + 0.8 * live + 0.30 * W.q - 0.12 * lw + 0.42 * side + 0.02 * bad * n1; W.hz = 0.055 + 0.13 * xw + 0.40 * fore + 0.03 * bad * n2 + 0.05 * press - 0.15 * S.tow * (0.4 + 0.6 * heave) + 0.03 * fast - 0.05 * duck;
+    W.tx = -0.17 - 0.95 * max(0, W.q - 0.05) - 0.10 * lw + 0.45 * side - 0.25 * tuck - 0.06 * fear - 0.22 * duck + 0.07 * bad * n3 + 0.4 * live; W.tz = 0.10 + 0.24 * xw + 0.55 * fore + 0.10 * fast + 0.50 * duck - 0.30 * S.tow * (0.4 + 0.6 * heave) + 0.08 * press + 0.06 * bad * n1 - 0.05 * near;
     // turning starts at the eyes, then shoulders, then hips. Turning right (toes) closes the chest, left opens it down the line
     const lead = clamp(0.75 * lw + 0.10 * S.pv - 0.030 * S.al, -1.1, 1.1);
-    W.hy = -0.62 * lead * (1 - 0.5 * S.tow) - 0.10 * fear; W.hp = -0.10 - 0.10 * fast + 0.10 * duck - 0.10 * turn - 0.12 * S.hit + 0.10 * fear;
+    W.hy = -0.62 * lead * (1 - 0.5 * S.tow) - 0.10 * fear; W.hp = -0.10 - 0.10 * fast + 0.06 * duck - 0.10 * turn - 0.12 * S.hit + 0.10 * fear;
     W.yc = 0.72 - 0.42 * lead + 0.50 * S.tow + 0.14 * duck + 0.10 * fast + 0.08 * press; W.yh = 0.46 - 0.20 * lw + 0.24 * S.tow + 0.06 * duck + 0.08 * fast;
     if (spun) { W.yc = 0.72 - 0.45 * wind * m * num(A.k && A.k[1] < 0 ? 1 : -1, 1) * (1 - near); }
     // arms, seen from the chest: l the leading hand, r the trailing one. x across towards the nose side, y up, z out in front of the chest
     const low = 0.10 * W.q, toe = max(0, lw), heel = max(0, -lw);
     let lx = 0.20 + 0.04 * toe + 0.13 * heel, ly = -0.29 + low - 0.07 * toe + 0.07 * heel, lz = 0.22 + 0.10 * toe - 0.02 * heel, rx = -0.23 - 0.03 * toe + 0.10 * heel, ry = -0.33 + low + 0.15 * toe + 0.02 * heel, rz = 0.10 - 0.06 * toe + 0.16 * heel;
-    lx += 0.06 * fast + 0.06 * duck - 0.03 * fear; lz += 0.03 * duck; ly += 0.05 * duck + 0.06 * fear; rx -= 0.05 * duck; ry += 0.05 * fear + 0.03 * duck; rz += 0.06 * fear;
+    lx += 0.06 * fast + 0.06 * duck - 0.03 * fear; lz += 0.03 * duck; ly += 0.05 * duck + 0.06 * fear; rx -= 0.13 * duck; ry += 0.05 * fear + 0.03 * duck; rz += 0.06 * fear;
     lz += 0.18 * swing; ly += 0.30 * swing; rz += 0.22 * swing; ry += 0.26 * swing; rx += 0.05 * swing;                       // pumping: back as he sinks, up and through as he springs
     lx += bad * (0.10 + 0.07 * n1); ly += bad * (0.17 + 0.10 * n2); rx -= bad * (0.12 + 0.07 * n3); ry += bad * (0.20 - 0.10 * n2); ly += live; ry -= live * 0.8;
     if (A) {
