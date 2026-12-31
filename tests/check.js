@@ -47,4 +47,13 @@ try {                                                               // the judge
   const two = J.score(M('bottom tip top tip', 0.8), O(15, 1.15, 0.7, 0.6), 'clean', 1).score, good = J.score(M('bottom snap bottom tip roundhouse top snap', 0.65), O(35, 1.1, 0.62, 0.65), 'clean', 1).score, all = M('bottom snap tip roundhouse barrel backflip snap cutback', 0.95), most = J.score(all, O(50, 1.2, 0.9, 0.85), 'clean', 1).score, fell = J.score(all, O(50, 1.2, 0.9, 0.85), 'fell').score, sank = J.score(all, O(50, 1.2, 0.9, 0.85), 'sank').score;
   say(two < 4.5 && good > 5 && good < 7.5 && most > 9 && fell <= 3 && sank < 4, 'judging: two big turns ' + two + ', a good wave ' + good + ', nearly perfect ' + most + ', the same with a fall ' + fell, 'the scale has drifted');
 } catch (e) { say(false, 'the judges', e.stack.split('\n').slice(0, 3).join(' ')); }
+try {                                                               // leaving the wave: over the back is a clean finish whatever happens out there, a crash on the face is not
+  const P = require('../physics.js'), G = require('../gear.js'), A = require('../auto.js'), T = require('../mod/tricks.js'); P.setSpot('napali'); G.use(G.DEFAULT); let out = 0, n = 0, face = 0, m = 0, high = 0;
+  for (let i = 0; i < 16; i++) {
+    const g = P.newGame('medium', { wave: i / 16 }), d = A.create({ side: -1 }), c = {}, tr = T.create(), leave = i % 2 === 0; let f = null, left = false;
+    for (let j = 0; j < 240 * 120 && !f; j++) { const r = g.rider; if (g.mode === 'tow') d(g, c, 1 / 240); else { const a = r.fwd, b = r.lean, go = g.rideT > 9; P.pilot(r, P.F.CLEAR, leave && go ? -2.1 : -0.9); c.fwd = c.sy = !leave && go ? 0 : r.fwd; c.lean = c.sx = !leave && go ? -1 : r.lean * 1.4; if (go) left = true; r.fwd = a; r.lean = b; } P.stepGame(g, 1 / 240, c); if (j % 4 === 3) { tr.update(g, 1 / 60); for (const e of tr.events) if (e.type === 'end') f = e.final; tr.events.length = 0; } }
+    if (!f || !left) continue; if (leave) { n++; if (f.how === 'clean') out++; } else if (f.how === 'fell') { m++; if (f.marks <= 3) face++; high = Math.max(high, f.marks); }
+  }
+  say(n > 3 && out >= n - 1 && face === m, 'leaving the wave: ' + out + ' of ' + n + ' rides out over the back were clean, and no crash on the face scored more than ' + high, 'expected nearly all of them clean, and no crash above 3');
+} catch (e) { say(false, 'leaving the wave', e.stack.split('\n').slice(0, 3).join(' ')); }
 console.log(bad ? '\n' + bad + ' thing(s) broken. Do not approve this yet.' : '\nAll good.'); process.exit(bad ? 1 : 0);

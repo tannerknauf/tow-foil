@@ -13,7 +13,7 @@
     { id: 'first', ch: 'one', spot: 'napali', name: 'First wave', tell: 'Nobody else is out this morning. A good time to get your first real one.', goals: [
       { text: 'Ride one wave for 15 seconds', pay: 300, ok: f => f.time >= 15, now: f => floor(min(15, f.time)) + ' of 15 s' },
       { text: 'Do 3 turns on one wave', pay: 100, ok: f => f.turns >= 3, now: f => min(3, f.turns) + ' of 3' },
-      { text: 'Pull out clean on the shoulder', pay: 150, ok: f => f.clean } ] },
+      { text: 'Finish a wave clean', pay: 150, ok: f => f.clean } ] },
     { id: 'rail', ch: 'one', spot: 'napali', name: 'Rail to rail', tell: 'You can ride. Now make it flow, one turn into the next, all the way down the line.', goals: [
       { text: 'Link 4 moves in one line', pay: 400, ok: f => f.linked >= 4, now: f => min(4, f.linked) + ' of 4' },
       { text: 'Hold one turn for 2 seconds', pay: 150, ok: f => f.longest >= 2, now: f => f.longest.toFixed(1) + ' s' },
@@ -25,7 +25,7 @@
     { id: 'duel', ch: 'one', spot: 'napali', name: 'One on one', tell: 'Dane left a note on the boat: \u201cOne heat, just us. Loser buys breakfast.\u201d', heat: { ids: ['dane'], base: 1.7 }, goals: [
       { text: 'Beat Dane Holloway', pay: 700, ok: (f, r) => won(r, 1) },
       { text: 'Score 3.5 or better on one wave', pay: 200, ok: (f, r) => count(r, 3.5) > 0 },
-      { text: 'Pull out clean on two waves', pay: 200, ok: (f, r) => r.clean > 1, now: (f, r) => min(2, r.clean) + ' of 2' } ] },
+      { text: 'Finish two waves clean', pay: 200, ok: (f, r) => r.clean > 1, now: (f, r) => min(2, r.clean) + ' of 2' } ] },
     { id: 'air', ch: 'two', spot: 'peahi', name: 'Leave the water', tell: 'Word of that breakfast got around. Pe\u02bbahi will have you, if you can show them some air.', goals: [
       { text: 'Land any air', pay: 700, ok: f => f.air > 0 },
       { text: 'Stay up for 1.2 seconds', pay: 250, ok: f => f.air >= 1.2, now: f => f.air.toFixed(1) + ' s' },

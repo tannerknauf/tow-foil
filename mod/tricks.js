@@ -33,11 +33,11 @@
   };
   const IDS = Object.keys(TRICKS), AIRS = ['air', 'spin', 'backflip'], TURNS = ['bottom', 'top', 'snap', 'cutback', 'roundhouse', 'tip'];
   const LINK = 2.8, TOP = 8, STALE = [1, 0.8, 0.65, 0.5, 0.4];       // seconds to start the next move; highest multiplier; the same move again is worth less
-  const SAFE = [P.CLEAN, 'Rode it all the way', 'Ran out of speed', 'Ran out of water at the beach'];      // endings that are not a fall
+  const SAFE = [P.CLEAN, P.MADE, 'Rode it all the way', 'Ran out of speed', 'Ran out of water at the beach'];      // endings that are not a fall
   const STREAK = { need: 1500, step: 0.1, top: 5 };                  // waves in a row worth this many points: +10% each, up to +50%
 
   function create() {
-    let turn = null, air = null, tube = null, last = null, w = 0, psi = null, quiet = 0, cut = -9, wasRide = false, moves = [], lineNo = 0, sums = { v: 0, lean: 0, leanT: 0, busy: 0, idle: 9, size: 1 };
+    let turn = null, air = null, tube = null, last = null, w = 0, psi = null, quiet = 0, cut = -9, wasRide = false, dip = 0, moves = [], lineNo = 0, sums = { v: 0, lean: 0, leanT: 0, busy: 0, idle: 9, size: 1 };
     const s = {
       link: LINK,       on: false, t: 0, ride: 0, line: null, live: null, events: [], done: {}, count: 0, best: null, bestLine: 0, topMult: 1, longest: 0, air: 0, high: 0, tube: 0, streak: 0, final: null,
       facts: () => ({ time: s.time, turns: s.turns || 0, linked: s.linked, longest: s.longest, mult: s.topMult, bestLine: s.bestLine, pts: s.ride, air: s.air, tube: s.tube, done: s.done }), judged,      // the ride so far, for the goals
@@ -118,10 +118,11 @@
       sums.v += min(1.5, r.V / (8.2 * W.SPEED)) * dt; sums.size = max(sums.size * (s.t > 3 ? 1 : 0), p.H / (W.H0 + W.H1)); if (turn && turn.t > 0.2) { sums.lean += P.clamp((abs(sin(r.ph)) - 0.2) / 0.55, 0, 1) * dt; sums.leanT += dt; }
       sums.idle = s.live ? 0 : sums.idle + dt; if (sums.idle < 0.7) sums.busy += dt;
       // the line stays open while something is going on
-      if (s.line) { if (!s.live && !r.air) { s.line.t -= dt; if (s.line.t <= 0) bank(true); } }
+      dip = r.wet > 0.3 && r.V > 1.5 ? min(2, dip + dt) : max(0, dip - dt);      // touching down does not end a line: he has two seconds to pop back up and carry on
+      if (s.line) { if (!s.live && !r.air && !(r.wet > 0.3 && dip < 2)) { s.line.t -= dt; if (s.line.t <= 0) bank(true); } }
       return s;
     }
-    function ending(g) { const how = g.why === P.CLEAN ? 'clean' : SAFE.includes(g.why) ? 'sank' : 'fell', j = judged(how, 1 - (g.shaky || 0)); return { marks: j.score, how, judge: j }; }
+    function ending(g) { const how = P.made(g.why) ? 'clean' : SAFE.includes(g.why) ? 'sank' : 'fell', j = judged(how, 1 - (g.shaky || 0)); return { marks: j.score, how, judge: j }; }
     function finish(g) {
       const safe = SAFE.includes(g.why); if (safe) endTurn(); s.live = null; turn = air = tube = null; bank(safe);
       const plus = min(STREAK.top, s.streak) * STREAK.step, pts = round(s.ride * (1 + plus) / 10) * 10, kept = s.streak; s.streak = pts >= STREAK.need ? s.streak + 1 : 0;

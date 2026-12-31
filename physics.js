@@ -240,9 +240,9 @@
       if (r.wbT > 1.5 || r.wb * r.shaky > 0.6 && abs(r.ph) > 1.25) r.down = 'Speed wobble';
       else if (abs(r.ph) > 1.25) r.down = 'Tipped over sideways';
       else if (r.th > 0.6) r.down = 'Nose went too high';
-      else if (pen > 0.02 && nose < -F.NOSE * r.forgive) r.down = 'Nose-dived';
-      else if (pen > 0 && r.clrv < -F.SLAP * r.forgive) r.down = 'Came down too hard';
-      else if (pen > 0.05 && abs(r.ph) > 0.92 * min(r.forgive, 1.2)) r.down = 'Caught an edge';
+      else if (pen > 0.02 && nose < -F.NOSE * r.forgive * (ext && ext.ride ? 1.3 : 1)) r.down = 'Nose-dived';
+      else if (pen > 0 && r.clrv < -F.SLAP * r.forgive * (ext && ext.ride ? 1.5 : 1)) r.down = 'Came down too hard';
+      else if (pen > 0.05 && abs(r.ph) > 0.92 * min(r.forgive, 1.2) * (ext && ext.ride ? 1.15 : 1)) r.down = 'Caught an edge';
     }
   }
 
@@ -477,14 +477,16 @@
   const PUMP = 0.45;
   function effort(g, dt, inp) {
     const r = g.rider; g.wind = min(1, g.wind + 0.06 / sqrt(F.BREATH) * dt);
-    if (inp.pump && g.pumpT < 0 && r.wet < 0.5) { g.pumpT = 0; g.pumpK = 0.12 + 0.88 * g.wind; g.wind = max(0, g.wind - 0.17 * F.BREATH); }
+    if (inp.pump && g.pumpT < 0 && (r.wet < 0.5 || r.V > 0.45 * F.VS)) { g.popping = r.wet >= 0.5;      // from the surface a pump is a shove that gets the board moving and pops it back up
+      g.pumpT = 0; g.pumpK = 0.12 + 0.88 * g.wind; g.wind = max(0, g.wind - 0.17 * F.BREATH); }
     let f = g.lv.glide * clamp(1.3 - push(r), 0, 1) * clamp((10 * W.SPEED - r.V) / 2, 0, 1) * (1 - r.wet), up = 0;
     if (g.pumpT >= 0) {
       const u = (g.pumpT += dt) / PUMP;
       if (u >= 1) g.pumpT = u > 1.35 ? -1 : g.pumpT;
+      else if (g.popping) { f += 760 * F.PUMPF * max(0.5, g.pumpK) * sin(Math.PI * u); up = 420 * sin(Math.PI * u); }
       else { f += 230 * F.PUMPF * g.pumpK * sin(Math.PI * u); up = -260 * g.pumpK * sin(2 * Math.PI * u); }
     }
-    return { x: f * sin(r.psi), y: up, z: f * cos(r.psi) };
+    return { x: f * sin(r.psi), y: up, z: f * cos(r.psi), ride: true };
   }
 
   /* ---------- in the barrel ----------
@@ -629,7 +631,7 @@
   function trigger(k, u, st, dt) { k.steer = st; if (k.free2 === 1 && u < 0 && k.V > 5 && (k.press < 0.35 || k.press < 1.1 && k.left && k.left.steep > 0.07)) return; k.thr = clamp(k.thr + clamp((u > 0 ? 0.95 * u : u < 0 ? -0.35 : 0) - k.thr, -2.6 * dt, 1.7 * dt), -0.35, 1); }
   // Back on the rope: he is in the water behind the sled, handle in hand, and the slack pays out as the ski moves off.
   function drop(g) {
-    g.out = g.shaky = 0; g.free = false; const k = g.ski; g.mode = 'tow'; g.on = true; g.dropping = g.canDrop = g.up = g.wasRide = g.inTube = g.let = false; g.phase = null; g.swim = null; g.boat = g.boat || null;
+    g.out = g.shaky = g.softT = 0; g.free = g.past = g.going = g.soft = false; g.slip = ''; const k = g.ski; g.mode = 'tow'; g.on = true; g.dropping = g.canDrop = g.up = g.wasRide = g.inTube = g.let = false; g.phase = null; g.swim = null; g.boat = g.boat || null;
     g.rider = newRider(k.x - 4.6 * sin(k.psi), k.z - 4.6 * cos(k.psi), k.psi, g.t); g.rider.vx = k.vx; g.rider.vz = k.vz; k.thr = 0;
     Object.assign(g, { hold: 1, pull: 0, stress: null, blend: 0, over: 0, rideT: 0, why: null, still: 0, keep: 0, from: null, carry: 0, foamed: undefined, tube: 0, tubeNow: 0, tubeBest: 0, tubeDeep: 0, madeIt: null, landed: null, jumps: 0, pumpT: -1, wind: 1, runs: (g.runs || 1) + 1, slack: 3, lined: false, t0: 0, t1: 0 });
     setLevel(g, g.level); g.rope = rope(k, g.rider);
@@ -717,7 +719,7 @@
         g.offSide = side;
       }
     } else {
-      if (r.air || r.fall || r.land) { g.rideT += dt; flight(g, dt, inp); if (r.down) down(g); return; }
+      if (r.air || r.fall || r.land) { g.rideT += dt; flight(g, dt, inp); leave(g, dt); if (r.down) { excuse(g); down(g); } return; }
       // you. The towed rider's balance fades out over the first moment so the hand-over is not a cliff
       g.blend = max(0, g.blend - dt / 1.3); g.rideT += dt;
       pilot(r, F.CLEAR, r.psi);
@@ -727,7 +729,7 @@
       g.still = r.V < 0.95 * F.VS && r.wet > 0.5 ? g.still + dt : 0;
       if (r.wet < 0.1) g.carry += (push(r) - g.carry) * min(1, dt / 0.4);
       if (r.foam > 0.2 && r.wet < 0.5) g.foamed = g.rideT;
-      if (g.still > 0.8) r.down = g.rideT > 40 && parts(r.x, r.z, g.t).zp > 225 * W.k ? 'Rode it all the way' : g.foamed > g.rideT - 6 ? 'Caught by the whitewater' : !g.let && g.rideT < 8 ? 'Let go with no wave' : g.carry < 0.8 ? 'Ran out of speed' : 'Touched down and stuck';
+      if (g.still > 1.9) r.down = g.rideT > 40 && parts(r.x, r.z, g.t).zp > 225 * W.k ? 'Rode it all the way' : g.foamed > g.rideT - 6 ? 'Caught by the whitewater' : !g.let && g.rideT < 8 ? 'Let go with no wave' : g.carry < 0.8 ? 'Ran out of speed' : 'Touched down and stuck';
     }
     stepRider(r, dt, g.t, g.mode === 'ride' ? effort(g, dt, inp) : er);
     if (g.mode === 'ride' && !r.down && r.skid > lv.skid) { r.skid = 0; r.down = 'Turned too hard at speed'; }
@@ -736,18 +738,25 @@
     if (g.mode === 'ride' && !r.down) barrel(g, dt); r.tube = g.inTube ? 0.4 + 0.6 * g.tubeDeep : 0;
     if (g.mode === 'ride' && !r.down && g.rideT > 0.25 && r.dep < 0.02) breach(g, inp);
     if (!r.down && r.z > W.ZS - 60 && r.y - F.MAST < ground(r.x, r.z)) r.down = 'Ran out of water at the beach';
-    if (r.down) down(g);
+    if (r.down) { if (g.mode === 'ride') excuse(g); down(g); }
   }
-  // Finishing a wave the right way: out on the open shoulder, or over the back, where the wave has let go of him, and then
-  // straight and level on the foil until it is plainly over. g.out fills from 0 to 1; g.shaky is how untidy that was, 0 to 1.
-  const OUT = 1.3, CLEAN = 'Pulled out clean';
+  // Finishing a wave. Once he is over the back, or on his way over it, the wave is made: a breach, a touchdown or a fall out there costs him nothing.
+  // Out on the soft shoulder in front of the wave he could still turn back, so there he levels off and holds it to show that he is done.
+  // g.out fills from 0 to 1. g.past: he is over the back.
+  const OUT = 1.2, HOLD = 1.7, CLEAN = 'Pulled out clean', MADE = 'Kicked out', made = why => why === CLEAN || why === MADE;
+  const NOPASS = ['Ran out of water at the beach', 'Hit the boat', 'Caught by the whitewater', 'Landed in the whitewater', 'The lip landed on you', 'Clipped by the lip', 'The barrel shut on you'];
   function leave(g, dt) {
     const r = g.rider, p = parts(r.x, r.z, g.t), K = W.k, a = r.psi, w = g.psiWas === undefined ? 0 : atan2(sin(a - g.psiWas), cos(a - g.psiWas)) / dt; g.psiWas = a; g.yaw = (g.yaw || 0) + (w - (g.yaw || 0)) * min(1, dt / 0.12);
-    g.free = g.rideT > 7 && !r.air && !r.land && r.foam < 0.05 && r.wet < 0.3 && (p.s < -1 || p.d > 7 * K && push(r) < (g.free ? 0.8 : 0.65));
-    const still = g.free && abs(r.ph) < 0.24 && abs(g.yaw) < 0.30;
+    const up = r.vz - W.C, dry = r.foam < 0.1, busy = r.air || r.land || r.fall;      // up: how fast he moves towards the beach against the wave. Below 0 he is climbing to the back of it
+    g.past = g.rideT > 3 && dry && p.s < -0.6;
+    g.going = g.rideT > 3 && dry && p.d > 2 * K && up < -1 && p.s + up * 0.55 < -0.6;      // still on the face, but about to be over the top
+    g.soft = g.rideT > 7 && dry && !busy && p.d > 7 * K && push(r) < (g.soft ? 0.48 : 0.38); g.softT = g.soft ? (g.softT || 0) + dt : 0;
+    g.free = g.past || g.soft; const still = g.past || g.soft && abs(r.ph) < 0.24 && abs(g.yaw) < 0.30;
     if (!still) { g.out = max(0, (g.out || 0) - dt / 0.5); if (!g.out) g.shaky = 0; return; }
-    g.out = (g.out || 0) + dt / OUT; g.shaky = (g.shaky || 0) + dt / OUT * clamp(abs(r.ph) / 0.24 * 0.5 + abs(r.clrv) / 0.7 * 0.5, 0, 1); if (g.out >= 1) { g.out = 1; r.down = CLEAN; }
+    g.out = min(1, (g.out || 0) + dt / (g.past ? OUT : HOLD)); if (!g.past) g.shaky = (g.shaky || 0) + dt / HOLD * clamp(abs(r.ph) / 0.24 * 0.5 + abs(r.clrv) / 0.7 * 0.5, 0, 1); if (g.out >= 1 && !busy && !r.down) r.down = CLEAN;
   }
+  // He has come off. Was he already done with the wave?
+  function excuse(g) { const r = g.rider; if (!made(r.down) && !NOPASS.includes(r.down) && (g.past || g.going || g.softT > 0.35)) { g.slip = r.down; r.down = MADE; g.out = 1; g.shaky = 0; } }
   function down(g) { const r = g.rider; g.mode = 'down'; g.why = r.down; g.wasRide = !g.on; if (g.on) g.over = 0; g.on = false; g.downT = g.t; }
 
   /* ---------- out of the water ----------
@@ -852,6 +861,6 @@
     return r.w * (1 - max(0, r.dep || 0) / W.D) * CL / (V * (F.CD0 + F.K * CL * CL + 1.2 / RHO * F.AIR / F.S));
   }
 
-  const API = { CLEAN, LEVELS, setLevel, BASE, setGear, G, RHO, MPH, W, F, S, ROPE, BAND, SPOTS, setSpot(id) { setSpot(id); setGear(kitNow); }, prof, lull, reach, thick, lip, foamOf, OFF, HOL, FAST, PH, NW, HEAD, parts, height, foam, water, newRider, stepRider, newSki, stepSki, stunt, seen, axes, TRICK, setSki, surf, plow, whiteAt, startRescue, pinned, outBack, GRAB, safeSpot, danger, shoreZ, ground, floor: floor2, SKI: S, SKI0, rope, newGame, stepGame, pilot, trim, hold, push, clamp, mix, step, SIZE, waveId, JUMP };
+  const API = { CLEAN, MADE, made, LEVELS, setLevel, BASE, setGear, G, RHO, MPH, W, F, S, ROPE, BAND, SPOTS, setSpot(id) { setSpot(id); setGear(kitNow); }, prof, lull, reach, thick, lip, foamOf, OFF, HOL, FAST, PH, NW, HEAD, parts, height, foam, water, newRider, stepRider, newSki, stepSki, stunt, seen, axes, TRICK, setSki, surf, plow, whiteAt, startRescue, pinned, outBack, GRAB, safeSpot, danger, shoreZ, ground, floor: floor2, SKI: S, SKI0, rope, newGame, stepGame, pilot, trim, hold, push, clamp, mix, step, SIZE, waveId, JUMP };
   if (typeof module !== 'undefined') module.exports = API; else root.Phys = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -349,7 +349,7 @@
     if (run && run.id !== 'daily' && first && !whole) got.push(`${career.goals(run.id).filter(Boolean).length} of 3 goals done`);
     let c = over ? heatCard(got) : { got, home: homeWord(), lesson: !!lesson, head: first && !whole ? 'Goal reached' : '' }; const J = f && f.judge, why = !J ? '' : f.how === 'fell' && J.clean - f.marks >= 0.8 ? `Pulled out clean, that was a ${J.clean.toFixed(1)}. A fall never scores more than ${F.judge.FALL}.` : f.how === 'sank' && J.clean - f.marks >= 0.8 ? `You sank before it was finished. Pulled out clean, that was a ${J.clean.toFixed(1)}.` : f.how === 'clean' && f.marks < 8 ? F.judge.HINT[J.low] : '';
     if (run && run.heat && !over) { c.tip = (why ? why + ' ' : '') + R.story(run.heat); c.keep = c.heat = true; } else if (why && !lesson && !over && !whole) c.tip = why;
-    else if (run && !over && !whole && run.id !== 'daily' && [P.CLEAN, 'Rode it all the way', 'Ran out of water at the beach'].includes(g.why)) { const left = run.m.goals.filter((q, i) => !career.goals(run.id)[i]); if (left.length) c.tip = `Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}.`; }
+    else if (run && !over && !whole && run.id !== 'daily' && [P.CLEAN, P.MADE, 'Rode it all the way', 'Ran out of water at the beach'].includes(g.why)) { const left = run.m.goals.filter((q, i) => !career.goals(run.id)[i]); if (left.length) c.tip = `Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}.`; }
     if (whole) {
       const id = run.id; after = 'home'; c.last = true; if (id === 'daily') { const d = career.daily(); return { ...c, head: 'Challenge done', tip: d.streak > 1 ? `That is ${d.streak} days in a row. A new one tomorrow, and it pays more.` : 'A new one tomorrow. Do it two days in a row and it pays more.', only: 'Back to the lobby' }; }
       if (id !== 'heat') { const C = F.campaign, n = C.MISSIONS[C.MISSIONS.findIndex(m => m.id === id) + 1], ch = n.ch !== run.m.ch && C.CHAPTERS.find(q => q.id === n.ch).name; got.push((ch ? ch + ' is open' : 'Next mission open') + (C.BOOK[id] ? ', and new tricks in the trick book' : '')); } c = { ...c, head: 'Mission complete', tip: F.campaign.AFTER[id], ...(id === 'heat' && (glory = { title: 'You did it', line: 'From a borrowed boat to the cliff at Nazar\u00e9. Dane is saving you a seat at breakfast.', button: 'Back to the lobby' }), {}), only: id === 'heat' ? 'Finish' : 'Next mission' };
@@ -375,7 +375,7 @@
       if (g.mode === 'ride') { audio.event('release'); }
       if (g.mode === 'down' && g.why === P.CLEAN) { tumble = null; tumT = 0; g.held = false; audio.event('goal'); }
       else if (g.mode === 'down') {
-        tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.start(g.rider, g.why); tumT = 0; pinnedBy = -1; g.held = false; audio.event('splash');
+        tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.start(g.rider, g.slip || g.why); tumT = 0; if (P.made(g.why)) audio.event('goal'); pinnedBy = -1; g.held = false; audio.event('splash');
         kick = Math.min(0.3, 0.02 * g.rider.V); kickT = 0;
       }
       if (g.mode === 'tow') { cam.glide(); tumble = null; lift = null; screens.cue(''); wake.reset(); sledPsi = null; coach.reset(); wasUp = false; ui.classList.remove('go'); }

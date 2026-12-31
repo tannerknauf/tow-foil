@@ -20,7 +20,7 @@ The people who own this game do not code. Do the technical work for them and exp
 - All three goals of a mission have to be done before the next mission opens.
 - Heats run on a clock (2:30, or 3:00 at Nazaré): as many waves as he can fit in, and the best two count, out of 20, like the WSL. A wave he let go on before the hooter still counts. The table of wave scores is always at the top left.
 - After a fall he can pick the foiler up himself or press N for the next wave. Never in a heat or anything on a clock: there it would be unfair.
-- Waves are judged like the WSL, and strictly: a 9 has to be nearly perfect. A fall never scores more than 3. To score 4 or more he has to pull out on the shoulder and straighten up.
+- Waves are judged like the WSL, and strictly: a 9 has to be nearly perfect. A fall never scores more than 3. That is only for a fall on the face. Once he is over the back, or clearly on his way over it, the wave is finished clean: a breach, a touchdown or a fall out there costs nothing. On the soft shoulder in front of the wave he holds it straight to finish. Touching down on the face is not a fall either: he loses speed and can pump back up, and his line carries on.
 - The campaign and the tour earn shells, and shells buy gear. In Free Play everything is unlocked.
 - No step offs: he gets into waves on the rope.
 - Real physics and real-looking water. Don't add things nobody asked for.

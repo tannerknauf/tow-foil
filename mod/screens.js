@@ -36,6 +36,7 @@
     'Caught by the whitewater': [0, '', 'Turn along the wave sooner, away from the white part.'],
     'Ran out of water at the beach': ['Rode it to the beach', '', 'All the way to the sand. Turn off the wave earlier to stay in deep water.'],
     'Pulled out clean': [0, '', 'That is how to finish a wave. Do more on the next one before you go.'],
+    'Kicked out': [0, '', 'Over the back and done. What happens out there does not count against you.'],
     'Rode it all the way': [0, '', 'That was the whole wave. Try a faster wing from the locker, or go again.'],
     'Ran out of speed': [0, 'Keep the rope tight.', 'Stay on the steep face. If the wave line drops below its mark, pump with Space and turn back to the wave.'],
   };
