@@ -105,14 +105,17 @@
     const f = max(0, p.s) / L, top = p.H * (1 - 0.93 * f * f) + lull(x, z, t), roof = top - thick(p) * (1 - 0.8 * f);
     return { roof, top, tip, s: p.s, H: p.H, q: p.q, c: p.c, deep: clamp((p.q - 0.5) / max(0.3, p.q2 - 0.5), 0, 1) };
   }
+  // How much of the wall here is the hollow part: 0 on an open face .. 1 under the lip and just ahead of it.
+  const hollow = p => p.e * p.br * (1 - p.c) * step(0.2, 0.4, p.hol) * step(8 * W.k, 0, p.d) * step(-0.25 * p.H, 0, p.s) * step(1.7 * p.w, 1.1 * p.w, p.s);
   // Surface height, slopes and the water's own motion (shallow-water orbital flow).
+  // On a wall this steep that flow is far too fast: the water has spent its speed on climbing. There it rises gently low down and quicker near the top, so a high line runs away from the foam and a low one drops back into it.
   function water(x, z, t) {
     const e = 0.05, h = height(x, z, t);
     const hx = (height(x + e, z, t) - height(x - e, z, t)) / (2 * e);
     const hz = (height(x, z + e, t) - height(x, z - e, t)) / (2 * e);
     const ht = (height(x, z, t + 0.01) - height(x, z, t - 0.01)) / 0.02;
     const u = W.C * h / (W.D + h);                                 // pushes along with the wave
-    return { h, hx, hz, ht, u, w: ht + u * hz };                   // w: water rising
+    const p = parts(x, z, t), hol = hollow(p), w = ht + u * hz, up = hol && (0.3 + 3.2 * clamp(prof(p, p.s) / p.H, 0, 1)) * W.SPEED; return { h, hx, hz, ht, u, hol, w: hol ? mix(w, clamp(w, 0.4 * up, up), hol) : w };                   // w: water rising
   }
 
   /* ---------- rider + board + foil ---------- */
@@ -161,7 +164,7 @@
     r.clr = r.y - wa.h;
     r.clrv = r.vy - (wa.ht + wa.hx * r.vx + wa.hz * r.vz);
     r.foam = foam(r.x, r.z, t);
-    r.w = wa.w;
+    r.w = wa.w; r.hol = wa.hol;
 
     // flow past the foil, including the water's own motion: this is what drives you on a wave
     const dk = clamp(1 - max(0, r.dep || 0) / W.D, 0, 1);
@@ -210,7 +213,7 @@
     // smooth random knocks: small in clean water, violent in whitewater
     r.n1 += (-r.n1 * 2.2 * dt) + (Math.random() - 0.5) * sqrt(dt) * 7.2;
     r.n2 += (-r.n2 * 2.2 * dt) + (Math.random() - 0.5) * sqrt(dt) * 7.2;
-    const q = parts(r.x, r.z, t), rough = r.calm * (0.6 + 7 * r.foam) + r.wob + r.calm * (q.s > -4 && q.s < 1.4 * q.H + 3 ? 15 * q.c : 0) + r.calm * 2.6 * (r.tube || 0);          // the air and spray in a barrel shake him about
+    const q = parts(r.x, r.z, t), rough = r.calm * (0.6 + 7 * r.foam) + r.wob + r.calm * (q.s > -4 && q.s < 1.4 * q.H + 3 ? 15 * q.c : 0) + r.calm * 1.2 * (r.tube || 0);          // the air and spray in a barrel shake him about
 
     // Too fast for this foil: it starts to hunt from side to side, and the faster he goes the wilder it gets. Slowing down settles it.
     r.wb += (clamp((r.V / F.VWOB - 1) / 0.20, 0, 1.7) * (1 - r.wet) * (r.dep > 0.03 ? 1 : 0) - r.wb) * min(1, dt / 0.35); r.wph += dt * (8.6 + 1.5 * r.wb);
@@ -446,9 +449,9 @@
   // hp, hd: balance done for you (height, climb); turn: back pressure added in turns; calm: size of the random knocks;
   // forgive: how bad a touchdown may be; damp: steadier side to side; glide: push when the wave lets go of you (N).
   const LEVELS = {
-    easy: { stress: 0.55, hp: 0.6, hd: 0.6, turn: 1, calm: 0.3, forgive: 2, damp: 0.5, glide: 70, wob: 0.55, bank: 0.9, land: 1.5, any: true, spot: 0.92, skid: 3, level: 0.5 },
-    medium: { stress: 0.78, hp: 0.32, hd: 0.46, turn: 0.95, calm: 0.65, forgive: 1.35, damp: 0.25, glide: 30, wob: 0.8, bank: 0.95, land: 1.2, spot: 0.45, skid: 1.1, level: 0 },
-    hard: { stress: 1, hp: 0.05, hd: 0.2, turn: 0.95, calm: 1, forgive: 1, damp: 0, glide: 0, wob: 1, bank: 0.95, land: 0.72, spot: 0, skid: 0.75, level: 0 },
+    easy: { stress: 0.55, hp: 0.6, hd: 0.6, turn: 1, calm: 0.3, forgive: 2, damp: 0.5, glide: 70, wob: 0.55, bank: 0.9, land: 1.5, any: true, spot: 0.92, skid: 3, level: 0.5, brace: 1 },
+    medium: { stress: 0.78, hp: 0.32, hd: 0.46, turn: 0.95, calm: 0.65, forgive: 1.35, damp: 0.25, glide: 30, wob: 0.8, bank: 0.95, land: 1.2, spot: 0.45, skid: 1.1, level: 0, brace: 0.85 },
+    hard: { stress: 1, hp: 0.05, hd: 0.2, turn: 0.95, calm: 1, forgive: 1, damp: 0, glide: 0, wob: 1, bank: 0.95, land: 0.72, spot: 0, skid: 0.75, level: 0, brace: 0.6 },
   };
   function setLevel(g, name) { g.level = LEVELS[name] ? name : name === 1 ? 'medium' : 'hard'; g.lv = LEVELS[g.level]; }
   // Keep a body out of the support boat. Returns how hard it hit.
@@ -473,6 +476,11 @@
     return g;
   }
 
+  // The pocket carries him along at about the pace the wave breaks. A high line is quicker and runs ahead of the foam, a low one is slower and drops him back into it. (m/s2)
+  function pocket(r, t) {
+    const p = parts(r.x, r.z, t), V = ((W.both || r.x < OFF[p.id]) ? W.PEEL : W.PEEL2) * FAST[p.id];
+    return clamp(0.9 * (hypot(W.C, V) * (0.90 + 0.5 * clamp(prof(p, p.s) / p.H, 0, 0.6)) - r.V), -2.5, 3.2) * step(1.05 * p.w, 0.8 * p.w, p.s);
+  }
   // Pumping: push down and spring up for a burst of speed. Each one costs breath, which comes back slowly.
   const PUMP = 0.45;
   function effort(g, dt, inp) {
@@ -486,6 +494,8 @@
       else if (g.popping) { f += 760 * F.PUMPF * max(0.5, g.pumpK) * sin(Math.PI * u); up = 420 * sin(Math.PI * u); }
       else { f += 230 * F.PUMPF * g.pumpK * sin(Math.PI * u); up = -260 * g.pumpK * sin(2 * Math.PI * u); }
     }
+    if (r.hol > 0.01) f += r.hol * g.lv.brace * F.M * pocket(r, g.t);
+    if (r.hol > 0.01) up += r.hol * g.lv.brace * F.M * clamp(44 * (F.CLEAR - r.clr) - 12 * r.clrv, -34, 20);      // low and wide in the barrel, he rides the bumps of the wall with his legs. Where he goes on it is still up to him
     return { x: f * sin(r.psi), y: up, z: f * cos(r.psi), ride: true };
   }
 
