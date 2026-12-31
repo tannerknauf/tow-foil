@@ -31,9 +31,9 @@
   // The jet skis. Each tows its own rescue sled. phys goes to physics.js; the rest is the look.
   PARTS.ski = [
     { id: 'tow', name: 'Tow 3-seat', good: 'Smoothest tow by far: he can hold on for ages.', bad: 'Average speed, turns and whitewater.', phys: {}, sled: { len: 2.0, half: 0.50 } },
-    { id: 'sport', name: 'Sport 2-seat', good: 'Quick off the line and turns tight.', bad: 'Jerks the rope, rolls easily, tiny sled.', phys: { M: 335, THRUST: 8900, TURN: 1.28, TAIL: 1.3, PLOW: 0.7, JERK: 1.6, REST: 0.9, REACH: 2.9, FLIP: 5.5, POP: 1.1 }, sled: { len: 1.75, half: 0.45 } },
-    { id: 'rescue', name: 'Rescue XL', good: 'Beats whitewater. Easiest pick-ups.', bad: 'Slowest, turns wide, throws a bumpy wake.', phys: { M: 520, THRUST: 8200, TURN: 0.78, TAIL: 1.56, PLOW: 2.1, DRAG: 1.32, JERK: 1.2, REST: 0.8, WAKE: 0.6, REACH: 4.8, FLIP: 3.9, POP: 0.3 }, sled: { len: 2.3, half: 0.57 } },
-    { id: 'stand', name: 'Stand-up', good: 'Stupidly fast, and made for flips.', bad: 'Yanks the rope, small sled, poor in whitewater.', phys: { M: 290, THRUST: 11500, DRAG: 0.38, CARVE: 21, TURN: 1.34, TAIL: 1.15, PLOW: 0.55, JERK: 1.5, REST: 0.95, REACH: 2.7, FLIP: 7.6, POP: 2.4, TIE: 0.40, MID: 0.6 }, sled: { len: 1.6, half: 0.42 } },
+    { id: 'sport', name: 'Sport 2-seat', good: 'Quick off the line and turns tight.', bad: 'Jerks the rope, rolls easily, tiny sled.', phys: { M: 335, THRUST: 8900, TURN: 1.28, TAIL: 1.3, PLOW: 0.7, JERK: 1.6, REST: 0.9, REACH: 2.9, FLIP: 3.0, SPIN: 3.4, POP: 0.4, SHIFT: 3.0, HOP: 1.46 }, sled: { len: 1.75, half: 0.45 } },
+    { id: 'rescue', name: 'Rescue XL', good: 'Beats whitewater. Easiest pick-ups.', bad: 'Slowest, turns wide, throws a bumpy wake.', phys: { M: 520, THRUST: 8200, TURN: 0.78, TAIL: 1.56, PLOW: 2.1, DRAG: 1.32, JERK: 1.2, REST: 0.8, WAKE: 0.6, REACH: 4.8, FLIP: 2.0, SPIN: 2.2, POP: 0.1, SHIFT: 1.6, HOP: 1.27 }, sled: { len: 2.3, half: 0.57 } },
+    { id: 'stand', name: 'Stand-up', good: 'Stupidly fast, and made for flips.', bad: 'Yanks the rope, small sled, poor in whitewater.', phys: { M: 290, THRUST: 11500, DRAG: 0.38, CARVE: 21, TURN: 1.34, TAIL: 1.15, PLOW: 0.55, JERK: 1.5, REST: 0.95, REACH: 2.7, FLIP: 3.8, SPIN: 4.2, POP: 0.7, SHIFT: 4.6, HOP: 1.5, TIE: 0.40, MID: 0.6 }, sled: { len: 1.6, half: 0.42 } },
   ];
   const COLOURS = [
     { id: 'sun', name: 'Sunflower', a: [1, 0.81, 0.2], b: [1, 0.35, 0.24] }, { id: 'coral', name: 'Coral', a: [1, 0.35, 0.24], b: [1, 0.96, 0.9] },
