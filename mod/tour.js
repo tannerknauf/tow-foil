@@ -2,10 +2,10 @@
 (function (root) {
   const nd = typeof module !== 'undefined', R = nd ? require('./rivals.js') : root.Foil.rivals;
   const { floor, min, max } = Math;
-  // aim: the heat total, out of 20, that usually wins there. base: what a decent wave from the others is worth. pay: prize money against the first tour's
+  // base: what a decent wave from the others is worth. pay: prize money against the first tour's
   const TIERS = [
-    { id: 'rookie', name: 'Rookie Tour', base: 1.4, pay: 1, aim: 5 }, { id: 'amateur', name: 'Amateur Tour', base: 2.8, pay: 1.5, aim: 8 },
-    { id: 'pro', name: 'Pro Tour', base: 4.2, pay: 2, aim: 10 }, { id: 'world', name: 'World Championship', base: 5.6, pay: 3, aim: 13 },
+    { id: 'rookie', name: 'Rookie Tour', base: 1.4, pay: 1 }, { id: 'amateur', name: 'Amateur Tour', base: 2.8, pay: 1.5 },
+    { id: 'pro', name: 'Pro Tour', base: 4.2, pay: 2 }, { id: 'world', name: 'World Championship', base: 5.6, pay: 3 },
   ];
   const STOPS = ['napali', 'peahi', 'nazare'], POINTS = [1000, 780, 650, 520, 400, 400, 330, 330], PRIZE = [500, 320, 220, 160, 90, 90, 60, 60], SEASON = [800, 400, 200];
   const blank = () => ({ tier: 0, season: 1, stop: 0, round: 0, pts: {}, waves: [], clock: 0, field: null, seed: 1, places: [], titles: [], top: 0, last: null });
