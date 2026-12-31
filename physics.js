@@ -269,7 +269,7 @@
   }
 
   /* ---------- jet ski ---------- */
-  const S = { M: 400, THRUST: 7600, TURN: 1, TAIL: 1.3, PLOW: 1, DRAG: 1, JERK: 0.5, REST: 1.4, WAKE: 0, REACH: 3.4, FLIP: 2.7, SPIN: 2.9, POP: 0.2, SHIFT: 2.2, HOP: 1.38, TIE: 0.75, MID: 0.45, CARVE: 11.5 };       // DRAG: how hard the hull is to push, JERK: how much the rope snatches at his hands, REST: how fast they recover, WAKE: how much its wake bounces him, REACH: how near he must be to grab the sled
+  const S = { M: 400, THRUST: 7600, TURN: 1, TAIL: 1.3, PLOW: 1, DRAG: 1, JERK: 0.5, REST: 1.4, WAKE: 0, REACH: 3.4, FLIP: 1.5, SPIN: 2.6, POP: 0.2, SHIFT: 2.2, HOP: 1.38, TIE: 0.75, MID: 0.45, CARVE: 11.5 };       // DRAG: how hard the hull is to push, JERK: how much the rope snatches at his hands, REST: how fast they recover, WAKE: how much its wake bounces him, REACH: how near he must be to grab the sled
         // TURN: how sharply it steers, TAIL: how far back the rope is tied, PLOW: how well it holds its own in whitewater
         // FLIP, SPIN: how fast a perfect lip sends it over or round (rad/s), POP: how hard he can spring off it with his legs (m/s), SHIFT: how much his weight can steady it in the air (rad/s2), HOP: how many times its own weight the hull carries when a ramp throws it up; past that it digs in and slows, TIE: height of the rope, MID: its middle, where it turns about, CARVE: how well it still turns when it is going fast
   const SKI0 = Object.freeze({ ...S });
@@ -291,7 +291,7 @@
       const [rt, fw] = PADS[i], h = floor2(k.x + s * fw - c * rt, k.z + c * fw + s * rt, t), dep = h - (k.y + fw * sp - rt * sr) + M * G / (4 * KH); if (dep <= 0) continue;
       const F = clamp(KH * dep - CH * (k.vy + fw * k.pv - rt * k.rv - rise), 0, k.vy - rise > 1.5 ? 4200 : 9500); up += F; tp += F * fw; tr -= F * rt; if (i === 0) bow = dep; if (i === 1) stern = dep;
     }
-    const push = min(S.THRUST * max(0, k.thr) * clamp(sp, 0, 0.6), 0.25 * M * G), most = S.HOP - push / (M * G) + 14 * (k.give || 0); up = min(up, most * M * G);      // a planing hull only carries so much: more than that and it digs in
+    const push = min(S.THRUST * max(0, k.thr) * clamp(sp, 0, 0.6), 0.25 * M * G), most = 1 + (S.HOP - 1) * (1 - min(1, max(0, k.vy) / 12.5) ** 2) - push / (M * G) + 14 * (k.give || 0); up = min(up, most * M * G);      // a planing hull only carries so much: more than that and it digs in
     const wet = clamp(up / (0.45 * M * G), 0, 1), jet = clamp(stern / 0.10, 0, 1) * (1 - sand * step(-0.5, 0.3, c * Math.sign(k.thr))); k.air = 1 - wet;     // on the sand only the way back to the water works
     const T = S.THRUST * k.thr * jet * (1 - 0.35 * k.wash);
     const Df = S.DRAG * (28 * V + 24 * V * V + 170 * V * exp(-(((V - 3) / 1.6) ** 2))) * Math.sign(vf) * wet;     // includes the hump before planing
@@ -350,7 +350,7 @@
     const slant = clamp(1.6 * l.across / (abs(l.steep) + abs(l.across) + 0.05), -1, 1), over = step(0.35, 0.65, abs(slant)), swing = clamp(-k.rate / (0.8 * topRate(V)), -1, 1);
     const wf = clamp(k.pv, -1.2, 1.2) * 0.5 + kick * (1 - 0.85 * over), wr = clamp(k.rv, -1, 1) * 0.5 - Math.sign(slant) * abs(kick) * over, ww = -k.rate + (S.SPIN * swing - -k.rate) * step(0.5, 1, k.carve || 0) * bite * alone * (abs(k.inS) > 0.3 && Math.sign(-k.inS) === Math.sign(swing) ? 1 : 0);
     k.vy += S.POP * abs(wind) * ramp;
-    k.fly = { t: k.wasAir, on: false, tf: 0, tw: 0, tr: 0, wf, ww, wr, lf: wf, lw: ww, lr: wr, tuck: 0, y0: k.y, top: 0, tl: 1, eye: 0, wind, ramp, big: abs(kick), carve: swing, late: 0 }; k.pv = k.rv = k.rate = 0; k.leapt = k.wasAir; k.leapTop = 0; k.air = 1; k.did = null;
+    k.fly = { t: k.wasAir, on: false, tf: 0, tw: 0, tr: 0, wf, ww, wr, lf: wf, lw: ww, lr: wr, tuck: 0, y0: k.y, top: 0, tl: 1, eye: 0, wind, ramp, big: abs(kick), carve: swing, late: 0 }; k.pv = k.rv = k.rate = 0; k.leapt = k.wasAir; k.leapTop = 0; k.air = 1;
   }
   const fallTime = (k, t) => { let T = 0.6; for (let i = 0; i < 4; i++) { const d = k.y - height(k.x + k.vx * T, k.z + k.vz * T, t + T); T = max(0.02, (k.vy + sqrt(max(0, k.vy * k.vy + 2 * G * d))) / G); } return T; };      // seconds until it meets the water ahead of it
   // what can touch the water first: the four corners of the hull, the bow, the tail and the bars. [right, forward, up]
