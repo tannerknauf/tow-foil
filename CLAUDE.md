@@ -23,6 +23,7 @@ The people who own this game do not code. Do the technical work for them and exp
 - A fallen foiler is carried along by every broken wave that hits him, a bigger one further, mostly towards the beach and some along the wave. He has a Health bar while the ski is on its way to him. Each wave costs him, big ones a lot, and so does waiting. At nothing he blacks out and the mission starts again (on tour, his heat stops with the waves he has).
 - A goal about staying on a wave says "Stay on one wave for 45 seconds", shows "Best 31 s" beside it, and a counter runs while he is on the wave. A goal that adds up over the run shows "2 of 3".
 - Waves are judged like the WSL, and strictly: a 9 has to be nearly perfect. A fall never scores more than 3. That is only for a fall on the face. Once he is over the back, or clearly on his way over it, the wave is finished clean: a breach, a touchdown or a fall out there costs nothing. On the soft shoulder in front of the wave he holds it straight to finish. Touching down on the face is not a fall either: he loses speed and can pump back up, and his line carries on.
+- The tour is a ladder: Rookie, Amateur, Pro, World Championship. Only winning the season opens the next one. Nothing skips a step.
 - The campaign and the tour earn shells, and shells buy gear. In Free Play everything is unlocked.
 - No step offs: he gets into waves on the rope.
 - Real physics and real-looking water. Don't add things nobody asked for.

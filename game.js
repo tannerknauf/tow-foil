@@ -352,7 +352,7 @@
     after = 'home'; c.last = true; c.only = 'Back to the tour'; const where = F.spots.LOOKS[e.spot].name; c.head = e.final ? me.place === 1 ? `You won ${where}` : `${th} at ${where}` : 'Out in the semi-final';
     if (e.pay) c.got.push(`Prize money${pays(e.pay)}`); c.got.push(`${F.scoreboard.num(e.points)} tour points. ${R.TH[e.rank]} of 8 ${e.seasonOver ? 'at the end of the season' : 'so far'}`);
     if (e.champion) glory = { title: `${e.name} champion`, line: `Season ${e.season}. ${e.up ? `Next year: the ${career.tour.tier.name}.` : 'Nobody left to beat but yourself.'}`, button: 'Back to the tour' };
-    if (e.seasonOver) c.got.push(e.champion ? `You are the ${e.name} champion` : `${R.who(e.board[0].id) ? R.who(e.board[0].id).name : 'You'} won the ${e.name}`); if (e.up) c.got.push(`You are going up to the ${career.tour.tier.name}`);
+    if (e.seasonOver) c.got.push(e.champion ? `You are the ${e.name} champion` : `${R.who(e.board[0].id) ? R.who(e.board[0].id).name : 'You'} won the ${e.name}`); if (e.up) c.got.push(`The ${career.tour.tier.name} is open`); else if (e.seasonOver && !e.champion) c.got.push('Win a season to move up. A new one starts now');
     for (const q of e.cups) c.got.push(cupLine(q)); return c;
   }
   // The card after a ride: what it was worth and what it earned

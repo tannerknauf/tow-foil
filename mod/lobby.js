@@ -28,7 +28,16 @@
 .lob-m>span u{text-decoration:none;margin-left:10px;font-weight:700;white-space:nowrap}
 .lob-tour h2{font-size:clamp(32px,4.2cqw,50px);line-height:1.05;font-weight:700;font-stretch:120%;letter-spacing:-.018em}
 .lob-tour p{font-size:16px;line-height:22px;margin-top:5px;max-width:370px;text-wrap:pretty}
-.lob-stops{display:flex;gap:0 24px;margin-top:8px;font-size:16px;line-height:21px}.lob-stops span{opacity:.78}.lob-stops b{display:block;font-weight:700}.lob-stops .lob-on{opacity:1}
+.lob-tour h3{margin-top:12px;font-size:17px;line-height:22px;font-weight:700;font-stretch:108%}.lob-tour h3+p{margin-top:1px}.lob-tour .lob-goal{max-width:440px;font-size:18px;line-height:24px;font-weight:600}
+.scr .lob-drop{display:flex;align-items:center;gap:9px;min-height:36px;font-size:16px;font-weight:600;text-align:left;text-decoration:underline;text-underline-offset:5px;text-decoration-color:rgba(255,255,255,.5)}.scr .lob-drop:hover{text-decoration-color:#fff}
+.lob-drop svg{width:12px;height:8px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s}.lob-drop[aria-expanded=true] svg{transform:rotate(180deg)}
+.lob-stops{display:flex;gap:0 26px;margin:3px 0 2px;padding:0;list-style:none;font-size:16px;line-height:21px}.lob-stops li{opacity:.8}.lob-stops b{display:block;font-weight:700}.lob-stops .lob-on{opacity:1;color:#ffd9a0}.lob-stops .lob-was{opacity:1}
+.lob-path{position:relative;margin:6px 0 4px;padding:0;list-style:none;max-width:430px}
+.lob-path li{position:relative;display:grid;grid-template-columns:1fr auto;gap:0 16px;padding:0 0 11px 28px;font-size:15px;line-height:20px}
+.lob-path b{font-size:19px;line-height:23px;font-weight:700;font-stretch:110%}.lob-path em{font-style:normal;font-weight:600;line-height:23px}.lob-path span{grid-column:1/-1}.lob-path span:empty{display:none}
+.lob-path li::before{content:"";position:absolute;left:1px;top:5px;width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px #fff}
+.lob-path li:not(:last-child)::after{content:"";position:absolute;left:7px;top:22px;bottom:-2px;width:2px;background:rgba(255,255,255,.45)}
+.lob-path .lob-past{color:#c4f7d0}.lob-path .lob-past::before{background:#7fe39a;box-shadow:none}.lob-path .lob-here::before{background:var(--hot,#ff5c2b);box-shadow:0 0 0 2px #fff}.lob-path .lob-here em{color:#ffd9a0}.lob-path .lob-next b,.lob-path .lob-next em{opacity:.8}
 .lob-rank{display:grid;grid-auto-flow:column;grid-template-rows:repeat(4,auto);grid-template-columns:1fr 1fr;gap:0 22px;max-width:390px;margin:9px 0 4px;padding:0;list-style:none;font-size:15px;line-height:22px}
 .lob-rank li{display:grid;grid-template-columns:18px 1fr auto;white-space:nowrap}.lob-rank .lob-me{font-weight:700;color:#ffd9a0}
 .scr .lob-shells{display:flex;align-items:center;font-weight:700;font-size:17px;min-height:44px}
@@ -36,9 +45,11 @@
 .scr .lob-who button{min-height:44px;font-size:17px;font-weight:600;opacity:.75;border-bottom:2px solid transparent}.scr .lob-who button:hover{opacity:1}.scr .lob-who [aria-checked=true]{opacity:1;font-weight:700;border-color:var(--hot,#ff5c2b)}
 .lob-who p{font-size:15px;line-height:20px;margin-top:5px}
 .lob-name{position:absolute;left:clamp(18px,4vw,60px);top:20px;font-size:22px;line-height:32px;font-weight:700;font-stretch:120%;letter-spacing:-.01em}
-@container (max-height:700px){.scr .lob-m{min-height:29px}.lob-m b{font-size:17px}.scr .lob-m[aria-checked=true] b,.lob-tour h2{font-size:30px}.lob-m[aria-checked=true]>span,.lob-tour p{font-size:15px;line-height:19px;margin:3px 0 4px}.lob-m>span q{font-size:15px;line-height:19px;margin-bottom:3px}.lob-modes span,.lob-who p{display:none}.lob-who{margin-bottom:4px}.scr .lob-modes button{padding:4px 14px}.scr .lob-chaps button,.scr .lob-day{min-height:32px}.lob-stops,.lob-rank{font-size:14px;line-height:18px;margin-top:4px}}
+@container (max-height:700px){.scr .lob-m{min-height:29px}.lob-m b{font-size:17px}.scr .lob-m[aria-checked=true] b,.lob-tour h2{font-size:30px}.lob-m[aria-checked=true]>span,.lob-tour p{font-size:15px;line-height:19px;margin:3px 0 4px}.lob-m>span q{font-size:15px;line-height:19px;margin-bottom:3px}.lob-modes span,.lob-who p{display:none}.lob-who{margin-bottom:4px}.scr .lob-modes button{padding:4px 14px}.scr .lob-chaps button,.scr .lob-day{min-height:32px}.lob-stops,.lob-rank{font-size:14px;line-height:18px;margin-top:2px}.lob-tour h3{margin-top:6px;font-size:15px;line-height:19px}.scr .lob-drop{min-height:30px;font-size:15px}.lob-tour .lob-goal{font-size:16px;line-height:20px;margin:2px 0 0}.lob-path li{font-size:14px;line-height:17px;padding-bottom:7px}.lob-path b{font-size:17px;line-height:20px}.lob-path em{line-height:20px}.lob-path li::before{top:3px}.lob-path li:not(:last-child)::after{top:19px}}
+@container (max-height:620px){.scr:has(.lob-path) .lob-name{display:none}}
+@container (max-width:560px){.lob-path li{padding-bottom:8px}.lob-path+p{font-size:15px;line-height:20px}.scr:has(.lob-path) #marks,.scr:has(.lob-rank) #marks{visibility:hidden}}
 @container (max-height:560px){.lob-m:not([aria-checked=true]){display:none!important}}
-@container (max-height:430px){.lob-day,.lob-rank,.lob-m>span q,.lob-m>span em,.lob-tour .lob-foes{display:none!important}.lob-name{display:none}}
+@container (max-height:430px){.lob-day,.lob-m>span q,.lob-m>span em{display:none!important}.lob-tour h3,.lob-tour h3+p,.lob-path span,.lob-path+p{display:none}.lob-path li{padding-bottom:3px}.scr .lob-drop{min-height:26px}.lob-name{display:none}}
 @container (max-width:760px){.lob-name{display:none}}
 @container (max-width:560px){.scr .lob-shells{font-size:15px}.scr .lob-modes button{padding:8px 10px}.lob-modes{gap:7px}.lob-modes b{font-size:16px;font-stretch:100%}.lob-modes span{display:none}.lob-chaps{gap:0 18px}.lob-chaps small{display:none}#start-tricks{display:none}.lob-rank{gap:0 16px;font-size:14px}.lob-day{flex-wrap:wrap}.scr .lob-m{min-height:29px}}`;
 
@@ -47,7 +58,7 @@
     const doc = host.ownerDocument, st = doc.createElement('style'); st.textContent = CSS; host.appendChild(st);
     const start = doc.getElementById('start-screen'), spots = start.querySelector('.scr-spots'), row = host.querySelector('.scr-row'), locker = doc.getElementById('start-locker'), go = doc.getElementById('start').firstChild, career = cb.career;
     const make = (tag, cls, html) => { const e = doc.createElement(tag); e.className = cls; if (html) e.innerHTML = html; return e; }, put = (e, label) => { if (label) e.setAttribute('aria-label', label); start.insertBefore(e, spots); return e; };
-    const modes = put(make('div', 'lob-modes', [['campaign', 'Campaign', 'Your story'], ['tour', 'Tour', 'Race for the title'], ['free', 'Free Play', 'All the gear']].map(m => `<button type="button" role="radio" data-own data-m="${m[0]}"><b>${m[1]}</b><span>${m[2]}</span></button>`).join('')), 'Game mode'); modes.setAttribute('role', 'radiogroup');
+    const modes = put(make('div', 'lob-modes', [['campaign', 'Campaign', 'Your story'], ['tour', 'Tour', 'Rookie to champion'], ['free', 'Free Play', 'All the gear']].map(m => `<button type="button" role="radio" data-own data-m="${m[0]}"><b>${m[1]}</b><span>${m[2]}</span></button>`).join('')), 'Game mode'); modes.setAttribute('role', 'radiogroup');
     const day = put(make('button', 'lob-day')); day.type = 'button'; day.dataset.own = ''; day.id = 'today';
     const who = put(make('div', 'lob-who', '<div role="radiogroup" aria-label="Who is riding"><button type="button" role="radio" data-own data-w="">Tow the foiler</button><button type="button" role="radio" data-own data-w="1">Just the ski</button></div><p></p>'));
     const chaps = put(make('div', 'lob-chaps'), 'Chapter'); chaps.setAttribute('role', 'tablist');
@@ -65,13 +76,22 @@
       const more = `<span><q>${m.tell}</q>` + (had ? `${sp.size}${pays > 1 ? `. ${pays > 1.3 ? 'Hard' : 'Medium'} pays \u00d7${pays}` : ''}${m.goals.map((g, i) => `<i class="${had[i] ? 'lob-ok' : ''}">${g.text}<u>${had[i] ? 'Done' : SHELL + num(Math.round(g.pay * pays))}</u></i>`).join('')}${over(id) || id === ORDER[ORDER.length - 1] ? '' : '<em>Do all 3 to open the next mission</em>'}` : over(id) ? '' : `<u style="margin:0">${SHELL}${num(m.pay)}</u>`) + '</span>';
       return `<button type="button" class="lob-m" role="radio" data-own data-id="${id}" aria-checked="${id === at}" aria-disabled="${!open}"><b>${m.name}</b><small>${!open ? 'Locked' : had ? (n === 3 ? 'Done' : n ? n + ' of 3 goals' : '') : over(id) ? 'Done' : ''}</small>${more}</button>`;
     }
+    // The tour: which one he is on, what it takes to move up, how the season stands and what comes next. Two drop-downs: the way to the top, and the table.
+    let drop = '';
+    const TT = F.tour.TIERS, tab = (id, text, on) => `<button type="button" class="lob-drop" data-own data-id="${id}" aria-expanded="${on}">${text}<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5 6 6.5 11 1.5"/></svg></button>`;
+    function path(s) {
+      return `<ol class="lob-path" aria-label="Career path">${TT.map((t, i) => { const won = s.titles.includes(i), here = i === s.tier, past = i < s.tier; return `<li class="${here ? 'lob-here' : past ? 'lob-past' : 'lob-next'}"${here ? ' aria-current="step"' : ''}><b>${t.name}</b><em>${here ? won ? 'You are the champion' : 'You are here' : won ? 'Won' : past ? 'Done' : 'Locked'}</em><span>${past ? '' : here ? `About ${t.aim} out of 20 wins a heat here` : `Win the ${TT[i - 1].name} to open it`}</span></li>`; }).join('')}</ol><p>A season is 3 stops. At each one you surf a semi-final, then the final. Every stop earns points, and the most points at the end wins the season.</p>`;
+    }
     function tourPage() {
-      if (!career.learned) return '<h2>Rookie Tour</h2><p>Eight surfers, three stops, one title. Finish the tutorial in the Campaign first, so you know what everything does.</p>';
-      const T = career.tour, s = T.state, h = T.heat(), foes = h.foes.map(f => f.name), f = R.who(h.foes[R.hash(`${s.seed}${s.season}${s.stop}${s.round}`) % 3].id), last = s.last, name = T.tier.name;
-      const news = last && !s.stop && !s.round && !s.clock ? (last.champ === 'me' ? `You won last season. ` : `${R.who(last.champ).name} won last season; you came ${R.TH[last.rank].toLowerCase()}. `) + (last.tier < s.tier ? `Welcome to the ${name}.` : last.tier < 3 ? 'The top three go up, so that is the job.' : '') : '';
-      return `<h2>${name}</h2>${news ? `<p>${news}</p>` : ''}<div class="lob-stops">${F.tour.STOPS.map((p, i) => `<span class="${i === s.stop ? 'lob-on' : ''}"><b>${place(p)}</b>${s.places[i] ? R.TH[s.places[i]] : i === s.stop ? h.name : i > s.stop ? 'To come' : ''}</span>`).join('')}</div>
-<p class="lob-foes">${s.clock ? `Heat under way, ${Math.floor((h.len - h.time) / 60)}:${String(Math.floor((h.len - h.time) % 60)).padStart(2, '0')} left. ${R.story(h)}` : `Against ${foes[0]}, ${foes[1]} and ${foes[2]}. ${h.through > 1 ? 'The top two reach the final.' : 'Winner takes the stop.'}`} ${f.name}: \u201c${R.say(f.id, 'before', '' + s.seed + s.season + s.stop + s.round)}\u201d</p>
-<ol class="lob-rank" aria-label="Season ${s.season} standings">${T.board().map(r => `<li class="${r.me ? 'lob-me' : ''}"><span>${r.place}</span><span>${r.name}</span><span>${num(r.pts)}</span></li>`).join('')}</ol><p>${s.tier < 3 ? 'Finish the season in the top three to move up.' : 'The top of the sport. Win it, then defend it.'}</p>`;
+      const T = career.tour, s = T.state, tier = T.tier, last = s.last, top = `<h2>${tier.name}</h2>`, ladder = tab('path', `Career path, step ${s.tier + 1} of ${TT.length}`, drop === 'path');
+      if (drop === 'path') return top + ladder + path(s);
+      if (!career.learned) return top + ladder + '<p class="lob-goal">Finish the tutorial first, then the tour is yours.</p>';
+      const h = T.heat(), foes = h.foes.map(f => f.name), begun = !!(s.stop || s.round || s.clock), up = s.tier < 3 ? `reach the ${TT[s.tier + 1].name}` : 'be the world champion', board = T.board(), me = board.find(r => r.me), first = board.find(r => !r.me);
+      const goal = !begun && last && last.tier < s.tier ? `You won the ${TT[last.tier].name}. Win this one to ${up}.` : !begun && last && last.champ === 'me' ? 'You are the champion. Win it again to keep the title.' : !begun && last ? `You came ${R.TH[last.rank].toLowerCase()} last season. Win this one to ${up}.` : `Win the season to ${up}.`;
+      const table = tab('table', !s.stop ? 'Season table' : me.place === 1 ? `You lead by ${num(me.pts - first.pts)} points` : `You are ${R.TH[me.place].toLowerCase()}, ${num(first.pts - me.pts)} points off the lead`, drop === 'table');
+      return `${top}<p class="lob-goal">${goal}</p>${ladder}<h3>Season ${s.season}</h3><ol class="lob-stops">${F.tour.STOPS.map((p, i) => `<li class="${i === s.stop ? 'lob-on' : i < s.stop ? 'lob-was' : ''}"><b>${place(p)}</b>${s.places[i] ? R.TH[s.places[i]] : i === s.stop ? h.name : 'To come'}</li>`).join('')}</ol>${table}` +
+        (drop === 'table' ? `<ol class="lob-rank" aria-label="Season ${s.season} table">${board.map(r => `<li class="${r.me ? 'lob-me' : ''}"><span>${r.place}</span><span>${r.name}</span><span>${num(r.pts)}</span></li>`).join('')}</ol>`
+          : `<h3>${s.clock ? 'Heat under way' : 'Next heat'}</h3><p>${s.clock ? `${h.name}, ${Math.floor((h.len - h.time) / 60)}:${String(Math.floor((h.len - h.time) % 60)).padStart(2, '0')} left. ${R.story(h)}` : `${h.name} against ${foes[0]}, ${foes[1]} and ${foes[2]}. ${h.through > 1 ? 'The top two reach the final.' : 'The winner takes the stop.'}`}</p>`);
     }
     function render() {
       for (const b of modes.children) b.setAttribute('aria-checked', String(b.dataset.m === mode));
@@ -86,12 +106,13 @@
     const pick = (e, f) => { const b = e.target.closest('button'); if (!b) return; if (e.detail) b.blur(); if (b.getAttribute('aria-disabled') !== 'true') f(b); };
     modes.addEventListener('click', e => pick(e, b => { if (b.dataset.m !== mode) { api.mode = b.dataset.m; cb.mode(mode); } }));
     list.addEventListener('click', e => pick(e, b => { if (b.dataset.id !== at) { api.mission = b.dataset.id; cb.mission(at); } }));
+    tour.addEventListener('click', e => pick(e, b => { drop = drop === b.dataset.id ? '' : b.dataset.id; render(); }));
     chaps.addEventListener('click', e => pick(e, b => { if (b.dataset.id === chap) return; const ids = inside(b.dataset.id); api.mission = ids.find(id => career.open(id) && !over(id)) || ids[0]; cb.mission(at); }));
     who.addEventListener('click', e => pick(e, b => { cb.setSolo(!!b.dataset.w); render(); })); day.addEventListener('click', e => { if (e.detail) day.blur(); if (!day.disabled) cb.today(); });
     tricks.addEventListener('click', e => { if (e.detail) tricks.blur(); cb.book(); }); cups.addEventListener('click', e => { if (e.detail) cups.blur(); cb.cups(); });
 
     const api = {
-      get mode() { return mode; }, set mode(m) { mode = m === 'free' || m === 'tour' ? m : 'campaign'; if (mode === 'campaign') { at = career.next(); chap = about(at).ch; } render(); },
+      get mode() { return mode; }, set mode(m) { drop = ''; mode = m === 'free' || m === 'tour' ? m : 'campaign'; if (mode === 'campaign') { at = career.next(); chap = about(at).ch; } render(); },
       get mission() { return at; }, set mission(id) { at = career.open(id) ? id : career.next(); chap = about(at).ch; render(); },
       get spot() { return mode === 'tour' ? career.tour.spot : about(at).spot; }, get solo() { return mode === 'campaign' && !!about(at).solo; }, render,
       show(b) { for (const e of [modes, day, who, tricks, cups, name]) e.hidden = !b; purse.hidden = !(b && mode !== 'free'); if (b) render(); },

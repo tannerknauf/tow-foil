@@ -53,7 +53,7 @@
   const AFTER = {
     first: 'That was no accident. Do it again tomorrow.', rail: 'Now it looks like surfing.', back: 'Dane was still there at sunset. He nodded, which from him is a speech.', duel: 'Dane bought breakfast. He had the pancakes and did not say much.',
     air: 'They had to rewind the video to be sure. You are in.', day: 'The foil is fixed. The ski will never be the same.', lineup: 'Teva swam over to shake your hand. Next stop: the biggest wave on the planet.',
-    cliff: 'Rui says you are ready. His grandmother says you are too thin.', heat: 'You could hear them from the water. The Pro Tour just sent you a place.',
+    cliff: 'Rui says you are ready. His grandmother says you are too thin.', heat: 'You could hear them from the water. There is a whole tour out there, and they know your name now.',
   };
   const LESSON = { id: 'learn', ch: 'one', spot: 'napali', name: 'Learn to ride', pay: 500, tell: 'A borrowed boat, a borrowed ski and one foil. Every control, one at a time.' };
 
@@ -69,7 +69,7 @@
     board: { pocket: 800, mid: 700 }, wing: { cruiser: 900, glider: 1100, racer: 1400 }, mast: { m65: 400, m95: 600 }, tail: { big: 400, small: 500 },
     ski: { sport: 2000, rescue: 2200, stand: 2400 }, colour: 150, suit: 150, skin: 150,
   };
-  const PRIZES = { skin: { champ: { how: 'Win a season on tour', ok: s => s.titles > 0 }, world: { how: 'Win the World Tour', ok: s => s.worlds > 0 } } }, prizeOf = (k, id) => PRIZES[k] && PRIZES[k][id];      // not for sale: these have to be won
+  const PRIZES = { skin: { champ: { how: 'Win a season on tour', ok: s => s.titles > 0 }, world: { how: 'Win the World Championship', ok: s => s.worlds > 0 } } }, prizeOf = (k, id) => PRIZES[k] && PRIZES[k][id];      // not for sale: these have to be won
   const FOUND = { bottom: 40, top: 40, snap: 60, cutback: 60, roundhouse: 100, tip: 100, barrel: 200, air: 100, spin: 150, backflip: 150 };      // first time he lands each one
   const PAY = { easy: 1, medium: 1.25, hard: 1.5 }, AGAIN = 0.2, PER = 50, MOST = 300;      // harder pays more; a mission done before pays a fifth; a ride pays a shell for every 50 points
 
@@ -146,7 +146,7 @@
     function check(run, f, level) {
       const got = []; if (!run || !run.m.goals.length) return got; f = facts(f); { const n = nears(run); run.m.goals.forEach((q, i) => { if (q.v) n[i] = max(n[i], num(q.v(f), 0)); }); } if (run.id === 'daily') return dailyDone(run, f); const k = PAY[level] || 1, had = goals(run.id).slice(), was = finished(run.id);
       run.m.goals.forEach((g, i) => { if (run.hit[i] || !g.ok(f, run)) return; run.hit[i] = true; const first = !had[i], pay = earn(g.pay * k * (first ? 1 : AGAIN)); run.shells += pay; had[i] = 1; got.push({ i, text: g.text, pay, first, main: i === 0 }); });
-      if (got.length) { s.goals[run.id] = had; got[got.length - 1].whole = !was && finished(run.id); if (got[got.length - 1].whole && run.id === 'heat') api.tour.invite(); save(); } return got;      // whole: that was the last goal, and the next mission opens
+      if (got.length) { s.goals[run.id] = had; got[got.length - 1].whole = !was && finished(run.id); save(); } return got;      // whole: that was the last goal, and the next mission opens
     }
     function dailyDone(run, f) { const c = run.m.goals[0]; if (run.hit[0] || !c.ok(f, run)) return []; const n = c.day, d = s.daily; run.hit[0] = true; const pay = earn(c.pay); d.streak = d.day === n - 1 ? d.streak + 1 : 1; d.day = n; s.stats.days = max(s.stats.days, d.streak); save(); return [{ i: 0, text: c.text, pay, first: true, main: true, whole: true }]; }
     function live(run, f, level) { return check(run, f, level); }

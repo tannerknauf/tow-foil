@@ -40,6 +40,9 @@ try {                                                               // the campa
   say(!why, 'the campaign opens in order and can be finished (' + C.MISSIONS.length + ' missions)', why);
   let s = T.blank(), odd = ''; const t = T.create(() => s, () => { s = T.tidy(JSON.parse(JSON.stringify(s))); });
   for (let q = 0; q < 60 && !odd; q++) { for (let i = 0; i < 3; i++) t.wave((q * 7 + i * 3) % 10); const o = t.finish(); if (o.stopOver) { const sum = o.board.reduce((a, b) => a + b.pts, 0), want = 4410 * (o.stop + 1); if (sum !== want) odd = 'stop ' + o.stop + ' handed out ' + sum + ' points, not ' + want; } }
+  { const climb = (waves, n) => { let q = T.blank(), jump = ''; const u = T.create(() => q, () => { q = T.tidy(JSON.parse(JSON.stringify(q))); }); for (let i = 0; i < n; i++) { const at = q.tier; for (const v of waves) u.wave(v); const o = u.finish(); if (q.tier > at && !(o.seasonOver && o.rank === 1 && q.tier === at + 1)) jump = 'moved up without winning'; if (o.seasonOver && o.rank === 1 && at < 3 && q.tier === at) jump = 'won and did not move up'; } return { tier: q.tier, titles: q.titles, jump }; };
+    const top = climb([9.8, 9.7, 9.6], 40), low = climb([0.5, 0.4, 0.3], 40), mid = climb([3.1, 3.4, 2.8], 60), w = top.jump || low.jump || mid.jump;
+    say(!w && top.tier === 3 && [0, 1, 2, 3].every(i => top.titles.includes(i)) && low.tier === 0, 'only winning a season opens the next tour: ' + T.TIERS.map(x => x.name).join(', '), w || JSON.stringify({ top, low, mid })); }
   say(!odd && s.season > 3, 'the tour runs season after season', odd || 'it got stuck');
 } catch (e) { say(false, 'the campaign and the tour', e.stack.split('\n').slice(0, 3).join(' ')); }
 try {                                                               // the judges: a fall is never more than 3, a couple of turns is not a good wave, and a 9 takes nearly everything

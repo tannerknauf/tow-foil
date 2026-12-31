@@ -33,7 +33,7 @@
     { id: 'stop', name: 'On the podium', how: 'Win a stop on the tour', pay: 500, ok: s => s.stops > 0 },
     { id: 'title', name: 'Champion', how: 'Win a season', pay: 1000, ok: s => s.titles > 0 },
     { id: 'story', name: 'Breakfast is on them', how: 'Finish the campaign', pay: 1000, ok: (s, m) => m.campaign },
-    { id: 'world', name: 'Champion of the world', how: 'Win the World Tour', pay: 3000, ok: s => s.worlds > 0 },
+    { id: 'world', name: 'Champion of the world', how: 'Win the World Championship', pay: 3000, ok: s => s.worlds > 0 },
   ];
   function heat(s, x) { s.total = max(s.total, x.total || 0); if (x.late) s.late++; if (x.won) s.duels++; }
   // one foil ride
