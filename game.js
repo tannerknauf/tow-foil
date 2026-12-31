@@ -423,7 +423,7 @@
         const facts = rideFacts(), c = card(); if (c.only) input.unlock(); screens.showDown(g.why, g.wasRide, c.tip || (nudge ? (level === 'hard' ? 'Medium' : 'Easy') + ', in settings, does more of the balancing while you get the feel.' : undefined), c.facts || facts, { ...c, next: !run && !lesson && !alone() });
       }
     }
-    g.look += ((g.mode === 'tow' && Math.sin(g.t * 0.55) > 0.35 ? 1 : 0) - g.look) * Math.min(1, dt * 4);
+    g.look += ((g.mode === 'tow' && Math.sin(g.t * 0.75) > 0.78 ? 1 : 0) - g.look) * Math.min(1, dt * 4);
     wake.update(g, dt); dots.fromGame(g, dt); dots.step(dt, g.t, P.height, WIND);
     const push = P.push(g.rider);
     if (playing) {
@@ -445,13 +445,19 @@
     m2h.set(mSled); m2h[12] = x; m2h[13] = y; m2h[14] = z; human(Object.assign(F.rider.prone({ t: g.t, V: g.ski.V, suit: kitParts.suit.a, half: L.half }), { hair: windy(g.ski.V, g.t) }), m2h, { id: kitParts.rider.id, suit: kitParts.suit.a, wet: 1 });
     const b = E.at(mSled, [L.half + 0.10, 0.20, -L.len * 0.66]); E.matrix(m3, b[0], b[1], b[2], sledPsi, sledTh, -1.42); E.draw(M.board, m3); E.draw(M.foil, m3);
   }
+  // The driver, with his weight on his legs and one eye on the foiler: now and then on the rope, all the time once he has let go
+  const seat = {}, seek = { id: '', look: 0, mate: 0 };
+  function helm(g, k) {
+    const r = g.rider, id = kitParts.ski.id, dt = seat.g === g && seat.id === id ? g.t - seat.at : NaN, a = Math.atan2(r.x - k.x, r.z - k.z) - k.psi, b = Math.atan2(Math.sin(a), Math.cos(a)), far = Math.hypot(r.x - k.x, r.z - k.z); seat.g = g; seat.id = id; seat.at = g.t;
+    seek.id = id; seek.mate = Math.abs(b) > 2.7 ? (seek.mate < 0 ? -Math.abs(b) : Math.abs(b)) : b; seek.look = bare(g) ? 0 : g.mode === 'ride' || g.mode === 'rescue' && g.phase === 'fetch' ? P.step(2, 6, far) * (1 - P.step(60, 110, far)) : g.look; F.jetski.feel(seat, k, dt, seek); return F.jetski.driverPose(k, g.t, 0, id, seat);
+  }
   // nobody but the driver: just the ski, on the water or in the lobby
   const bare = g => g.mode === 'solo' || g === hg && alone();
   // Everyone and everything on the water, for the game g.
   function figures(g, fell) {
     const k = P.seen(g.ski), r = g.rider, who = cast(), DR = { id: who.driver, suit: F.gear.hue(kit, who.driver), wet: 0.4 };
     E.matrix(m1, k.x, k.y, k.z, k.psi, k.pit, k.rol); drawSki(k, m1, bare(g) ? 'bare' : true);
-    if (k.flip && driver) human(driver.pose().body, null, { ...DR, sub: true, hide: cam.kind === 'first' }); else { const d = F.jetski.driverPose(k, g.t, g.look, kitParts.ski.id); d.hair = windy(k.V, g.t + 3); human(d, m1, { ...DR, hide: onJet(g.mode) && cam.kind === 'first' }); }
+    if (k.flip && driver) human(driver.pose().body, null, { ...DR, sub: true, hide: cam.kind === 'first' }); else { const d = helm(g, k); d.hair = windy(k.V, g.t + 3); human(d, m1, { ...DR, hide: onJet(g.mode) && cam.kind === 'first' }); }
     if (fell) {
       const t = fell, b = t.board; E.matrix(m3, b.x, b.y, b.z, b.psi, b.th, b.ph); E.draw(M.board, m3, true); E.draw(M.foil, m3, true); human(t.body, null, { id: who.rider, wet: 1, suit: kitParts.suit.a, sub: true, hide: cam.kind === 'first' && g.mode === 'down' });
     } else if (g.mode === 'rescue') { onSled(g); } else if (!bare(g)) {
