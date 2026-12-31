@@ -476,10 +476,11 @@
     return g;
   }
 
-  // The pocket carries him along at about the pace the wave breaks. A high line is quicker and runs ahead of the foam, a low one is slower and drops him back into it. (m/s2)
-  function pocket(r, t) {
-    const p = parts(r.x, r.z, t), V = ((W.both || r.x < OFF[p.id]) ? W.PEEL : W.PEEL2) * FAST[p.id];
-    return clamp(0.9 * (hypot(W.C, V) * (0.90 + 0.5 * clamp(prof(p, p.s) / p.H, 0, 0.6)) - r.V), -2.5, 3.2) * step(1.05 * p.w, 0.8 * p.w, p.s);
+  // The pocket carries him along the wall at about the pace the wave breaks. A high line is quicker and runs ahead of the foam, a low one is slower and
+  // drops him back into it. Left alone he keeps his height on the wall; leaning takes him up or down it. (m/s2, along the wave and towards the beach)
+  function pocket(r, t, lean) {
+    const p = parts(r.x, r.z, t), sd = r.x < OFF[p.id] ? -1 : 1, V = (W.both || sd < 0 ? W.PEEL : W.PEEL2) * FAST[p.id], on = step(1.05 * p.w, 0.8 * p.w, p.s);
+    return [on * clamp(1.2 * (sd * V * (0.55 + 1.9 * clamp(prof(p, p.s) / p.H, 0, 0.5)) - r.vx), -5, 5), on * clamp(1.6 * (W.C - r.vz) * (1 - 0.6 * min(1, abs(lean))), -5, 6)];
   }
   // Pumping: push down and spring up for a burst of speed. Each one costs breath, which comes back slowly.
   const PUMP = 0.45;
@@ -494,9 +495,9 @@
       else if (g.popping) { f += 760 * F.PUMPF * max(0.5, g.pumpK) * sin(Math.PI * u); up = 420 * sin(Math.PI * u); }
       else { f += 230 * F.PUMPF * g.pumpK * sin(Math.PI * u); up = -260 * g.pumpK * sin(2 * Math.PI * u); }
     }
-    if (r.hol > 0.01) f += r.hol * g.lv.brace * F.M * pocket(r, g.t);
     if (r.hol > 0.01) up += r.hol * g.lv.brace * F.M * clamp(44 * (F.CLEAR - r.clr) - 12 * r.clrv, -34, 20);      // low and wide in the barrel, he rides the bumps of the wall with his legs. Where he goes on it is still up to him
-    return { x: f * sin(r.psi), y: up, z: f * cos(r.psi), ride: true };
+    const c = r.hol > 0.01 ? pocket(r, g.t, inp.lean || 0) : [0, 0], m = F.M * g.lv.brace * (r.hol || 0);
+    return { x: f * sin(r.psi) + m * c[0], y: up, z: f * cos(r.psi) + m * c[1], ride: true };
   }
 
   /* ---------- in the barrel ----------
