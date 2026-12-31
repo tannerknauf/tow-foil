@@ -117,7 +117,7 @@
           const ol = waves.children[1], clock = waves.firstChild; set(clock, 'hidden', !H); if (H) { const left = Math.ceil(H.len - H.time); set(clock.firstChild, 'text', H.name); set(clock.lastChild, 'text', H.done ? 'Finished' : left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'Last wave'); set(clock, 'cls', 'sb-clock' + (H.done || left > 30 ? '' : left > 10 ? ' sb-soon' : ' sb-last')); }
           waves.classList.toggle('sb-vs', !!H); set(ol, 'hidden', !H);
           if (H) set(ol, 'html', (H.through > 1 ? `<h3>Top ${H.through} go through</h3>` : '') + root.Foil.rivals.table(H).map(r => `<li class="${r.me ? 'sb-me' : ''}"><span>${r.place}</span><span>${r.name}</span><b>${r.total.toFixed(1)}</b></li>`).join(''));
-          set(waves.lastChild, 'text', H ? Q.live !== null ? chase(H, Q.live) : v.mode === 'down' ? '' : root.Foil.rivals.story(H) : 'Your best 2 waves add up. Each is out of 10.');
+          set(waves.lastChild, 'text', H ? Q.live !== null ? chase(H, Q.live) : v.mode === 'down' ? '' : root.Foil.rivals.story(H) : Q.note || 'Your best 2 waves add up. Each is out of 10.');
           const open = !!down && !down.hidden; if (open !== waves._open) { waves._open = open; waves.classList.remove('sb-side'); if (open && down.offsetTop < waves.getBoundingClientRect().bottom + 8) waves.classList.add('sb-side'); }
         }
         // pulling out: hold it straight until the bar is full

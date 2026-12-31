@@ -1,7 +1,7 @@
 // Campaign: missions, shells, what is in the shop and what he owns. Keeps the progress; draws nothing.
 // Progress is kept in this browser, and also with the page itself where the page can store things, so it survives a cleared browser.
 (function (root) {
-  const nd = typeof module !== 'undefined', G = nd ? require('../gear.js') : root.Foil.gear, T = nd ? require('./tricks.js') : root.Foil.tricks, R = nd ? require('./rivals.js') : root.Foil.rivals, TOUR = nd ? require('./tour.js') : root.Foil.tour, DAILY = nd ? require('./daily.js') : root.Foil.daily, TROPHY = nd ? require('./trophies.js') : root.Foil.trophies;
+  const nd = typeof module !== 'undefined', G = nd ? require('../gear.js') : root.Foil.gear, T = nd ? require('./tricks.js') : root.Foil.tricks, R = nd ? require('./rivals.js') : root.Foil.rivals, TOUR = nd ? require('./tour.js') : root.Foil.tour, DAILY = nd ? require('./daily.js') : root.Foil.daily, TROPHY = nd ? require('./trophies.js') : root.Foil.trophies, SPON = nd ? require('./sponsors.js') : root.Foil.sponsors, TRIPS = nd ? require('./trips.js') : root.Foil.trips;
   const { max, min, round, floor } = Math, has = (o, k) => (o.done && o.done[k] || 0) > 0, jumps = f => { let n = 0; for (const k in f.done) n += f.done[k]; return n; };
 
   // Each mission: a spot, a few words of the story and three goals. heat: against other surfers. solo: just the ski. All three have to be done before the next mission opens. ok(f, run): f is the ride so far (see tricks.js), run is this run's waves.
@@ -69,17 +69,30 @@
     board: { pocket: 800, mid: 700 }, wing: { cruiser: 900, glider: 1100, racer: 1400 }, mast: { m65: 400, m95: 600 }, tail: { big: 400, small: 500 },
     ski: { sport: 2000, rescue: 2200, stand: 2400 }, colour: 150, skin: 150,
   };
+  // For the boat. These change what he can do out there, never a score. has(id) says whether he owns one.
+  const BOAT = [
+    { id: 'rack', name: 'Board rack', price: 1500, note: 'Keeps a setup for each spot. Whatever board and foil you last used there is on the ski when you get back.' },
+    { id: 'motor', name: 'Bigger outboards', price: 3000, note: 'The boat gets there early. Missions start with him up on the rope and a wave on the way.' },
+    { id: 'spare', name: 'Spare foil', price: 4500, note: 'If he blacks out in a heat or on a trip, you carry on with the waves you have. It costs 20 seconds, and works once a heat.' },
+  ];
+  // Everything there is to buy of one kind
+  const LOOK = Object.keys(G.LOOKS), KINDS = ['board', 'wing', 'mast', 'tail', 'ski', 'skin', 'colour', ...LOOK, 'boat'], stock = k => k === 'boat' ? BOAT : G.list(k), item = (k, id) => KINDS.includes(k) && stock(k).find(o => o.id === id) || null;
   const PRIZES = { skin: { champ: { how: 'Win a season on tour', ok: s => s.titles > 0 }, world: { how: 'Win the World Championship', ok: s => s.worlds > 0 } } }, prizeOf = (k, id) => PRIZES[k] && PRIZES[k][id];      // not for sale: these have to be won
+  for (const k in SPON.PRIZES) { PRIZES[k] = PRIZES[k] || {}; for (const id in SPON.PRIZES[k]) if (G.list(k).some(o => o.id === id)) PRIZES[k][id] = SPON.PRIZES[k][id]; }      // these come with a sponsor's contract. ok is missing: they are handed over and kept with what he owns
   const FOUND = { bottom: 40, top: 40, snap: 60, cutback: 60, roundhouse: 100, tip: 100, barrel: 200, air: 100, spin: 150, backflip: 150 };      // first time he lands each one
   const PAY = { easy: 1, medium: 1.25, hard: 1.5 }, AGAIN = 0.2, PER = 50, MOST = 300;      // harder pays more; a mission done before pays a fifth; a ride pays a shell for every 50 points
 
-  const blank = () => ({ v: 1, seq: 0, shells: 0, earned: 0, learned: false, goals: {}, own: {}, kit: null, tricks: {}, best: 0, marks: 0, waves: 0, tour: TOUR.blank(), stats: TROPHY.blank(), cups: [], daily: { day: 0, streak: 0 }, near: {} });
+  const blank = () => ({ v: 1, seq: 0, shells: 0, earned: 0, learned: false, goals: {}, own: {}, kit: null, tricks: {}, best: 0, marks: 0, waves: 0, tour: TOUR.blank(), stats: TROPHY.blank(), cups: [], daily: { day: 0, streak: 0 }, near: {}, spons: SPON.blank(), trips: TRIPS.blank(), pin: null, kits: {}, spared: '' });
+  const RIG = ['board', 'wing', 'mast', 'tail'], SPOT = { napali: 1, peahi: 1, nazare: 1 };
   const num = (v, d) => Number.isFinite(v) && v >= 0 ? v : d;
   function tidy(o) {                                                 // anything read back is checked, so a damaged save cannot break the game
     const b = blank(); if (!o || typeof o !== 'object') return b;
     b.seq = floor(num(o.seq, 0)); b.shells = floor(num(o.shells, 0)); b.earned = floor(num(o.earned, 0)); b.learned = !!o.learned; b.best = num(o.best, 0); b.marks = num(o.marks, 0); b.waves = floor(num(o.waves, 0));
     for (const m of MISSIONS) { const g = o.goals && o.goals[m.id]; if (Array.isArray(g)) b.goals[m.id] = m.goals.map((_, i) => g[i] ? 1 : 0); }
     for (const k in G.DEFAULT) { const list = G.PARTS[k] || (k === 'skin' ? G.SKINS : G.COLOURS), a = o.own && o.own[k]; if (Array.isArray(a)) b.own[k] = a.filter(id => list.some(p => p.id === id)); }
+    for (const k of [...LOOK, 'boat']) { const a = o.own && o.own[k]; if (Array.isArray(a)) b.own[k] = [...new Set(a.filter(id => typeof id === 'string' && /^[a-z0-9]{1,16}$/.test(id)))].slice(0, 80); }      // kept even if this version of the game does not know one: he paid for it
+    b.spons = SPON.tidy(o.spons); b.trips = TRIPS.tidy(o.trips); if (typeof o.spared === 'string') b.spared = o.spared.slice(0, 40); if (o.pin && item(o.pin.k, o.pin.id)) b.pin = { k: o.pin.k, id: o.pin.id };
+    for (const id in SPOT) if (o.kits && o.kits[id]) { const c = G.clean(o.kits[id]); b.kits[id] = {}; for (const k of RIG) b.kits[id][k] = c[k]; }
     for (const k of T.IDS) { const c = o.tricks && num(o.tricks[k], 0); if (c) b.tricks[k] = floor(c); }
     b.tour = TOUR.tidy(o.tour); b.stats = TROPHY.tidy(o.stats, b); const old = !o.stats || o.stats.judge !== TROPHY.JUDGE; if (old) b.marks = 0; b.cups = TROPHY.LIST.filter(t => !(old && t.marks)).filter(t => Array.isArray(o.cups) && o.cups.includes(t.id)).map(t => t.id); if (o.daily) b.daily = { day: floor(num(o.daily.day, 0)), streak: floor(num(o.daily.streak, 0)) };
     for (const m of MISSIONS) { const n = o.near && o.near[m.id]; if (Array.isArray(n)) b.near[m.id] = m.goals.map((_, i) => num(n[i], 0)); }
@@ -94,7 +107,9 @@
       get shells() { return s.shells; }, get learned() { return s.learned; }, get tricks() { return s.tricks; }, get best() { return s.best; }, get marks() { return s.marks; },
       near, best, owns, price, prize, buy, kit, wear, goals, finished, open, next, page, begin, live, heatDone, rideEnd, learn, save, link, tour: null, tourRun, tourEnd, daily, dailyRun, tally, jet,
       get stats() { return s.stats; }, get cups() { return s.cups; }, get earned() { return s.earned; },
+      has: id => (s.own.boat || []).includes(id), pin, goal, sponsors: null, hear, trips, fly, land, spare,
     };
+    api.sponsors = SPON.create(() => s.spons, () => [s.stats, api], c => earn(c), (k, id) => { const o = item(k, id); if (!o || owns(k, id)) return { pay: earn(o && o.price || 500) }; (s.own[k] = s.own[k] || []).push(id); return { item: o.name, k, id }; });
     api.tour = TOUR.create(() => s.tour, () => save());
     function save() { s.seq++; try { store.set('campaign', JSON.stringify(s)); } catch (e) { /* full or blocked: carry on in memory */ } push(); }
     function push() { if (!cloud) return; clearTimeout(timer); timer = setTimeout(async () => { if (busy) return push(); busy = true; try { await cloud.set(JSON.parse(JSON.stringify(s))); } catch (e) { /* tried again at the next save */ } busy = false; }, 1200); if (timer.unref) timer.unref(); }
@@ -109,12 +124,27 @@
     }
 
     const earn = c => { c = round(c); s.shells += c; s.earned += c; return c; };
-    function prize(k, id) { const p = prizeOf(k, id); return p && !p.ok(s.stats) ? p.how : ''; }
-    function price(k, id) { return id === G.DEFAULT[k] || prizeOf(k, id) ? 0 : typeof PRICES[k] === 'number' ? PRICES[k] : PRICES[k][id] || 0; }
-    function owns(k, id) { { const p = prizeOf(k, id); if (p) return p.ok(s.stats); } return ['rider', 'fits', 'hues', 'suit'].includes(k) || id === G.DEFAULT[k] || (s.own[k] || []).includes(id); }
-    function buy(k, id) { const p = price(k, id); if (owns(k, id) || prizeOf(k, id) || s.shells < p) return false; s.shells -= p; (s.own[k] = s.own[k] || []).push(id); save(); return true; }
-    function kit() { const k = G.clean(s.kit); for (const n in k) if (!owns(n, k[n])) k[n] = G.DEFAULT[n]; return k; }
-    function wear(sel) { s.kit = G.clean(sel); s.kit = kit(); save(); return s.kit; }
+    function prize(k, id) { const p = prizeOf(k, id); return p && !owns(k, id) ? p.how : ''; }
+    function price(k, id) { return id === G.DEFAULT[k] || prizeOf(k, id) ? 0 : typeof PRICES[k] === 'number' ? PRICES[k] : PRICES[k] ? PRICES[k][id] || 0 : (item(k, id) || {}).price || 0; }
+    function owns(k, id) { { const p = prizeOf(k, id); if (p && p.ok) return p.ok(s.stats); } if (k === 'sponsor') return !id || id === s.spons.on; return ['rider', 'fits', 'hues', 'suit'].includes(k) || id === G.DEFAULT[k] || (s.own[k] || []).includes(id); }
+    function buy(k, id) { const p = price(k, id); if (!item(k, id) || owns(k, id) || prizeOf(k, id) || s.shells < p) return false; s.shells -= p; (s.own[k] = s.own[k] || []).push(id); if (s.pin && s.pin.k === k && s.pin.id === id) s.pin = null; save(); return true; }
+    // spot: with the board rack, what he last rode there
+    function kit(spot) { const k = G.clean({ ...s.kit, ...(spot && api.has('rack') && s.kits[spot]), sponsor: s.spons.on }); for (const n in k) if (!owns(n, k[n])) k[n] = G.DEFAULT[n]; return k; }
+    function wear(sel, spot) { s.kit = G.clean(sel); s.kit = kit(); if (SPOT[spot]) { s.kits[spot] = {}; for (const k of RIG) s.kits[spot][k] = s.kit[k]; } save(); return s.kit; }
+    // What he is saving for. goal(): {k, id, name, price, have, ready}, or null
+    function pin(k, id) { s.pin = item(k, id) && !owns(k, id) && !prizeOf(k, id) && !(s.pin && s.pin.k === k && s.pin.id === id) ? { k, id } : null; save(); return !!s.pin; }
+    function goal() { const p = s.pin, o = p && item(p.k, p.id); if (!o || owns(p.k, p.id)) return null; const c = price(p.k, p.id); return { ...p, name: o.name, price: c, have: min(c, s.shells), ready: s.shells >= c }; }
+    // Tells the sponsor what happened. Returns what it paid, line by line
+    function hear(e) { if (!s.spons.on) return []; if (e.type === 'wave') e = { type: 'wave', f: { ...facts(e.f), marks: e.f.marks || 0, how: e.f.how } }; const o = api.sponsors.hear(e); if (o.length || e.type === 'wave') save(); return o; }
+    // Swell trips. fly() takes the fare and returns the run, land() settles it. Nobody pays for a trip without a wave
+    function trips() { return TRIPS.LIST.map(t => ({ ...t, open: finished(t.after), by: M(t.after).name, top: s.trips[t.id] || [] })); }
+    function fly(id) { const t = trips().find(q => q.id === id); if (!t || !t.open || s.shells < t.cost) return null; s.shells -= t.cost; save(); return { id: 'trip', trip: t, m: { name: t.name, spot: t.spot, goals: [], light: t.light }, waves: [], clean: 0, hit: [], shells: 0 }; }
+    function land(run, level) {
+      const t = run.trip, w = run.waves; if (run.home) return run.home; if (!w.length) { s.shells += t.cost; save(); return run.home = { back: t.cost, total: 0, pay: 0, place: 0 }; }
+      const total = TRIPS.two(w), old = (s.trips[t.id] || [])[0], pay = earn(TRIPS.pay(t, total)), record = old !== undefined && total > old, more = record ? earn(t.cost * TRIPS.BEST) : 0; const place = TRIPS.enter(s.trips, t.id, total); save(); return run.home = { total, pay, more, record, place, first: old === undefined };
+    }
+    // The spare foil: once a heat, even if he goes home and comes back to it
+    function spare(run) { if (!api.has('spare') || run.spared) return false; const T = s.tour, k = run.id === 'tour' ? [T.seed, T.tier, T.season, T.stop, T.round].join('/') : ''; if (k && s.spared === k) return false; run.spared = true; if (k) { s.spared = k; save(); } return true; }
 
     const M = id => MISSIONS.find(m => m.id === id);
     function goals(id) { return s.goals[id] || (M(id) || { goals: [] }).goals.map(() => 0); }
@@ -156,11 +186,11 @@
     function rideEnd(run, f, level) {
       const o = { got: [], found: [], points: 0 }; s.waves++; for (const id in f.done) { if (!s.tricks[id]) { const pay = earn(FOUND[id] || 0); o.found.push({ id, name: T.TRICKS[id].name, pay }); } s.tricks[id] = (s.tricks[id] || 0) + f.done[id]; }
       o.points = earn(min(MOST, floor(f.pts / PER)) * (PAY[level] || 1)); o.record = f.pts > s.best && s.best > 0; s.best = max(s.best, f.pts); s.marks = max(s.marks, f.marks);
-      if (run && f.how === 'clean') run.clean++; if (run && run.heat) { if (run.id === 'tour') api.tour.wave(f.marks); run.waves.push(f.marks); }
+      if (run && f.how === 'clean') run.clean++; if (run && run.heat) { if (run.id === 'tour') api.tour.wave(f.marks); run.waves.push(f.marks); } else if (run && run.trip) run.waves.push(f.marks);
       o.got = check(run, f, level); o.shells = o.points + o.found.reduce((a, b) => a + b.pay, 0); save(); return o;
     }
     return api;
   }
-  const API = { create, MISSIONS, CHAPTERS, AFTER, LESSON, PRICES, BOOK, FOUND, PAY, tidy };
+  const API = { create, MISSIONS, CHAPTERS, AFTER, LESSON, PRICES, PRIZES, BOAT, KINDS, LOOK, stock, item, BOOK, FOUND, PAY, tidy };
   if (nd) module.exports = API; else (root.Foil = root.Foil || {}).campaign = API;
 })(typeof window !== 'undefined' ? window : globalThis);

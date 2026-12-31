@@ -162,7 +162,7 @@
     const style = doc.createElement('style'); style.textContent = CSS;
     const el = doc.createElement('section'); el.className = 'lok-panel'; el.hidden = true;
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Locker');
-    el.innerHTML = `<div class="lok-head"><h2>Locker</h2><div class="lok-modes" role="tablist" aria-label="Locker"><button type="button" class="lok-mode" role="tab" data-mode="">Gear</button><button type="button" class="lok-mode" role="tab" data-mode="1">Trick book</button></div></div><p class="lok-purse" aria-live="polite"></p>
+    el.innerHTML = `<div class="lok-head"><h2>Locker</h2><div class="lok-modes" role="tablist" aria-label="Locker"><button type="button" class="lok-mode" role="tab" data-mode="">Gear</button><button type="button" class="lok-mode" role="tab" data-mode="1">Trick book</button><button type="button" class="lok-mode lok-to" data-go="shop">Shop</button></div></div><p class="lok-purse" aria-live="polite"></p>
 <div class="lok-best" role="group" aria-label="Optimal kit for each place"><div class="lok-places">${(cb.spots || []).map(s => `<button type="button" data-best="${s.id}"><b>Optimal</b><span>${esc(s.name)}</span></button>`).join('')}</div><p aria-live="polite"></p></div>
 <div class="lok-segs" role="tablist" aria-label="Part to change">${GROUPS.map(([k, n]) => `<button type="button" class="lok-seg" role="tab" data-tab="${k}" aria-controls="lok-p-${k}">${n}</button>`).join('')}</div>
 <div class="lok-body"><div class="lok-pages">${GROUPS.map(page).join('')}</div>
@@ -175,7 +175,7 @@
     for (const b of $$('[data-id]')) b.dataset.name0 = b.getAttribute('aria-label');
     const std = $('.lok-std'), done = $('.lok-done'), buy = $('.lok-buy'), fmt = v => v.toLocaleString('en-US'); let shop = null;      // shop: in the campaign the gear has to be bought. {shells, owns(k, id), price(k, id), buy(k, id)}
     const wants = () => !shop ? [] : (tab === 'paint' ? ['colour'] : tab === 'ski' ? ['ski', 'skin'] : [tab]).filter(k => !shop.owns(k, sel[k])), cost = () => wants().reduce((a, k) => a + shop.price(k, sel[k]), 0);
-    const tabs = $$('.lok-seg'), modes = $$('.lok-mode'), book = $('.lok-book'); let reading = false;
+    const tabs = $$('.lok-seg'), modes = $$('.lok-mode[data-mode]'), toShop = $('.lok-to'), book = $('.lok-book'); let reading = false;
     // Every trick there is, what it pays and how to do it
     function write() {
       const T = root.Foil.tricks, got = cb.landed ? cb.landed() : {}, touch = host.classList.contains('touch'), say = s => esc(touch ? s.replace(/\bDown\b/g, 'Less gas').replace(/\bUp\b(?= right)/g, 'More gas') : s);
@@ -232,7 +232,7 @@
 
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b === done) finish();
+      if (b === done) finish(); else if (b === toShop) { finish(); if (cb.toShop) cb.toShop(tab); }
       else if (b.dataset.mode !== undefined) read(!!b.dataset.mode);
       else if (b === std) pick(std0());
       else if (b === buy) { if (shop && cost() <= shop.shells && !wants().some(k => shop.prize(k, sel[k]))) { for (const k of wants()) { shop.buy(k, sel[k]); current = { ...current, [k]: sel[k] }; } if (cb.bought) cb.bought(); render(); done.focus({ preventScroll: true }); } }
@@ -245,7 +245,7 @@
       if (!open || e.ctrlKey || e.metaKey || e.altKey) return;
       e.stopImmediatePropagation();
       const f = el.contains(doc.activeElement) ? doc.activeElement : null, key = e.key;
-      if (key === 'Escape' || (key === 'Enter' && f !== std && f !== buy && !(f && f.dataset.mode !== undefined && !!f.dataset.mode !== reading) && !(f && (f.dataset.best || f.dataset.tab && f.dataset.tab !== tab)))) { e.preventDefault(); if (!e.repeat) finish(); return; }
+      if (key === 'Escape' || (key === 'Enter' && f !== std && f !== buy && f !== toShop && !(f && f.dataset.mode !== undefined && !!f.dataset.mode !== reading) && !(f && (f.dataset.best || f.dataset.tab && f.dataset.tab !== tab)))) { e.preventDefault(); if (!e.repeat) finish(); return; }
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[key];
       if (reading && !(f && f.dataset.mode !== undefined && /Left|Right/.test(key)) && (step || ['Home', 'End', 'PageUp', 'PageDown', ' '].includes(key)) && !(key === ' ' && f && f !== book)) { e.preventDefault(); const h = book.clientHeight * 0.85; book.scrollTop += key === 'Home' ? -1e6 : key === 'End' ? 1e6 : key === 'PageUp' ? -h : key === 'PageDown' || key === ' ' ? h : step * 70; return; }
       if (step || key === 'Home' || key === 'End') {

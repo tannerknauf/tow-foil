@@ -40,7 +40,10 @@
 .lob-path .lob-past{color:#c4f7d0}.lob-path .lob-past::before{background:#7fe39a;box-shadow:none}.lob-path .lob-here::before{background:var(--hot,#ff5c2b);box-shadow:0 0 0 2px #fff}.lob-path .lob-here em{color:#ffd9a0}.lob-path .lob-next b,.lob-path .lob-next em{opacity:.8}
 .lob-rank{display:grid;grid-auto-flow:column;grid-template-rows:repeat(4,auto);grid-template-columns:1fr 1fr;gap:0 22px;max-width:390px;margin:9px 0 4px;padding:0;list-style:none;font-size:15px;line-height:22px}
 .lob-rank li{display:grid;grid-template-columns:18px 1fr auto;white-space:nowrap}.lob-rank .lob-me{font-weight:700;color:#ffd9a0}
-.scr .lob-shells{display:flex;align-items:center;font-weight:700;font-size:17px;min-height:44px}
+.scr .lob-shells{display:flex;align-items:center;gap:9px;font-weight:700;font-size:17px;white-space:nowrap}.lob-shells span{color:#ffd9a0}.scr .lob-shells:hover b{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}.lob-shells b{font-weight:600;font-size:16px}
+/* what he is saving for, and what his sponsor wants next */
+.lob-side{position:absolute;top:66px;right:22px;width:min(290px,calc(100% - 36px));z-index:2;display:grid;gap:14px}
+.scr .lob-side button{display:block;width:100%;text-align:left;font-size:15px;line-height:20px;font-weight:500}.lob-side b{display:flex;justify-content:space-between;gap:12px;font-size:16px;font-weight:700}.lob-side b u{text-decoration:none;font-weight:600;white-space:nowrap}.lob-side i{display:block;height:4px;margin-top:5px;background:rgba(255,255,255,.3)}.lob-side i s{display:block;height:100%;background:#ffd9a0}.lob-side button:hover b span{text-decoration:underline;text-underline-offset:4px}.lob-side span{display:block}
 .lob-who{margin-bottom:clamp(6px,1.6cqh,16px)}.lob-who div{display:flex;gap:4px 24px;flex-wrap:wrap}
 .scr .lob-who button{min-height:44px;font-size:17px;font-weight:600;opacity:.75;border-bottom:2px solid transparent}.scr .lob-who button:hover{opacity:1}.scr .lob-who [aria-checked=true]{opacity:1;font-weight:700;border-color:var(--hot,#ff5c2b)}
 .lob-who p{font-size:15px;line-height:20px;margin-top:5px}
@@ -49,9 +52,9 @@
 @container (max-height:620px){.scr:has(.lob-path) .lob-name{display:none}}
 @container (max-width:560px){.lob-path li{padding-bottom:8px}.lob-path+p{font-size:15px;line-height:20px}.scr:has(.lob-path) #marks,.scr:has(.lob-rank) #marks{visibility:hidden}}
 @container (max-height:560px){.lob-m:not([aria-checked=true]){display:none!important}}
-@container (max-height:430px){.lob-day,.lob-m>span q,.lob-m>span em{display:none!important}.lob-tour h3,.lob-tour h3+p,.lob-path span,.lob-path+p{display:none}.lob-path li{padding-bottom:3px}.scr .lob-drop{min-height:26px}.lob-name{display:none}}
+@container (max-height:430px){.lob-side,.lob-day,.lob-m>span q,.lob-m>span em{display:none!important}.lob-tour h3,.lob-tour h3+p,.lob-path span,.lob-path+p{display:none}.lob-path li{padding-bottom:3px}.scr .lob-drop{min-height:26px}.lob-name{display:none}}
 @container (max-width:760px){.lob-name{display:none}}
-@container (max-width:560px){.scr .lob-shells{font-size:15px}.scr .lob-modes button{padding:8px 10px}.lob-modes{gap:7px}.lob-modes b{font-size:16px;font-stretch:100%}.lob-modes span{display:none}.lob-chaps{gap:0 18px}.lob-chaps small{display:none}#start-tricks{display:none}.lob-rank{gap:0 16px;font-size:14px}.lob-day{flex-wrap:wrap}.scr .lob-m{min-height:29px}}`;
+@container (max-width:560px){.scr .lob-shells{font-size:15px;gap:6px}.lob-side{right:16px;width:auto;left:18px;gap:8px}.lob-side .lob-spon{display:none!important}.scr .lob-side button{min-height:38px;font-size:14px;line-height:18px}.scr .lob-modes button{padding:8px 10px}.lob-modes{gap:7px}.lob-modes b{font-size:16px;font-stretch:100%}.lob-modes span{display:none}.lob-chaps{gap:0 18px}.lob-chaps small{display:none}#start-tricks{display:none}.lob-rank{gap:0 16px;font-size:14px}.lob-day{flex-wrap:wrap}.scr .lob-m{min-height:29px}}`;
 
   // cb: {career, spots: {id: {name, size}}, level(), mode(m), mission(id), today(), cups()}
   function create(host, cb) {
@@ -63,8 +66,8 @@
     const who = put(make('div', 'lob-who', '<div role="radiogroup" aria-label="Who is riding"><button type="button" role="radio" data-own data-w="">Tow the foiler</button><button type="button" role="radio" data-own data-w="1">Just the ski</button></div><p></p>'));
     const chaps = put(make('div', 'lob-chaps'), 'Chapter'); chaps.setAttribute('role', 'tablist');
     const list = put(make('div', 'lob-list'), 'Mission'); list.setAttribute('role', 'radiogroup'); const tour = put(make('div', 'lob-tour'));
-    const purse = make('div', 'lob-shells'), button = (id, text) => { const b = make('button', 'scr-sw', text); b.type = 'button'; b.dataset.own = ''; b.id = id; return b; }, tricks = button('start-tricks', 'Tricks'), cups = button('start-cups', 'Trophies'); row.insertBefore(purse, locker); row.insertBefore(cups, locker); row.insertBefore(tricks, locker);
-    const name = make('div', 'lob-name', 'Tow foil'); host.querySelector('.scr').appendChild(name);
+    const side = make('div', 'lob-side', '<button type="button" data-own class="lob-pin"></button><button type="button" data-own class="lob-spon"></button>'), purse = make('button', 'scr-sw lob-shells'), button = (id, text) => { const b = make('button', 'scr-sw', text); b.type = 'button'; b.dataset.own = ''; b.id = id; return b; }, tricks = button('start-tricks', 'Tricks'), cups = button('start-cups', 'Trophies'); row.insertBefore(purse, locker); row.insertBefore(cups, locker); row.insertBefore(tricks, locker);
+    const name = make('div', 'lob-name', 'Tow foil'); host.querySelector('.scr').appendChild(name); host.querySelector('.scr').appendChild(side); purse.type = 'button'; purse.id = 'start-shop'; purse.dataset.own = '';
     let mode = 'campaign', at = 'learn', chap = 'one'; const sent = new Map();
     const ORDER = ['learn', ...C.MISSIONS.map(m => m.id)], about = id => id === 'learn' ? C.LESSON : C.MISSIONS.find(m => m.id === id), over = id => id === 'learn' ? career.learned : career.finished(id), inside = c => ORDER.filter(id => about(id).ch === c);
     // only what changed is written, and the keyboard stays where it was
@@ -95,9 +98,12 @@
     }
     function render() {
       for (const b of modes.children) b.setAttribute('aria-checked', String(b.dataset.m === mode));
-      const camp = mode === 'campaign', free = mode === 'free'; spots.hidden = who.hidden = !free; list.hidden = chaps.hidden = !camp; tour.hidden = mode !== 'tour'; purse.hidden = free;
+      const camp = mode === 'campaign', free = mode === 'free'; spots.hidden = who.hidden = !free; list.hidden = chaps.hidden = !camp; tour.hidden = mode !== 'tour';
       if (free) { const a = !!cb.solo(); for (const b of who.querySelectorAll('button')) b.setAttribute('aria-checked', String(!!b.dataset.w === a)); const p = who.querySelector('p'); p.hidden = !a; p.textContent = host.classList.contains('touch') ? 'Hold Less gas as you leave a wave to flip it.' : 'Hold Down as you leave a wave to flip it.'; }
-      fill(purse, SHELL + num(career.shells)); purse.setAttribute('aria-label', num(career.shells) + ' shells');
+      fill(purse, '<b>Shop</b>' + (free ? '' : `<span>${SHELL}${num(career.shells)}</span>`)); purse.setAttribute('aria-label', free ? 'Shop' : `Shop, ${num(career.shells)} shells`);
+      { const g = free ? null : career.goal(), id = !free && career.sponsors.on, S = id && career.sponsors.view(id), q = S && S.goals.find(q => !q.done), [a, b] = side.children; side.hidden = free || !g && !S; a.hidden = !g; b.hidden = !S;
+        if (g) { fill(a, `<b><span>${g.ready ? 'You can buy' : 'Saving for'} ${g.name}</span><u>${num(g.have)} of ${num(g.price)}</u></b><i><s style="width:${(100 * g.have / g.price).toFixed(0)}%"></s></i>`); a.dataset.to = g.k + '/' + g.id; }
+        if (S) fill(b, `<b><span>Riding for ${S.name}</span></b><span>${q ? q.text + (q.now ? '. ' + q.now : '') : 'Contract finished. They still pay extra'}</span>`); }
       { const d = career.daily(); day.hidden = !career.learned; day.disabled = d.done; fill(day, d.done ? `<b>Today</b><i>Done${d.streak > 1 ? `, ${d.streak} days in a row` : ''}. A new challenge tomorrow</i>` : `<b>Today</b><i>${d.text}, ${place(d.spot)}</i><u>${SHELL}${num(d.pay)}</u>`); }
       go.textContent = free ? 'Ready' : !camp ? career.learned ? career.tour.state.clock ? 'Carry on' : 'Start heat' : 'Learn to ride' : at === 'learn' ? 'Start lesson' : about(at).heat ? 'Start heat' : 'Start mission';
       if (camp) { fill(chaps, C.CHAPTERS.map(c => { const ids = inside(c.id), open = career.open(ids[0]), n = ids.filter(over).length; return `<button type="button" role="tab" data-own data-id="${c.id}" aria-selected="${c.id === chap}" aria-disabled="${!open}">${c.name}<small>${!open ? 'Locked' : n + ' of ' + ids.length}</small></button>`; }).join('')); fill(list, inside(chap).map(mission).join('')); }
@@ -109,13 +115,14 @@
     tour.addEventListener('click', e => pick(e, b => { drop = drop === b.dataset.id ? '' : b.dataset.id; render(); }));
     chaps.addEventListener('click', e => pick(e, b => { if (b.dataset.id === chap) return; const ids = inside(b.dataset.id); api.mission = ids.find(id => career.open(id) && !over(id)) || ids[0]; cb.mission(at); }));
     who.addEventListener('click', e => pick(e, b => { cb.setSolo(!!b.dataset.w); render(); })); day.addEventListener('click', e => { if (e.detail) day.blur(); if (!day.disabled) cb.today(); });
+    purse.addEventListener('click', e => { if (e.detail) purse.blur(); cb.shop(''); }); side.addEventListener('click', e => pick(e, b => cb.shop(b.dataset.to || 'sponsors')));
     tricks.addEventListener('click', e => { if (e.detail) tricks.blur(); cb.book(); }); cups.addEventListener('click', e => { if (e.detail) cups.blur(); cb.cups(); });
 
     const api = {
       get mode() { return mode; }, set mode(m) { drop = ''; mode = m === 'free' || m === 'tour' ? m : 'campaign'; if (mode === 'campaign') { at = career.next(); chap = about(at).ch; } render(); },
       get mission() { return at; }, set mission(id) { at = career.open(id) ? id : career.next(); chap = about(at).ch; render(); },
       get spot() { return mode === 'tour' ? career.tour.spot : about(at).spot; }, get solo() { return mode === 'campaign' && !!about(at).solo; }, render,
-      show(b) { for (const e of [modes, day, who, tricks, cups, name]) e.hidden = !b; purse.hidden = !(b && mode !== 'free'); if (b) render(); },
+      show(b) { for (const e of [modes, day, who, tricks, cups, name]) e.hidden = !b; purse.hidden = !b; side.hidden = true; if (b) render(); },
     };
     return api;
   }

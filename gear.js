@@ -51,6 +51,12 @@
   const RIDERS = [{ id: 'grayson', name: 'Grayson' }, { id: 'tanner', name: 'Tanner' }, { id: 'caitlin', name: 'Caitlin' }];
   const FITS = [{ id: 'classic', name: 'Wetsuit' }, { id: 'shorty', name: 'Shorty' }, { id: 'rash', name: 'Rash guard' }];      // the pieces of each are listed in blender/surf.py
   const DEFAULT = { rider: 'tanner', board: 'tow', wing: 'allround', mast: 'm80', tail: 'mid', ski: 'tow', skin: 'gold', colour: 'sun', suit: 'coral' };
+  // Looks: what he wears and what is painted on things. The lists are in mod/style.js, the sponsors in mod/brands.js. They change nothing about the ride.
+  const nd = typeof module !== 'undefined', LOOKS = { vest: ['VESTS', 'slim'], top: ['TOPS', 'block'], shorts: ['SHORTS', 'stripe'], helmet: ['HELMETS', 'none'], art: ['ARTS', 'plain'], wrap: ['WRAPS', 'none'] }, NONE = { id: '', name: '', price: 0, note: '', n: 0 };
+  const optional = (f, k) => { if (!nd) return (root.Foil || {})[k]; try { return require(f); } catch (e) { return null; } };
+  // everything there is of one kind, in order
+  const list = k => PARTS[k] || (k === 'skin' ? SKINS : k === 'colour' || k === 'suit' ? COLOURS : LOOKS[k] ? (optional('./mod/style.js', 'style') || {})[LOOKS[k][0]] || [] : k === 'sponsor' ? (optional('./mod/brands.js', 'brands') || {}).LIST || [] : []);
+  for (const k in LOOKS) DEFAULT[k] = LOOKS[k][1]; DEFAULT.sponsor = '';
   // The best board, wing, mast and tail for each spot and difficulty: 'board wing mast tail'. Found by riding the kits that suit each
   // skill on that spot's waves with a simulated rider of that skill. Easy goes by how long the rides last, Hard mostly by how far and fast they go.
   const OPTIMAL = {
@@ -61,8 +67,8 @@
   const optimal = (spot, level) => { const v = ((OPTIMAL[spot] || OPTIMAL.napali)[level] || '').split(' '); return { board: v[0], wing: v[1], mast: v[2], tail: v[3] }; };
   const find = (list, id, d) => list.find(p => p.id === id) || list.find(p => p.id === d);
   // fits and hues: what each of the three wears, and in which colour
-  const clean = s => { s = s || {}; const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k], DEFAULT[k]).id; for (const k of ['colour', 'suit']) o[k] = find(COLOURS, s[k], DEFAULT[k]).id; o.skin = find(SKINS, s.skin, DEFAULT.skin).id; o.rider = find(RIDERS, s.rider, DEFAULT.rider).id; o.fits = {}; o.hues = {}; for (const r of RIDERS) { const f = (s.fits || {})[r.id]; o.fits[r.id] = find(FITS, f === 'boards' ? 'rash' : f, 'classic').id; o.hues[r.id] = find(COLOURS, (s.hues || {})[r.id] || (r.id === o.rider ? s.suit : ''), 'coral').id; } o.suit = o.hues[o.rider]; return o; };
-  const parts = s => { s = clean(s); const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k]); o.colour = find(COLOURS, s.colour); o.suit = find(COLOURS, s.suit); o.skin = find(SKINS, s.skin); o.rider = find(RIDERS, s.rider); return o; };
+  const clean = s => { s = s || {}; const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k], DEFAULT[k]).id; for (const k of ['colour', 'suit']) o[k] = find(COLOURS, s[k], DEFAULT[k]).id; o.skin = find(SKINS, s.skin, DEFAULT.skin).id; o.rider = find(RIDERS, s.rider, DEFAULT.rider).id; o.fits = {}; o.hues = {}; for (const r of RIDERS) { const f = (s.fits || {})[r.id]; o.fits[r.id] = find(FITS, f === 'boards' ? 'rash' : f, 'classic').id; o.hues[r.id] = find(COLOURS, (s.hues || {})[r.id] || (r.id === o.rider ? s.suit : ''), 'coral').id; } o.suit = o.hues[o.rider]; for (const k in LOOKS) o[k] = (find(list(k), s[k], DEFAULT[k]) || { id: DEFAULT[k] }).id; o.sponsor = (find(list('sponsor'), s.sponsor) || NONE).id; return o; };
+  const parts = s => { s = clean(s); const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k]); o.colour = find(COLOURS, s.colour); o.suit = find(COLOURS, s.suit); o.skin = find(SKINS, s.skin); o.rider = find(RIDERS, s.rider); for (const k in LOOKS) o[k] = find(list(k), s[k]) || NONE; o.sponsor = find(list('sponsor'), s.sponsor) || NONE; return o; };
 
   function derive(sel) {
     const p = parts(sel), S = p.wing.cm2 / 1e4, AR = p.wing.ar, M = 85 + p.board.mass, B = P.BASE;
@@ -119,6 +125,6 @@
       rope: { label: 'Smooth rope', v: n(sqrt(s.REST / s.JERK) - 0.3 * s.WAKE, 0.1, 1.85) }, plow: { label: 'In whitewater', v: n(sqrt(s.PLOW), 0.45, 1.55) }, bed: { label: 'Sled', v: n(s.REACH, 2.2, 5.1), num: Math.round(k.sled.len * 3.281 * 10) / 10, unit: 'ft' }, trick: { label: 'Tricks', v: n(s.FLIP + 0.5 * s.POP, 2.8, 9) } };
   }
   function use(sel) { const p = parts(sel); P.setGear(derive(sel)); P.setSki(p.ski.phys); return p; }
-  const API = { PARTS, COLOURS, SKINS, RIDERS, FITS, hue: (s, id) => find(COLOURS, (s.hues || {})[id], 'coral').a, DEFAULT, OPTIMAL, optimal, clean, parts, derive, stats, use };
+  const API = { PARTS, COLOURS, SKINS, RIDERS, FITS, LOOKS, list, hue: (s, id) => find(COLOURS, (s.hues || {})[id], 'coral').a, DEFAULT, OPTIMAL, optimal, clean, parts, derive, stats, use };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).gear = API;
 })(typeof window !== 'undefined' ? window : globalThis);
