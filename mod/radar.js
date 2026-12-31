@@ -121,6 +121,11 @@
     if (top < 6) text(Math.round((P.shoreZ(r.x) - r.z) * 0.3281) * 10 + (v.w < 130 ? ' ft' : ' ft to beach'), v.w / 2, 20, 'center');
     marks(c, v, g, at, size, text);
   }
+  // The rim is the clock for letting go: it closes as the wave picks him up. Closed and lit is the moment; nearly closed is not yet.
+  function rim(c, v, p, lit) {
+    const R = v.w / 2, a = -Math.PI / 2; if (p < 0.03) return; c.save(); c.lineCap = 'butt'; c.lineWidth = 5; c.beginPath(); c.arc(R, R, R - 2.5, 0, 7); c.strokeStyle = 'rgba(4,24,34,.55)'; c.stroke();
+    c.beginPath(); c.arc(R, R, R - 2.5, a, a + 2 * Math.PI * p); c.strokeStyle = lit ? CORAL : '#fff'; c.stroke(); c.restore();
+  }
   // Boat, ski, rope and foiler. at: where a distance towards the beach falls on the map
   function marks(c, v, g, at, size, text) {
     const r = g.rider, k = g.ski, W = phys().W;
@@ -157,7 +162,7 @@
     if (!doc.getElementById('rad-style')) { const s = doc.createElement('style'); s.id = 'rad-style'; s.textContent = CSS; doc.head.appendChild(s); }
     const box = doc.createElement('div'), cv = doc.createElement('canvas'), c = cv.getContext('2d');
     box.className = 'rad-map'; box.setAttribute('aria-hidden', 'true'); box.appendChild(cv); host.appendChild(box);
-    const v = view(168, 168, 0, 0); let dpr = 0, stale = true, last = -1e9, shown = true;
+    const v = view(168, 168, 0, 0); let dpr = 0, stale = true, last = -1e9, shown = true, ring = 0;
     root.addEventListener('resize', () => { stale = true; });
     root.addEventListener('pointerdown', () => { stale = true; });   // first touch moves and shrinks the map
     function fit() {
@@ -175,7 +180,7 @@
         if (v.all) {                                         // the whole place, sliding along only when he gets near the edge
           v.k = v.w / (800 * K); const cx = W.both ? 0 : -70 * K, cz = 112 * K, dx = f.x - cx, dz = f.z - cz, d = Math.hypot(dx, dz), room = 345 * K, m = d > room ? (d - room) / d : 0; v.rx = cx + dx * m; v.rz = cz + dz * m;
         } else { v.zoom = 1.35; v.k = v.w / (WIDE * v.zoom * K); v.rx = r.air ? r.air.c[0] : f.x; v.rz = r.air ? r.air.c[2] : f.z; }
-        draw(c, v, g, push);
+        draw(c, v, g, push); { const lit = host.classList.contains('go'), to = lit ? 1 : g.mode === 'tow' && g.up ? Math.min(0.94, Math.max(0, push || 0)) : 0; ring += (to - ring) * (lit ? 1 : 0.25); rim(c, v, ring, lit); }
       },
       setVisible(b) { shown = !!b; box.style.display = shown ? '' : 'none'; last = -1e9; },
     };

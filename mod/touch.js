@@ -1,4 +1,4 @@
-// On-screen touch controls: steer pads (bottom left), gas pads and "Let go" (bottom right) on the tow; "Recentre" on the ride.
+// On-screen touch controls: steer pads (bottom left), gas pads and "Let go" (bottom right) on the tow; "Recenter" on the ride.
 (function (root) {
   const CSS = `
 .tch-root{position:absolute;inset:0;z-index:30;pointer-events:none;display:none;font:600 15px/1.15 Archivo,'Helvetica Neue',Arial,sans-serif;color:#fff}
@@ -94,7 +94,7 @@
     const dropSteer = pads(left, 'touchSteer', steerAt, [{ name: 'Steer left', svg: arrow('M15 5l-7 7 7 7') }, { name: 'Steer right', svg: arrow('M9 5l7 7-7 7') }]);
     const dropGas = pads(right, 'touchGas', gasAt, [{ name: 'Less gas', text: 'Less gas' }, { name: 'More gas', text: 'More gas' }]);
     button(ride, 'tch-pump', 'Pump', () => { if (mode === 'ride' && cb.pump) cb.pump(); });
-    button(ride, 'tch-rec', 'Recentre', () => { if (mode === 'ride' && cb.recentre) cb.recentre(); });
+    button(ride, 'tch-rec', 'Recenter', () => { if (mode === 'ride' && cb.recentre) cb.recentre(); });
 
     const drop = () => { dropSteer(); dropGas(); };
     function show() {

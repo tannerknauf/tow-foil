@@ -50,10 +50,11 @@
 .hud-k-speed .hud-track{width:13px}.hud-k-speed .hud-mark{left:23px}.hud-k-speed .hud-tick{width:21px}
 .hud-k-speed .hud-zone.hud-good{left:-5px;right:-5px;border:solid #fff;border-width:2px 0}
 .hud-ride .hud-towonly{display:none}.hud-tow .hud-rideonly{display:none}
-.hud-carried .hud-k-push .hud-fill{background:#a6f0b8}.hud-carried .hud-k-push .hud-val{color:#c4f7d0}
+.hud-carried .hud-k-push .hud-fill{background:var(--ok)}.hud-carried .hud-k-push .hud-val{color:var(--ok)}
 .hud-k-push{min-width:84px}
+.hud-fast .hud-fill{background:var(--ok)}.hud-fast .hud-tick.hud-jump{background:var(--ok)}.hud-fast .hud-word-jump{color:var(--ok);font-weight:700}
 .hud-alert .hud-fill{background:var(--hot,#ff5c2b)}
-.hud-alert .hud-val,.hud-alert .hud-lab{color:#ff9a78}
+.hud-alert .hud-val,.hud-alert .hud-lab{color:var(--warn)}
 .hud-cause{position:absolute;left:0;bottom:100%;margin-bottom:16px;padding:4px 12px 5px;border-radius:3px;background:var(--hot,#ff5c2b);text-shadow:none;font-weight:700;font-size:17px;line-height:22px;white-space:nowrap;visibility:hidden}
 .hud-cause.hud-show{visibility:visible}
 .hud-pad{position:absolute;left:50%;bottom:clamp(14px,3.4vh,30px);width:150px;height:96px;margin-left:-75px;border-radius:50px;border:1.5px solid rgba(255,255,255,.75);background:rgba(4,16,24,.24);display:none}
@@ -96,8 +97,8 @@
         at(el('hud-zone' + cls(kind), well), from, to);
       }
       for (const [v, words, kind] of b.marks) {
-        if (!b.zones.some(z => z[2].startsWith('good')) || /ride/.test(kind)) at(el('hud-tick' + cls(kind), track), v);
-        const m = el('hud-mark' + cls(/only/.test(kind) ? kind.replace('line ', '') : ''), track); at(m, v); m.textContent = words;
+        if (!b.zones.some(z => z[2].startsWith('good')) || /ride/.test(kind)) at(el('hud-tick' + cls(kind) + (words === 'jump' ? ' hud-jump' : ''), track), v);
+        const m = el('hud-mark' + cls(/only/.test(kind) ? kind.replace('line ', '') : ''), track); at(m, v); m.textContent = words; if (words === 'jump') m.classList.add('hud-word-jump');
       }
       el('hud-lab', cell).textContent = b.label;
       cells[key] = { b, base, cell, val, fill, v: b.lo, sent: -1, words: '', alert: false };
@@ -112,7 +113,7 @@
     let ry = 0, rw = 1, ringSent = '';
 
     let mode = 'tow', game = null, last = 0, textAt = -1e9, visible = true;
-    let causeOn = null, padOn = '', dx = 0, dy = 0, dotSent = '', stress = null, stressAt = -1e9, carried = false, wob = false;
+    let causeOn = null, padOn = '', dx = 0, dy = 0, dotSent = '', stress = null, stressAt = -1e9, carried = false, wob = false, quick = false;
 
     function show(key, target, k, words, alert) {
       const c = cells[key], b = c.b;
@@ -136,9 +137,10 @@
       const r = g.rider, ride = g.mode === 'ride' || (g.mode === 'down' && !!g.wasRide), m = ride ? 'ride' : g.mode === 'solo' || g.mode === 'rescue' ? g.mode : 'tow'; cells.speed.b.hi = m === 'solo' || m === 'rescue' ? 1.05 * Math.sqrt(P.SKI.THRUST / P.SKI.DRAG / 24) : 12 * P.W.SPEED;
       const words = fresh || m !== mode || now - textAt >= 100;
       if (words) textAt = now;
-      const was = mode; if (m !== mode) { mode = m; panel.className = 'hud-panel hud-' + m; }
+      const was = mode; if (m !== mode) { mode = m; panel.className = 'hud-panel hud-' + m; quick = false; }
 
       show('speed', num(r.V, 0), k, words, !ride && (g.stress === 'slow' || g.stress === 'fast') && g.mode === 'tow');
+      { const q = m === 'ride' && !r.air && num(r.V, 0) > P.JUMP.V * (quick ? 0.98 : 1); if (q !== quick) { quick = q; panel.classList.toggle('hud-fast', q); } }      // past the jump mark: the bar says so
       if (m === 'rescue') { show('health', well, m !== was ? 1 : k, words, num(well, 1) < 0.35); stress = null; }
       else if (ride) {
         pushes(push, fresh, dt, words);

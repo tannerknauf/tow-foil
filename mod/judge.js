@@ -38,6 +38,8 @@
   }
   // what would have scored more
   const HINT = { hard: 'Judges want a harder move: a snap under the crest or a full cutback.', fresh: 'Judges want something bolder: a tip-out carve or some air.', link: 'Judges want big moves back to back, with no gap between them.', kinds: 'Judges want variety: mix in a different big move.', flow: 'Judges want more speed and lean, and no quiet stretches.' };
-  const API = { HINT, score, worth, parts, word, MOVES, MAJOR, PART, WEIGHT, FALL, SANK };
+  // the five, in a word each, for the card after a wave. low: the one that held the score back
+  const SHORT = { hard: 'Difficulty', fresh: 'Boldness', link: 'Linking', kinds: 'Variety', flow: 'Flow' }, five = j => Object.keys(SHORT).map(k => ({ name: SHORT[k], v: j.parts[k], low: k === j.low }));
+  const API = { HINT, five, score, worth, parts, word, MOVES, MAJOR, PART, WEIGHT, FALL, SANK };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).judge = API;
 })(typeof window !== 'undefined' ? window : globalThis);
