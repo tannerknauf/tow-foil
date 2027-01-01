@@ -47,7 +47,7 @@
     const lineScore = r => -right() + clamp(r.x / (25 * P.W.k), -2, 2) + 1.2 * sin(r.psi);
     function shoulder(g, dt) {
       const r = g.rider, q = lineScore(r); score += (q - score) * min(1, dt / 0.7);
-      if (g.mode === 'tow') return P.W.both ? clamp((r.x - P.OFF[P.parts(r.x, r.z, g.t).id]) / (9 * P.W.k), -1, 1) : -1;      // which side of the peak he is being towed onto
+      if (g.mode === 'tow') { const e = P.W.both ? (r.x - P.OFF[P.parts(r.x, r.z, g.t).id]) / (9 * P.W.k) : -1; if (e * side < -0.4) side = -side; return side; }      // which side of the peak he is being towed onto
       if (g.mode === 'ride' && g.rideT < 4) {
         const p = P.parts(r.x, r.z, g.t), pick = 0.9 * clamp((r.x - P.OFF[p.id]) / (9 * P.W.k), -1, 1) + 2.2 * sin(r.psi) + 0.4 * clamp(q - 1.2 * sin(r.psi), -1, 1), sure = step(0.8, 2.2, g.rideT);
         if (sure < 0.5 && pick * side < 0) side = -side;
@@ -64,7 +64,7 @@
         o.yaw = dir + 0.3 * wrap(k.psi - dir);
         if (g.sea) {                                                // on a pick-up: turned part of the way to the swimmer, so the ski and he are both in the picture
           const e = wrap(atan2(g.sea[0] - k.x, g.sea[1] - k.z) - k.psi); o.yaw += clamp(0.55 * e, -44 * DEG, 44 * DEG) * (1 - step(1.9, 2.8, abs(e)));
-        } else if (g.on && g.up && !g.seat) o.yaw += 40 * DEG * S.side.x * swell(g);      // on the rope: as the swell gets under him the view comes round to it
+        } else if (g.on && g.up && !g.seat) o.yaw += 84 * DEG * S.side.x * swell(g);      // on the rope: as the swell gets under him the view comes round to it
         o.ax = f * dx + 1.2 * s - look * c; o.az = f * dz + 1.2 * c + look * s;   // look into the turn
       } else {
         const V = hypot(r.vx, r.vz), q = step(1, 2.5, V);
@@ -84,7 +84,7 @@
     }
 
     // The wave behind them on the rope: 0 while it is far off or still low, 1 once it stands up right behind him.
-    const swell = g => { const p = P.parts(g.rider.x, g.rider.z, g.t); return step(1.2, 3, p.H) * step(0.15, 0.5, P.prof(p, p.s) / p.H) * step(-0.6, 0.8, p.s / p.wf); };
+    const swell = g => { const p = P.parts(g.rider.x, g.rider.z, g.t); return step(1.2, 3, p.H) * step(0.12, 0.40, P.prof(p, p.s) / p.H) * step(-0.6, 0.8, p.s / p.wf); };
 
     // Lowest camera height that keeps the camera and its sight line `m` metres over the water, tau seconds from now.
     function need(g, x, z, tx, ty, tz, tau, m) {
@@ -147,7 +147,7 @@
       asp = aspect || 1.6; const r = g.rider, o = goals(g); orbit = 0;
       const x = r.x; side = x < 0 || !P.W.both ? -1 : 1; score = lineScore(r);
       set(S.yaw, wrap(o.yaw)); set(S.ax, o.ax); set(S.az, o.az); set(S.base, P.floor(r.x, r.z, g.t));
-      set(S.ride, g.mode === 'ride' ? 1 : 0); set(S.ride0, S.ride.x); set(S.down, g.mode === 'down' ? 1 : 0); set(S.side, g.mode === 'tow' ? shoulder(g, 0) : side);
+      set(S.ride, g.mode === 'ride' ? 1 : 0); set(S.ride0, S.ride.x); set(S.down, g.mode === 'down' ? 1 : 0); if (g.mode === 'tow' && P.W.both) side = r.x < P.OFF[P.parts(r.x, r.z, g.t).id] ? -1 : 1; set(S.side, side);
       set(S.roll, o.roll); set(S.fov, o.fov); set(S.wide, wideFor(aspect || 1.6)); set(S.lift, 0); set(S.air, 0); set(S.bank, 0); set(S.push, 0); set(S.tube, 0); set(S.tlift, 0); set(S.hop, 0); set(S.go, 0); set(S.out, 0); set(S.far, farFor(g)); set(S.big, bigFor(g));
       last = g; lx = r.x; lz = r.z;
       for (let i = 0; i < 40; i++) { S.ly.x = null; place(g, 0.05); }                  // let the lift settle
