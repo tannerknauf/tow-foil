@@ -252,7 +252,7 @@
       const kV = clamp(num(k.V, 0), 0, 25), rV = clamp(num(r.V, 0), 0, 22), wet = clamp(num(r.wet, 0), 0, 1), air = clamp(num(k.air, 0), 0, 1), skiUp = !!(k.fly && k.fly.on), up = (ride && flying ? 1 : 0) || (onSki && !towing && (skiUp || air > 0.9) ? 0.8 : 0);
 
       // held under: the world goes dull and low, and he hears his own heart
-      const sunk = mode === 'down' && !!g.held && swim; if (sunk !== under) { under = sunk; if (!sunk) { shot('highpass', 1300, 2600, 0.2, 0.05, 0.16); plop(4, 0.05); } }
+      const sunk = mode === 'down' && !!g.held && swim; if (sunk !== under) { under = sunk; if (!sunk && mode === 'down') { shot('highpass', 1300, 2600, 0.2, 0.05, 0.16); plop(4, 0.05); } }
       held += ((sunk ? 1 : 0) - held) * (1 - exp(-dt / 0.12)); to(n.head.frequency, 19000 * pow(330 / 19000, held), 200, 20000, 0.04);
       const hp = clamp(num(life, 1), 0, 1), weak = down && !g.ended ? step(0.62, 0.12, hp) : 0, heart = max(weak, sunk ? 0.45 : 0) * (mode === 'rescue' ? 0.4 : 1);
       if (heart > 0.05 && hp > 0 && now > tBeat) { const gap = mix(0.98, 0.52, weak); tBeat = now + gap; const a = 0.55 * heart; shot('tone', 74, 46, a, 0.012, 0.05, 0, { bus: n.ui }); shot('tone', 62, 40, a * 0.7, 0.012, 0.055, gap * 0.3, { bus: n.ui }); shot('lowpass', 210, 120, a * 0.35, 0.008, 0.03, 0, { bus: n.ui }); }
