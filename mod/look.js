@@ -6,6 +6,7 @@
   const T = {
     board: [[hex(0x2a3d47), [0.96, 0, 0]], [hex(0x3a505b), [0.96, 0, 0]], [hex(0x17323c), [0.85, 0, 0]]],
     foil: [[hex(0x3f525b), [0.30, 0, 0.8]], [hex(0x93a5aa), [0.26, 1, 0]]],
+    boat: [[hex(0x6f7d84), [0.62, 0, 0]], [hex(0x1b2a33), [0.55, 0, 0.1]], [hex(0x20262a), [0.75, 0, 0]], [hex(0x565f60), [0.95, 0, 0]], [hex(0x39454b), [0.70, 0, 0]], [hex(0x24303a), [0.88, 0, 0]], [hex(0xb9c3c6), [0.24, 1, 0]], [hex(0xd8c25a), [0.85, 0, 0]], [hex(0x24404a), [0.05, 0, 1]], [hex(0x0c2a3a), [0.10, 0, 1]], [hex(0xe9ebe6), [0.30, 0, 0.7]], [hex(0x15191c), [0.28, 0, 0.8]]],
   }, BASE = { sled: [0.62, 0, 0], board: [0.30, 0, 1], foil: [0.34, 0, 1], boat: [0.45, 0, 0.35], plain: [0.6, 0, 0] };
   function finish(kind, m, round) {
     const n = m.c.length / 3, out = new Float32Array(n * 3), t = T[kind] || [], c = m.c.slice ? m.c : Array.from(m.c);
