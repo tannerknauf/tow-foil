@@ -106,6 +106,12 @@ try {                                                               // goals don
   const a = c.near(run, 0, null); c.rideEnd(run, f, 'medium'); c.live(c.begin('cliff'), { time: 12, done: {} }, 'medium'); const b = c.near(c.begin('cliff'), 0, null), on = c.near(run, 0, { time: 5 }), again = C.create({ get: (k, d) => mem[k] || d, set() { } }), kept = again.near(again.begin('cliff'), 0, null);
   say(a === '' && b === 'Best 31 s' && on === 'Best 31 s' && kept === 'Best 31 s' && c.near(run, 2, { pts: 120 }) === '120', 'time on a wave shows the best try: ' + b, [a, b, on, kept].join(' | '));
 } catch (e) { say(false, 'time on a wave', e.stack.split('\n').slice(0, 3).join(' ')); }
+try {                                                               // flat out at an unbroken wave the ski keeps its way until it is on the face
+  const P = require('../physics.js'), was = P.W.id, low = []; P.setSpot('peahi');
+  for (let x = -200; x <= -120; x += 8) { const g = P.newGame('medium', { boat: true, solo: true, wave: 0.33 }), k = g.ski; for (let i = 0; i < 240; i++) P.stepGame(g, 1 / 240, { gas: 0, steer: 0 }); let z = 40; while (z < 260 && !(P.parts(x, z, g.t).s > 58 && P.parts(x, z, g.t).s < 61)) z++;
+    k.psi = Math.PI; k.x = x; k.z = z; k.vx = 0; k.vz = -16.5; k.thr = 0.95; k.y = P.height(x, z, g.t); let v = 99; for (let i = 0; i < 960 && !k.fly && !k.hit; i++) { P.stepGame(g, 1 / 240, { gas: 1, steer: 0, tricks: true }); if (P.parts(k.x, k.z, g.t).s < 9) break; v = Math.min(v, k.V); } low.push(v * P.MPH); }
+  P.setSpot(was); const m = Math.min(...low); say(low.length > 5 && m > 24 && m < 60, 'the ski keeps its speed on the way to a wave: never under ' + m.toFixed(0) + ' mph', low.map(v => v.toFixed(0)).join(' '));
+} catch (e) { say(false, 'the ski on the way to a wave', e.stack.split('\n').slice(0, 3).join(' ')); }
 try {                                                               // the shop: everything can be bought and worn, the shells add up, prizes cannot be bought, and any save loads
   const C = require('../mod/campaign.js'), G = require('../gear.js'), S = require('../mod/sponsors.js'), mem = {}, make = m => C.create({ get: (k, d) => m[k] || d, set: (k, v) => { m[k] = v; } }), c = make(mem), why = [];
   const save = () => JSON.parse(mem.campaign), rich = n => { const s = save(); s.shells = n; mem.campaign = JSON.stringify(s); return make(mem); }; c.learn(); let total = 0, n = 0;

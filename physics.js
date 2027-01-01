@@ -309,7 +309,7 @@
     { k.give = max(0, (k.give || 0) - 1.7 * dt); const deep = floor2(k.x, k.z, t) - 0.16 - k.give - k.y; let N = up / (M * G);
       if (deep > 0) {
         k.y += min(deep, 20 * dt); k.skim = 0.12; const n2 = 1 + hx * hx + hz * hz, need = max(0, clamp(wa.ht + hx * k.vx + hz * k.vz, -25, 25) - k.vy), J = min(need / n2, max(0, most - N) * G * dt); k.vy += J; k.vx -= J * hx; k.vz -= J * hz; N += J / (dt * G);
-        const wx = k.vx, wz = k.vz - wa.u, v = hypot(wx, wz), rest = need - J * n2, up1 = (hx * wx + hz * wz) / max(v, 0.1); if (rest > 0 && up1 > 0.02) { const lose = min(rest / up1, 62 * dt, 0.5 * v); k.vx -= lose * wx / v; k.vz -= lose * wz / v; }
+        const wx = k.vx, wz = k.vz - wa.u, v = hypot(wx, wz), rest = need - J * n2, up1 = (hx * wx + hz * wz) / max(v, 0.1); if (rest > 0 && up1 > 0.02) { const lose = min(rest / up1, 62 * dt, 0.5 * v) * step(0.6, 1.2, up1); k.vx -= lose * wx / v; k.vz -= lose * wz / v; }
       } else k.skim = max(0, (k.skim || 0) - dt);
       k.load += (min(N, 12) - k.load) * min(1, dt / 0.03);
       if (k.scrub > 0.001) { const q = min(k.scrub, 1.6 * k.scrub * dt / 0.16 + 0.02 * dt); k.scrub -= q; k.vx *= 1 - q; k.vz *= 1 - q; } }      // what a bad landing costs, over the next few tenths
