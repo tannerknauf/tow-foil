@@ -81,9 +81,9 @@
       `${WAVE}${SKY}${LIGHT} in vec3 P,N,C; out vec4 o; void main(){ o=wet(lit(C*C,normalize(N),P,vec3(0.62,0.0,0.0),1.0),P); }`, 'limb');
 
     // people: one smooth body moved by its bones
-    const SKIN = `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aI; layout(location=3) in vec4 aW; layout(location=4) in vec4 aC; layout(location=5) in vec4 aK; uniform mat4 uB[${F.people.BONES}];
+    const SKIN = `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aI; layout(location=3) in vec4 aW; layout(location=4) in vec4 aC; layout(location=5) in vec4 aK; layout(location=6) in vec2 aT; uniform mat4 uB[${F.people.BONES}];
       mat4 bone(){ return uB[int(aI.x)]*aW.x+uB[int(aI.y)]*aW.y+uB[int(aI.z)]*aW.z+uB[int(aI.w)]*aW.w; }`;
-    skin = prog(`${SKIN} uniform mat4 uVP; out vec3 P,N,Q; out vec4 vC,vK; void main(){ mat4 B=bone(); Q=aP/16000.0; vec4 w=B*vec4(Q,1.0); P=w.xyz; vC=aC; vK=aK; N=mat3(B)*aN; gl_Position=uVP*w; }`,
+    skin = prog(`${SKIN} uniform mat4 uVP; out vec3 P,N,Q,vT; out vec4 vC,vK; void main(){ mat4 B=bone(); vec3 t=vec3(aT,1.0-abs(aT.x)-abs(aT.y)); if(t.z<0.0) t.xy=(1.0-abs(t.yx))*(step(0.0,t.xy)*2.0-1.0); vT=mat3(B)*t; Q=aP/16000.0; vec4 w=B*vec4(Q,1.0); P=w.xyz; vC=aC; vK=aK; N=mat3(B)*aN; gl_Position=uVP*w; }`,
       `${WAVE}${SKY}${LIGHT}${F.people.glsl} out vec4 o; void main(){ vec3 c,m,n=normalize(N),to=normalize(uCam-P),g=normalize(cross(dFdx(P),dFdy(P))+vec3(1e-9)); g*=dot(g,to)<0.0?-1.0:1.0; float occ; person(Q,n,c,m,occ); if(kind!=4){ n=normalize(mix(n,g,smoothstep(0.12,-0.25,dot(n,to)))); if(!gl_FrontFacing){ n=g; occ*=0.4; m.x=1.0; } } o=wet(glowing(lit(c,n,P,m,occ),c,n,P,occ),P); if(uGhost<0.5) o.a=cover; }`, 'person');
     skinS = prog(`${SKIN} uniform mat4 uLP; void main(){ gl_Position=uLP*(bone()*vec4(aP/16000.0,1.0)); }`, `void main(){}`, 'person shadow');
 
@@ -387,7 +387,7 @@
     // a person: b.j is the skeleton, posed in b's own frame; o.id says who it is (mod/people.js)
     const crowd = [], bodies = {};
     function meet(id) {
-      const g = F.people.get(id).take(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(g.v); [[3, gl.SHORT, false, 0], [3, gl.BYTE, true, 8], [4, gl.UNSIGNED_BYTE, false, 12], [4, gl.UNSIGNED_BYTE, true, 16], [4, gl.UNSIGNED_BYTE, true, 20], [4, gl.UNSIGNED_BYTE, true, 24]].forEach(([n, t, norm, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, norm, 28, at); });
+      const g = F.people.get(id).take(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(g.v); [[3, gl.SHORT, false, 0], [3, gl.BYTE, true, 8], [4, gl.UNSIGNED_BYTE, false, 12], [4, gl.UNSIGNED_BYTE, true, 16], [4, gl.UNSIGNED_BYTE, true, 20], [4, gl.UNSIGNED_BYTE, true, 24], [2, gl.BYTE, true, 6]].forEach(([n, t, norm, at], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, norm, 28, at); });
       buf(g.i, gl.STATIC_DRAW, gl.ELEMENT_ARRAY_BUFFER); gl.bindVertexArray(null); return bodies[id] = { vao, fits: {}, rest: F.people.get(id).rest };
     }
     const lids = id => { const t = (T + id.length * 1.7) % 4.3, k = t < 0.16 ? Math.sin(t / 0.16 * Math.PI) : t > 2.9 && t < 3.05 && id.length % 2 ? Math.sin((t - 2.9) / 0.15 * Math.PI) : 0; return k; };      // everyone blinks now and then
