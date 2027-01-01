@@ -494,8 +494,8 @@
   function spring(g, dt, inp) {
     const r = g.rider, sy = inp.sy === undefined ? (inp.fwd || 0) : inp.sy, u = g.pumpT >= 0 && !g.popping ? g.pumpT / PUMP : -1, k = g.pumpK || 0;
     g.coil = max((g.coil === undefined ? 0.35 : g.coil) + (0.35 - (g.coil || 0)) * min(1, dt / 0.5), u >= 0 && u < 0.75 ? 0.35 + 0.65 * k * step(0, 0.35, u) : 0, 0.35 + 0.25 * clamp(sy, 0, 1));
-    if (sy > -0.55 || r.dep > 0.62 || r.wet > 0.2 || r.V < SLOW * JUMP.V) { g.push = 0; return 0; }
-    g.push = min(PUSH, (g.push || 0) + dt); return g.coil * step(0.55, 0.95, -sy) * sin(Math.PI * step(-0.15, 1, g.push / PUSH)) * clamp(r.dep / 0.06, 0, 1) * F.PUMPF ** 0.4;      // over in a moment: then they are straight, and there is no more to give
+    if (sy > -0.5 || r.dep > 0.62 || r.wet > 0.2 || r.V < SLOW * JUMP.V) { g.push = 0; return 0; }
+    g.push = min(PUSH, (g.push || 0) + dt); return g.coil * step(0.5, 0.85, -sy) * sin(Math.PI * step(-0.15, 1, g.push / PUSH)) * clamp(r.dep / 0.06, 0, 1) * F.PUMPF ** 0.4;      // over in a moment: then they are straight, and there is no more to give
   }
 
   /* ---------- in the barrel ----------
@@ -797,7 +797,7 @@
     const way = 0.45 * sx + 0.55 * clamp(r.ph / 0.6, -1, 1), w = abs(way), R = [-cos(psi), 0, sin(psi)], pull = clamp(-sy, 0, 1);
     const m = step(0.12, 0.62, w / (w + 0.55 * pull + 0.001)), q = w > 0.12 ? Math.sign(way) : Math.sign(R[2]) || 1, up = mix(0.30, 1, m), tip = sqrt(1 - up * up), k = [R[0] * tip, -q * up, R[2] * tip];
     // The wing gives him the turning too, in the same last shove, so a weak pop barely turns him. With no height to come round in, it is only a nose-high hop.
-    const kick = clamp((r.vy - 1.8) / 2.4, 0, 1), spun = (pull > 0.62 || w > 0.34) && kick > 0.3, rate = spun ? (3.7 + 1.9 * max(pull, min(1, 1.3 * w))) * (0.72 + 0.28 * kick) : 0;
+    const kick = clamp((r.vy - 1.8) / 2.4, 0, 1), spun = (pull > 0.62 || w > 0.34) && kick > 0.3, rate = spun ? (3.7 + 1.9 * max(pull, min(1, 1.3 * w))) * (0.72 + 0.28 * kick) * (1 + 0.28 * m) : 0;      // upright he is narrow, so a spin comes round quicker than a flip
     r.air = { t: 0, k, rate, ang: 0, w: spun ? clamp(r.thv, 0, 3) * tip : 0, u: 0, spun, psi: r.psi, th: r.th, ph: r.ph, tv: spun ? 0 : r.thv, go: psi, c: [r.x + a.u[0] * COM, r.y + a.u[1] * COM, r.z + a.u[2] * COM], vy0: r.vy, load0: r.load, tuck: 0, open: 0, tl: max(0.1, 2 * r.vy / G), aim: r.th, top: 0, need: 0 };
     r.air.y0 = r.air.c[1]; r.thv = r.phv = 0; g.jumps = (g.jumps || 0) + 1;
   }
@@ -811,7 +811,7 @@
     const dk = clamp(1 - max(0, r.dep || 0) / W.D, 0, 1), vf = max(3, (r.vx * sin(r.psi) + (r.vz - wa.u) * cos(r.psi))), qS = 0.5 * RHO * vf * vf * F.S;
     return clamp(F.M * G / (qS * F.CLA) - F.A0 + atan2(r.vy - wa.w * dk, vf), -0.4, 0.4);
   }
-  const DIP = 1.9, LIFT = 0.9;                                       // how fast he can tip the board in the air with his weight, nose down and nose up (rad/s)
+  const DIP = 2.5, LIFT = 1.0;                                       // how fast he can tip the board in the air with his weight, nose down and nose up (rad/s)
   function flight(g, dt, inp) {
     const r = g.rider, t = g.t;
     if (!r.air) r.xw += (0 - r.xw) * min(1, dt / 0.15); r.lw += (0 - r.lw) * min(1, dt / 0.15); r.stand = 1; r.wet = 0; r.vent = 0.3;
@@ -839,7 +839,7 @@
     const A = r.air, sy = inp.sy === undefined ? (inp.fwd || 0) : inp.sy; A.t += dt; const c = A.c;
     { const x = c[0] + r.vx * A.tl, z = c[2] + r.vz * A.tl, wl = water(x, z, t + A.tl), drop = c[1] - wl.h - F.MAST - COM, d = r.vy * r.vy + 2 * G * drop; A.tl += (max(0.03, (r.vy + sqrt(max(0, d))) / G) - A.tl) * min(1, dt / 0.03);      // where and when he comes down
       // Coming down right: nose dipped towards the way he is falling, so the wing slices in and does not slap, but never so far that the board follows it under
-      const slope = Math.atan(wl.hx * sin(A.go) + wl.hz * cos(A.go)), path = atan2(r.vy - G * A.tl - wl.w, max(3, r.vx * sin(A.go) + (r.vz - wl.u) * cos(A.go))); A.aim += (clamp(mix(slope, path, 0.45), -0.55, 0.35) - A.aim) * min(1, dt / 0.06); }
+      const slope = Math.atan(wl.hx * sin(A.go) + wl.hz * cos(A.go)), path = atan2(r.vy - G * A.tl - wl.w, max(3, r.vx * sin(A.go) + (r.vz - wl.u) * cos(A.go))); A.aim += (clamp(mix(slope, path, 0.35), -0.55, 0.35) - A.aim) * min(1, dt / 0.06); }
     // Finger back: curled up, so he goes round faster. Finger forward: stretched out, so he goes round slower. How much he is turning was settled when he left the water.
     const left = A.spun ? 2 * Math.PI - A.ang : 0; let u = A.spun ? clamp(-sy, -1, 1) : 0;
     if (A.spun) { const v = left / A.tl / A.rate; u = mix(u, clamp(v > 1 ? (v - 1) / TUCK : (v - 1) / OPEN, -1, 1), g.lv.spot); }      // the easier modes help him find the landing
@@ -861,7 +861,7 @@
     if (!hit && !flop) return;
     // Landing. The wing goes in along the way he falls, mast upright, pointing where he is going. The faster he comes down, the less it forgives.
     const go = [sin(A.go), 0, cos(A.go)], rt = [-cos(A.go), 0, sin(A.go)], hard = max(0, -r.clrv), tol = g.lv.land * (1 - 0.35 * step(3.5, 8.5, hard)), pit = Math.asin(clamp(f[1], -1, 1)) - A.aim, fwd = dot3(f, go), yaw = atan2(dot3(f, rt), fwd), rol = Math.asin(clamp(dot3(uu, rt), -1, 1));
-    const by = { high: max(0, pit) / 0.34, low: max(0, -pit) / 0.27, side: abs(yaw) / 0.48, tilt: abs(rol) / 0.42 }; let over = max(by.high, by.low, by.side, by.tilt) / tol; const any = g.lv.any && hit && uu[1] > 0.12; if (any) over = min(over, 0.95);      // on Easy, foil first is good enough
+    const by = { high: max(0, pit) / 0.44, low: max(0, -pit) / 0.28, side: abs(yaw) / 0.48, tilt: abs(rol) / 0.42 }; let over = max(by.high, by.low, by.side, by.tilt) / tol; const any = g.lv.any && hit && uu[1] > 0.12; if (any) over = min(over, 0.95);      // on Easy, foil first is good enough
     const white = foam(wx, wz, t) > 0.45;
     if ((any || uu[1] > 0.3 && fwd > 0) && over < 1 && !white && (hit || r.clr < 0)) {
       // bite: how much of its lift the wing has as it goes in. hang: how long the air stays on it. impact: 0 to 1, for the picture and the sound
