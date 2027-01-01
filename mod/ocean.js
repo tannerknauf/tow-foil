@@ -36,7 +36,7 @@ vec3 shadeWater(vec3 P, vec3 N, vec3 cam, float t, vec3 sun, WaveP wp, float s, 
   vec2 g = (ga + gb * nearB + gc * nearC) * ruff * calm;
   // old foam lying on the water, in torn lace: the wave pulls it up its face into long threads
   float nearL = 1.0 - smoothstep(70.0, 260.0, dist); vec4 L = texture(uFoam, vec2(xz.x, xz.y * mix(0.80, 0.24, face)) / 8.3 + 0.08 * vec2(gust, -gust));
-  float rough = 0.0019 + (0.0070 * (1.0 - nearC) + 0.0090 * (1.0 - nearB)) * ruff * ruff * calm + 0.0300 * smoothstep(40.0, 600.0, dist);          // ripples too small to see still blur the light
+  float rough = 0.0019 + (0.0070 * (1.0 - nearC) + 0.0090 * (1.0 - nearB)) * ruff * ruff * calm + 0.0340 * smoothstep(12.0, 260.0, dist);          // ripples too small to see still blur the light
   vec3 n = normalize(normalize(N) + vec3(-g.x, 0.0, -g.y));
   float nv = dot(n, -v), nw = 0.5 * (nv + sqrt(nv * nv + 0.008)); n = normalize(n - v * (nw - nv)); nv = nw;             // ripples leaning away from the eye hide behind the next one
   float nl = max(dot(n, sun), 0.0);
@@ -60,7 +60,7 @@ vec3 shadeWater(vec3 P, vec3 N, vec3 cam, float t, vec3 sun, WaveP wp, float s, 
   vec4 rib = vec4(0.5); float sheet = 0.0;
   if (lipv.z > 0.5) {
     rib = texture(uFoam, vec2(xz.x * ${v(0.33 / Math.sqrt(k))}, xz.y * 0.035)); sheet = smoothstep(0.0, 0.45, lipv.x);
-    body = mix(body, (OC_TURQ * (0.20 + 0.20 * lipv.x) + OC_GLOW * lipv.x * lipv.x * (0.10 + 0.70 * toSun)) * uSunC * (0.45 + 1.1 * rib.a), 0.80 * sheet * (1.0 - fm));
+    body = mix(body, (OC_TURQ * (0.16 + 0.18 * lipv.x) + OC_GLOW * lipv.x * lipv.x * (0.10 + 0.70 * toSun)) * uSunC * (0.45 + 1.1 * rib.a), 0.80 * sheet * (1.0 - fm));
     fm = mix(fm, smoothstep(0.10, 1.05, fm + 1.1 * (rib.r - 0.45) * smoothstep(0.0, 0.3, lipv.x)), sheet);                  // it tears into threads of white as it falls
     body *= 1.0 - 0.62 * lipv.y * (1.0 - 0.35 * lipv.x);
   }
@@ -112,7 +112,7 @@ vec3 shadeWater(vec3 P, vec3 N, vec3 cam, float t, vec3 sun, WaveP wp, float s, 
   if (ew > 0.01) { float q = texture(uFoam, vec2(xz.x * 0.31, xz.y * 0.09)).r * 0.6 + texture(uFoam, vec2(xz.x * 0.97, xz.y * 0.21) + 0.4).r * 0.4; white = max(white, ew * ocBand(-1.4, -0.3, 0.05, 0.9, sw) * smoothstep(0.55, 0.78, q)); }
   // scattered whitecaps and flecks where the wind sea is sharpest
   float cap = uLow > 0.5 ? 0.0 : smoothstep(1.9, 3.1, A.w * 0.7 + B.w * 0.55) * smoothstep(0.52, 0.75, gust) * (1.0 - face) * nearB; white = max(white, 0.55 * cap * smoothstep(0.45, 0.7, L.r));
-  float th1 = 0.78 - 0.20 * smoothstep(0.42, 0.72, gust) - 0.04 * reef + 0.020 * (B.z + C.z * nearC + C.w * nearC); white = max(white, nearL * (0.30 + 0.70 * max(face, reef)) * smoothstep(th1, th1 + 0.28, L.r) * (0.35 + 0.9 * L.b));
+  float th1 = 0.78 - 0.20 * smoothstep(0.42, 0.72, gust) - 0.04 * reef + 0.020 * (B.z + C.z * nearC + C.w * nearC); white = max(white, nearL * (0.30 + 0.70 * max(face, reef)) * smoothstep(th1, th1 + 0.28, L.r) * (0.35 + 0.9 * L.b) * smoothstep(${v(-30 * k)}, ${v(-14 * k)}, wp.d));
   if (white > 0.002 || fm > 0.01) {
     float wrap = clamp((dot(fn, sun) + 0.60) / 1.60, 0.0, 1.0), deepIn = smoothstep(0.22, 0.72, lumpy);
     vec3 fc = vec3(0.70, 0.735, 0.755) * (skyAmb(0.4 + 0.6 * fn.y) * (0.50 + 0.52 * deepIn) + uSunC * 0.335 * wrap * mix(0.35, 1.0, sh) * (0.46 + 0.54 * deepIn)) * froth; fc *= 1.0 - 0.55 * lipv.y;

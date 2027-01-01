@@ -148,7 +148,7 @@ vec3 waveFold(WaveP p, float x, float v, float cz, float t, out vec4 m) {       
   if (amp > 0.001) {
     float roll = 1.2 * t * sqrt(p.H + 0.5), a = (s > 0.0 ? s - y : s + y - 2.0 * p.H);                      // distance down the front of the bore: it tumbles down it
     float n1 = foldNoise(vec2(x, a - roll) * sc + p.ph * 9.0), n2 = foldNoise(vec2(x * 0.38 + 31.0, a * 0.45 - roll * 0.35) * sc), n3 = foldNoise(vec2(x + 5.0, a - 1.4 * roll) * sc * 2.6);
-    float lump = 1.05 * sqrt(abs(2.0 * n2 - 1.0) + 0.02) + 0.55 * sqrt(abs(2.0 * n1 - 1.0) + 0.02) + 0.10 * n3 - 0.88;      // round tops, narrow creases
+    float lump = 0.60 * sqrt(abs(2.0 * n2 - 1.0) + 0.02) + 0.70 * n1 + 0.42 * n3 - 0.88;      // round tops, narrow creases
     float up = clamp(0.5 - 0.5 * s / (0.6 * p.H + 0.4), 0.25, 1.0);                                     // swells upward on top, outward on the front
     y += amp * lump * 1.9 * up; s += amp * lump * 1.5 * (1.0 - 0.7 * up);
     if (v > 3.0) y += live * foam * foam * fade * p.H * 0.13 * smoothstep(0.25, 0.8, 0.6 * n2 + 0.4 * n1);       // the splash that jumps up where the lip lands
