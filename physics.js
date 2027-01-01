@@ -325,7 +325,7 @@
     k.slam = k.hard || 0; k.hard = 0; if (up <= 0) k.wasAir = (k.wasAir || 0) + dt; else if (wet > 0.3) k.wasAir = 0;
     if (wet > 0.3) { const n = k.left || (k.left = {}); n.along = hx * s + hz * c; n.steep = max(n.along, (n.steep || 0) - 0.8 * dt); n.across = -hx * c + hz * s; n.rate = k.rate; n.V = k.V;      // how it left the water: the steepest of the last moments, the slant, the turn
       k.leapt = 0; }
-    if (k.wasAir > 0.03) launch(k, t);
+    if (k.wasAir > 0.03 && !(k.skim > 0.119)) launch(k, t);      // not while the wave is still lifting the hull
   }
 
   /* ---------- the ski in the air ----------

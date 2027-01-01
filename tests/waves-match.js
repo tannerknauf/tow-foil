@@ -1,6 +1,6 @@
 // GLSL wave == JS wave at every spot (transpiles the GLSL text; test only)
 const P=require('../physics.js'),G=require('../mod/waveglsl.js');
-const mod=(a,n)=>a-n*Math.floor(a/n),smoothstep=(a,b,v)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k)},mix=(a,b,k)=>a+(b-a)*k,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),{exp,abs,max,min,cosh,sin,sqrt,pow,floor}=Math,int=Math.trunc,vec4=(x,y,z,w)=>({x,y,z,w});
+const mod=(a,n)=>a-n*Math.floor(a/n),smoothstep=(a,b,v)=>{const k=Math.min(1,Math.max(0,(v-a)/(b-a)));return k*k*(3-2*k)},mix=(a,b,k)=>a+(b-a)*k,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),{exp,abs,max,min,cosh,sin,cos,sqrt,pow,floor}=Math,int=Math.trunc,vec4=(x,y,z,w)=>({x,y,z,w});
 let bad=0;for(const sp of Object.keys(P.SPOTS)){P.setSpot(sp);let s=G.glsl;
  const names=/struct WaveP \{(.*?)\}/.exec(s)[1].split(';').map(x=>x.trim().split(' ')[1]).filter(Boolean);
  s=s.replace(/struct WaveP.*\n/,'').replace(/vec3 waveN[\s\S]*?\n}\n/,'').replace(/float fold(Back|Front).*\n/g,'').replace(/const \w+ (\w+)\[\d+\] = \w+\[\d+\]\((.*)\);/g,'const $1=[$2];').replace(/const float WK/,'const WK')
