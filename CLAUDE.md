@@ -25,7 +25,7 @@ The people who own this game do not code. Do the technical work for them and exp
 - Waves are judged like the WSL, and strictly: a 9 has to be nearly perfect. A fall never scores more than 3. That is only for a fall on the face. Once he is over the back, or clearly on his way over it, the wave is finished clean: a breach, a touchdown or a fall out there costs nothing. On the soft shoulder in front of the wave he holds it straight to finish. Touching down on the face is not a fall either: he loses speed and can pump back up, and his line carries on.
 - Jumps are real, and hard: height only comes from speed turned upward. About 9 ft is a very good foil air. Nothing flies 80 ft.
 - The barrel is hard but possible: a good line holds it, a sloppy one gets caught.
-- While he rides, the normal camera stays behind him and turns when he turns, leaning a little towards the wave so it still towers beside him.
+- The camera is the one from 28 December: behind him, turning smoothly after him. Two later versions (hung on the wave, and a quicker follow) were tried and he asked for this one back. Don't change how it moves unless he asks.
 - Shells need a purpose: the shop, sponsors and swell trips. Sponsors are made-up brands, never real names or logos. Two look at a rookie, more at each tour, all of them at the World Championship. Signing ties him to one: 10 minutes on the water for the small ones, the rest of the tour season for the others.
 - The tour is a ladder: Rookie, Amateur, Pro, World Championship. Only winning the season opens the next one. Nothing skips a step.
 - After a title he goes straight back to the lobby. No extra screen.
