@@ -49,7 +49,7 @@
   const showBest = () => { for (const id of F.spots.IDS) { const b = record(id); screens.best(id, b ? 'Your longest ride: ' + clock(b) : ''); } };
   function rideFacts() {
     if (!g.wasRide || !(g.rideT > 3)) return null;
-    const old = record(P.W.id), far = (g.far || 0) * 3.281, Z = result && result.f, f = [...(Z ? [[F.scoreboard.num(Z.pts), 'points' + (Z.plus ? ', streak +' + Math.round(Z.plus * 100) + '%' : '')], [Z.marks.toFixed(1), 'wave score, ' + F.judge.word(Z.marks)], ...(Z.best ? [[Z.best.name, 'best move, ' + F.scoreboard.num(Z.best.pts)]] : [])] : []), [clock(g.rideT), 'ride'], ...(Z ? [] : [[far > 2640 ? (far / 5280).toFixed(1) + ' mi' : Math.round(far / 10) * 10 + ' ft', 'distance']]), [Math.round((g.fast || 0) * P.MPH) + ' mph', 'top speed']];
+    const old = record(P.W.id), far = (g.far || 0) * 3.281, Z = result && result.f, f = [...(Z ? [[F.scoreboard.num(Z.pts), 'points' + (Z.plus ? ', streak +' + Math.round(Z.plus * 100) + '%' : '')], ...(Z.best ? [[Z.best.name, 'best move, ' + F.scoreboard.num(Z.best.pts)]] : [])] : []), [clock(g.rideT), 'ride'], ...(Z ? [] : [[far > 2640 ? (far / 5280).toFixed(1) + ' mi' : Math.round(far / 10) * 10 + ' ft', 'distance']]), [Math.round((g.fast || 0) * P.MPH) + ' mph', 'top speed']];
     if (g.tubeBest > 0.7) f.push([g.tubeBest.toFixed(1) + ' s', 'in the barrel']);
     if (g.rideT > old + 0.5) { store.set('best.' + P.W.id, g.rideT.toFixed(1)); showBest(); if (old) f.push(['Longest yet', 'last best ' + clock(old)]); } else if (!Z) f.push([clock(old), 'your longest here']);
     return f;
@@ -200,7 +200,7 @@
   function leaveWave() { if (run && run.trip && !run.home && g.mode === 'ride') career.rideEnd(run, { ...tricks.facts(), marks: tricks.judged('fell').score }, level); if (run && run.heat && g.mode === 'ride' && !R.over(run.heat)) career.rideEnd(run, { ...tricks.facts(), marks: tricks.judged('fell').score }, level); if (run && run.id === 'tour' && !run.end) career.tour.clock(run.heat.time); }
   // keep: the same run goes on from the boat, as it does in a heat
   function fresh(keep) {
-    field.reset();
+    field.reset(); if (playing) screens.veil();
     setPaused(false); ended = after = result = null; fresher = []; spun = false; tricks.reset(); board.reset(); if (!keep || !run) { run = deal(); sheet = []; } borrow(playing);
     endShow(); if (playing) lightUp(run && (run.m.light || run.id === 'tour' && run.heat.through === 1) ? 'gold' : opt.light); const look = !keep && run && run.heat && !run.heat.time;
     g = P.newGame(level, playing || !g ? { boat: true, side: Math.random() < 0.5 ? -1 : 1, wave: Math.random(), solo: alone() } : undefined); acc = 0; pumpReq = false; ui.classList.remove('go'); ui.classList.add('towing'); tumble = driver = null; lift = null; screens.cue(''); screens.marks([]); lastMode = 'tow'; releaseReq = false; g.look = 0; carded = false; health.reset();
@@ -229,7 +229,7 @@
     if (!after) { leaveWave(); if (run && run.id === 'tour' && R.late(run.heat) && !run.end) { run.end = career.tourEnd(level); } }
     if (run && run.trip) career.land(run, level); const home = !!flight; flight = null;
     const book = after === 'book', back = today; today = false; playing = false; ended = after = run = null; if (lesson) { lesson = null; setMode(wantLevel || 'medium'); } setPaused(false); input.unlock(); releaseReq = pumpReq = false; document.body.classList.remove('playing'); ui.classList.remove('go', 'towing');
-    lightUp(opt.light); tumble = driver = null; lift = null; screens.cue(''); g = P.newGame(level); homeStart(); wake.reset(); dots.clear(); screens.hideDown(); screens.showStart(); hud.setVisible(false); radar.setVisible(false); audio.event('up'); canvas.focus({ preventScroll: true });
+    screens.veil(); lightUp(opt.light); tumble = driver = null; lift = null; screens.cue(''); g = P.newGame(level); homeStart(); wake.reset(); dots.clear(); screens.hideDown(); screens.showStart(); hud.setVisible(false); radar.setVisible(false); audio.event('up'); canvas.focus({ preventScroll: true });
     if (back) setGame(lobby.mode); else if (campaign) { lobby.mission = career.next(); if (home) swell(null); toSpot(lobby.spot); } borrow(false); lobby.show(true); board.setVisible(false); if (book) openPage(locker, 'book');
   }
   // Space after a fall: over to the ski, which goes and gets him.
@@ -252,6 +252,7 @@
   }
   let carded = false, free = 0;
   function onRope() {
+    screens.veil();
     let n = null; for (let tries = 0; tries < 4; tries++) {
       n = P.newGame(level, { wave: Math.random() }); const drive = F.auto.create({ side: P.W.both && Math.random() < 0.5 ? 1 : -1 }), c = {}; let up = 0; for (let i = 0; i < 240 * 16 && up < 0.8 && n.mode === 'tow'; i++) { drive(n, c, DT); P.stepGame(n, DT, c); if (n.up) up += DT; } if (n.mode === 'tow' && n.up) break;
     }
@@ -407,13 +408,19 @@
   // How a heat came out: the headline, what it paid, what someone had to say about it, and where to go next
   function heatCard(got) {
     const h = run.heat, t = R.table(h), me = t.find(r => r.me), e = run.end, foe = me.place === 1 ? t[1] : t[0], quote = `${foe.name}: \u201c${R.say(foe.id, me.place === 1 ? 'lost' : 'won', run.id + h.waves.join())}\u201d`, th = R.TH[me.place];
-    const c = { got, home: homeWord(), facts: [[R.two(h.waves).toFixed(1), 'heat total'], ...t.filter(r => !r.me).map(r => [r.total.toFixed(1), r.name])], tip: R.story(h) + ' ' + quote, head: me.place === 1 ? 'You won the heat' : `${th} in the heat` };
+    const c = { got, home: homeWord(), facts: [[R.two(h.waves).toFixed(1), 'heat total'], ...t.filter(r => !r.me).map(r => [r.total.toFixed(1), r.name])], tip: R.story(h) + ' ' + quote, head: me.place === 1 ? 'You won the heat' : `${th} in the heat` }; if (me.place > h.through) { c.near = { now: (t[h.through - 1].total - me.total).toFixed(1), text: `behind ${t[h.through - 1].name}` }; c.tip = quote; }
     if (!e) { after = 'again'; c.only = 'Surf it again'; return c; }
     if (e.through) { after = 'again'; c.head = me.place === 1 ? 'You won the semi-final' : 'Through to the final'; c.only = 'On to the final'; return c; }
     after = 'home'; c.last = true; c.only = 'Back to the tour'; const where = F.spots.LOOKS[e.spot].name; c.head = e.final ? me.place === 1 ? `You won ${where}` : `${th} at ${where}` : 'Out in the semi-final';
     if (e.pay) c.got.push(`Prize money${pays(e.pay)}`); c.got.push(`${F.scoreboard.num(e.points)} tour points. ${R.TH[e.rank]} of 8 ${e.seasonOver ? 'at the end of the season' : 'so far'}`);
     if (e.seasonOver) c.got.push(e.champion ? (audio.event('title'), `You are the ${e.name} champion`) : `${R.who(e.board[0].id) ? R.who(e.board[0].id).name : 'You'} won the ${e.name}`); if (e.up) c.got.push(`The ${career.tour.tier.name} is open`); else if (e.seasonOver && !e.champion) c.got.push('Win a season to move up. A new one starts now');
     for (const q of e.cups) c.got.push(cupLine(q)); return c;
+  }
+  // What he only just missed on that wave: the lead of a heat, the closest goal still open, a place in his best two, or his best wave ever
+  function nearly(f) {
+    if (run && run.heat) { const h = run.heat, x = R.needs({ ...h, waves: h.waves.slice(0, -1) }), to = h.through > 1 ? 'the top ' + h.through : 'the lead', d = x - f.marks; return x && !R.needs(h) ? { now: f.marks.toFixed(1), text: 'puts you in ' + to } : d > 0 && d <= 2 ? { now: d.toFixed(1), text: 'short of ' + to } : null; }
+    if (run) { const now = { ...f, fast: g.fast || 0 }, best = run.m.goals.map((q, i) => { if (run.hit[i] || run.id !== 'daily' && career.goals(run.id)[i]) return null; const a = q.v && F.scoreboard.short(q, q.v(now)), b = F.scoreboard.short(q, career.best(run, i)); return a && (!b || a.share >= 0.6 * b.share) ? a : b && { ...b, now: 'Best ' + b.now }; }).filter(Boolean).sort((a, b) => b.share - a.share)[0]; return best || null; }
+    const two = sheet.slice(0, -1).sort((a, b) => b - a), d = two.length > 1 ? two[1] - f.marks : 0; return d > 0 && d <= 1.5 ? { now: d.toFixed(1), text: 'short of your best two' } : null;
   }
   // The card after a ride: what it was worth and what it earned
   function card() {
@@ -423,6 +430,7 @@
     else if (f && f.streak > 1) got.push(`${f.streak} good waves in a row: next one pays +${Math.round(100 * Math.min(5, f.streak) * 0.1)}%`);
     if (run && run.id !== 'daily' && first && !whole) got.push(`${career.goals(run.id).filter(Boolean).length} of 3 goals done`);
     got.push(...brandGot()); const flown = run && run.trip && run.waves.length >= F.trips.WAVES; let c = over ? heatCard(got) : flown ? tripCard(got) : { got, home: homeWord(), lesson: !!lesson, head: first && !whole ? 'Goal reached' : '' }; const J = f && f.judge, why = !J ? '' : f.how === 'fell' && J.clean - f.marks >= 0.8 ? `Pulled out clean, that was a ${J.clean.toFixed(1)}. A fall never scores more than ${F.judge.FALL}.` : f.how === 'sank' && J.clean - f.marks >= 0.8 ? `You sank before it was finished. Pulled out clean, that was a ${J.clean.toFixed(1)}.` : f.how === 'clean' && f.marks < 8 ? F.judge.HINT[J.low] : '';
+    if (J && !lesson && !over) c.judge = { score: f.marks, word: F.judge.word(f.marks), parts: F.judge.five(J) }; if (f && !lesson && !over && !whole) c.near = nearly(f);
     if (flown) return c; if (run && run.trip) { const n = F.trips.WAVES - run.waves.length; c.keep = true; c.tip = `${why ? why + ' ' : ''}${n} ${n === 1 ? 'wave' : 'waves'} left. ${F.trips.two(run.waves).toFixed(1)} so far.`; } else if (run && run.heat && !over) { c.tip = (why ? why + ' ' : '') + R.story(run.heat); c.keep = c.heat = true; } else if (why && !lesson && !over && !whole) c.tip = why;
     else if (run && !over && !whole && run.id !== 'daily' && [P.CLEAN, P.MADE, 'Rode it all the way', 'Ran out of water at the beach'].includes(g.why)) { const left = run.m.goals.filter((q, i) => !career.goals(run.id)[i]); if (left.length) c.tip = `Still to do: ${left.map(q => q.text[0].toLowerCase() + q.text.slice(1)).join(', and ')}.`; }
     if (whole) {
