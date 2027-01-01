@@ -63,7 +63,7 @@
     const H1 = A * (W.H0 + W.H1 * sh * grow) * bump;
     const e = step(26 * k, 0, d) * step(W.B0 - 42 * k, W.B0 + 3 * k, zp) * on * step(0.25, 0.8, grow);   // how far it has steepened
     const age = d < 0 ? -d / V : 0, T = sqrt(0.19 * H1);            // seconds since the lip let go here; seconds it takes to land
-    const gone = step(W.B0 - 1, W.B0 + 5 * k, zp) * age / T, q = gone * step(0.6, 1, on), q2 = 0.8 + 1.7 * hol;                   // 0 lets go, 1 lands, q2 the tube falls in
+    const gone = step(W.B0 - 1, W.B0 + 5 * k, zp) * age / T, q = gone * step(0.6, 1, on), q2 = 0.8 + 1.7 * hol * (0.68 + 0.32 * cos(0.1 * zp / k + 4 * ph));      // 0 lets go, 1 lands, q2 the tube falls in. The reef is uneven: the tube runs long, then pinches, then opens again
     const tail = 4 * (s - s0), c = max(step(q2, q2 + 0.9, gone) * on, step(W.ZS - 36 * k, W.ZS - 17 * k, zp + tail)), old = step(1, 15, age / sqrt(k));
     // whitewater is ragged: it surges ahead in places and lags in others, and it has low spots, which move along as it comes in
     const X = x / k, Z = zp / k, surge = c * (0.9 * sin(0.09 * X - 0.018 * Z + 3 * ph) + 0.5 * sin(0.22 * X + 0.045 * Z + ph) + 0.25 * sin(0.53 * X - 0.08 * Z));
@@ -449,9 +449,9 @@
   // hp, hd: balance done for you (height, climb); turn: back pressure added in turns; calm: size of the random knocks;
   // forgive: how bad a touchdown may be; damp: steadier side to side; glide: push when the wave lets go of you (N).
   const LEVELS = {
-    easy: { stress: 0.55, hp: 0.6, hd: 0.6, turn: 1, calm: 0.3, forgive: 2, damp: 0.5, glide: 70, wob: 0.55, bank: 0.9, land: 1.5, any: true, spot: 0.92, skid: 3, level: 0.5, brace: 1 },
-    medium: { stress: 0.78, hp: 0.32, hd: 0.46, turn: 0.95, calm: 0.65, forgive: 1.35, damp: 0.25, glide: 30, wob: 0.8, bank: 0.95, land: 1.2, spot: 0.45, skid: 1.1, level: 0, brace: 0.85 },
-    hard: { stress: 1, hp: 0.05, hd: 0.2, turn: 0.95, calm: 1, forgive: 1, damp: 0, glide: 0, wob: 1, bank: 0.95, land: 0.72, spot: 0, skid: 0.75, level: 0, brace: 0.6 },
+    easy: { stress: 0.55, hp: 0.6, hd: 0.6, turn: 1, calm: 0.3, forgive: 2, damp: 0.5, glide: 70, wob: 0.55, bank: 0.9, land: 1.5, any: true, spot: 0.92, skid: 3, level: 0.5, brace: 0.9 },
+    medium: { stress: 0.78, hp: 0.32, hd: 0.46, turn: 0.95, calm: 0.65, forgive: 1.35, damp: 0.25, glide: 30, wob: 0.8, bank: 0.95, land: 1.2, spot: 0.45, skid: 1.1, level: 0, brace: 0.68 },
+    hard: { stress: 1, hp: 0.05, hd: 0.2, turn: 0.95, calm: 1, forgive: 1, damp: 0, glide: 0, wob: 1, bank: 0.95, land: 0.72, spot: 0, skid: 0.75, level: 0, brace: 0.5 },
   };
   function setLevel(g, name) { g.level = LEVELS[name] ? name : name === 1 ? 'medium' : 'hard'; g.lv = LEVELS[g.level]; }
   // Keep a body out of the support boat. Returns how hard it hit.
@@ -476,11 +476,13 @@
     return g;
   }
 
+  // As the tube pinches behind him the air in it has only one way out: a push in the back.
+  const spit = (p, deep) => max(0, sin(0.1 * p.zp / W.k + 4 * PH[p.id])) * step(0.35, 0.8, deep);
   // The pocket carries him along the wall at about the pace the wave breaks. A high line is quicker and runs ahead of the foam, a low one is slower and
   // drops him back into it. Left alone he keeps his height on the wall; leaning takes him up or down it. (m/s2, along the wave and towards the beach)
   function pocket(r, t, lean) {
     const p = parts(r.x, r.z, t), sd = r.x < OFF[p.id] ? -1 : 1, V = (W.both || sd < 0 ? W.PEEL : W.PEEL2) * FAST[p.id], on = step(1.05 * p.w, 0.8 * p.w, p.s);
-    return [on * clamp(1.2 * (sd * V * (0.55 + 1.9 * clamp(prof(p, p.s) / p.H, 0, 0.5)) - r.vx), -5, 5), on * clamp(1.6 * (W.C - r.vz) * (1 - 0.6 * min(1, abs(lean))), -5, 6)];
+    return [on * clamp(1.2 * (sd * V * (0.42 + 1.95 * clamp(prof(p, p.s) / p.H, 0, 0.5)) + sd * 3 * (r.spit || 0) - r.vx), -5, 5), on * clamp(1.6 * (W.C - r.vz) * (1 - 0.6 * min(1, abs(lean))), -5, 6)];
   }
   // Pumping: push down and spring up for a burst of speed. Each one costs breath, which comes back slowly.
   const PUMP = 0.45;
@@ -511,12 +513,12 @@
     const was = g.inTube; g.inTube = !!o && o.q > 0.12 && r.clr < 1.2;
     r.rs = o ? o.s : 1e9;
     if (g.inTube) {
-      g.tube = (g.tube || 0) + dt; g.tubeNow = (was ? g.tubeNow : 0) + dt; g.tubeBest = max(g.tubeBest || 0, g.tubeNow); g.tubeDeep = o.deep;
+      g.tube = (g.tube || 0) + dt; g.tubeNow = (was ? g.tubeNow : 0) + dt; g.tubeBest = max(g.tubeBest || 0, g.tubeNow); g.tubeDeep = o.deep; r.spit = spit(parts(r.x, r.z, g.t), o.deep);
       const room = o.roof - (r.y + mix(HEAD.up, HEAD.down, r.duck) * cos(r.ph)), slack = 0.10 + 0.16 * (r.forgive - 1) + 0.1 * (W.k - 1);
       g.room = room;
       if (room < -slack && g.blend < 0.4) r.down = o.s > 0.72 * o.tip ? 'The lip landed on you' : 'Clipped by the lip';
       else if (o.c > 0.30) r.down = 'The barrel shut on you';
-    } else { g.tubeDeep = 0; if (was) g.madeIt = g.tubeNow > 0.8 ? { s: g.tubeNow, t: g.rideT } : g.madeIt; }
+    } else { g.tubeDeep = r.spit = 0; if (was) g.madeIt = g.tubeNow > 0.8 ? { s: g.tubeNow, t: g.rideT } : g.madeIt; }
   }
 
   /* ---------- the pick-up ----------
