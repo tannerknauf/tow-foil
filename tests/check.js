@@ -16,27 +16,37 @@ try {
     say(!broken && rides >= 3, P.SPOTS[spot].name + ', ' + ski.name + ': caught ' + rides + ' of 8 waves', broken || 'the test driver should catch at least 3');
   }
 } catch (e) { say(false, 'playing a few waves', e.stack.split('\n').slice(0, 3).join(' ')); }
-try {                                                               // tricks: wound up on the way up a wave they have to come round and land; an arrow pressed in mid-air must never make one
-  const P = require('../physics.js'), G = require('../gear.js'), DT = 1 / 240, TAU = 2 * Math.PI; P.setSpot('peahi'); G.use({ ...G.DEFAULT, ski: 'stand' }); const W = P.W;
-  for (const [name, how] of [['backflips', 'flip'], ['spins', 'spin'], ['mid-air presses', 'late']]) {
-    let landed = 0, rolled = 0, lost = '';
-    for (let n = 0; n < 10 && !lost; n++) {
-      let t = n * 7.3; const k = P.newSki((-90 + n * 7) * W.k, W.B0 + 10 * W.k, Math.PI, t); k.free2 = 1; k.vz = -9;
-      for (let j = 0; j < 240 * 25; j++) {
-        t += DT; const f = k.fly, off = k.wasAir || 0, p = P.parts(k.x, k.z, t), climb = p.s > -1 && p.s < (k.V + W.C) * 0.4, e = Math.atan2(Math.sin(k.psi - Math.PI), Math.cos(k.psi - Math.PI)); let st = off ? 0 : Math.max(-1, Math.min(1, 2 * e)), u = 1;
-        const round = f && Math.max(Math.abs(f.tf), Math.abs(f.tw)), nearly = round > 1 && TAU - round % TAU < 0.9 && f.tl < 1.2;
-        if (how === 'flip' && (climb || f)) u = nearly ? 0 : -1; if (how === 'late' && off > 0.25) u = -1; if (how === 'spin') { if (climb && Math.abs(e) < 0.7) st = 1; if (f) st = nearly ? 0 : 1; }
-        P.stunt(k, DT, t, st, u); k.steer = st; if (!k.fly && u >= 0) k.thr = 1; P.stepSki(k, DT, t); P.surf(k, DT, t); if (k.did) { if (k.did.turns) landed++; k.did = null; } if (k.flip) { if (k.flip.tip) rolled++; break; }
-        if (![k.x, k.y, k.z, k.psi, k.pit].every(Number.isFinite)) { lost = 'the ski stopped being a number'; break; } if (k.z < -420 * W.k) break;
+try {                                                               // the ski in the air: real heights, tricks that have to be flown, and nothing that jumps when it leaves the water or comes back
+  const P = require('../physics.js'), G = require('../gear.js'), DT = 1 / 240, TAU = 2 * Math.PI, W = P.W, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dice = s => () => { s = s * 16807 % 2147483647; return s / 2147483647; };
+  // one driver out through the waves. how: straight, flip (leans back just before the lip of a big one, then plays the spin with the arrow), late (only in mid-air), or keys at random
+  const out = (ski, spot, how, runs, secs) => {
+    P.setSpot(spot); G.use({ ...G.DEFAULT, ski }); const r = { landed: 0, crashed: 0, top: 0, air: 0, snap: 0, n: 0, mins: 0, lost: '' };
+    for (let n = 0; n < runs && !r.lost; n++) {
+      let t = 50 + n * 17.3, key = 0, st = 0, u = 1, hold = 0, was = null, f = null, goes = false; const rnd = dice(991 * n + 7), k = P.newSki((-90 + (n * 13) % 130) * W.k, W.B0 + 30 * W.k, Math.PI, t); k.free2 = 1; k.vz = -9;
+      for (let j = 0; j < 240 * secs; j++) {
+        t += DT; r.mins += DT / 60; const p = P.parts(k.x, k.z, t), lip = p.s > -3.5 ? Math.max(0, p.s - 1.5) / (W.C + Math.max(1, -k.vz)) : 9; st = k.fly ? 0 : Math.max(-1, Math.min(1, 2 * wrap(k.psi - Math.PI))); u = 1;
+        if (how === 'random') { if ((hold -= DT) <= 0) { hold = 0.25 + rnd() * 1.5; const w = q => rnd() < q ? 1 : 0; r.u = w(0.55) - w(0.25); r.s = w(0.22) - w(0.22); } st = r.s; u = r.u; }
+        else if (k.fly) { if (f !== k.fly) { f = k.fly; goes = Math.abs(f.lf) > 1.6; } u = how === 'late' ? f.t > 0.25 ? -1 : 0 : 0; if (how === 'flip' && goes) { const left = TAU - f.tf, will = Math.abs(f.wf) * f.tl; key = f.tf < 1.1 || left > will * 1.02 && left > 0.35 ? 1 : left < will * 0.93 ? -1 : 0; u = -key; } }
+        else if (how === 'flip' && lip < 0.42 && p.H > 5.5) u = -1;
+        const flying = !!k.fly; P.stunt(k, DT, t, st, u); k.steer = st; if (!k.fly) k.thr = Math.max(-0.35, Math.min(1, k.thr + (u > 0 ? 1.7 : u < 0 && how !== 'random' ? 0 : -2.6) * DT)); P.stepSki(k, DT, t);
+        const q = P.seen(k), a = P.axes(q.psi, q.pit, q.rol); if (was && flying !== !!k.fly) r.snap = Math.max(r.snap, Math.hypot(q.x - was[0] - k.vx * DT, q.y - was[1] - k.vy * DT, q.z - was[2] - k.vz * DT) * 10, Math.hypot(a.f[0] - was[3], a.f[1] - was[4], a.f[2] - was[5]), Math.hypot(k.vx - was[6], k.vy - was[7], k.vz - was[8]) / 10); was = [q.x, q.y, q.z, ...a.f, k.vx, k.vy, k.vz];
+        P.surf(k, DT, t); if (k.fly) { r.top = Math.max(r.top, k.fly.top); r.air = Math.max(r.air, k.fly.t); } if (k.did) { r.n++; if (k.did.turns) r.landed++; k.did = null; } if (k.flip) { if (k.flip.tip) r.crashed++; break; }
+        if (![k.x, k.y, k.z, k.psi, k.pit].every(Number.isFinite)) { r.lost = 'the ski stopped being a number'; break; } if (k.z < -420 * W.k) break;
       }
     }
-    say(!lost && (how === 'late' ? landed + rolled === 0 : landed > rolled && landed > 4), 'ski ' + name + ': ' + landed + ' landed, ' + rolled + ' crashed', lost || (how === 'late' ? 'none of these should flip' : 'most of them should land'));
-  }
-} catch (e) { say(false, 'tricks on the ski', e.stack.split('\n').slice(0, 3).join(' ')); }
+    return r;
+  };
+  const high = [], bad = []; for (const spot of Object.keys(P.SPOTS)) for (const ski of G.PARTS.ski) { const r = out(ski.id, spot, 'straight', 3, 22); high.push([r.top, ski.id, spot]); if (r.lost || r.top > 7 || r.air > 3.8 || r.snap > 0.12) bad.push(`${ski.name} at ${P.SPOTS[spot].name}: ${r.lost || r.top.toFixed(1) + ' m up, ' + r.air.toFixed(1) + ' s, snap ' + r.snap.toFixed(3)}`); }
+  const best = high.sort((a, b) => b[0] - a[0])[0]; say(!bad.length && best[0] > 2, `no ski jumps higher than 7 m: the best was ${best[0].toFixed(1)} m, and nothing snaps on the way up or down`, bad.join('; ') || 'the jumps have gone flat');
+  const flip = out('stand', 'peahi', 'flip', 10, 25), tow = out('tow', 'peahi', 'flip', 5, 25), late = out('stand', 'peahi', 'late', 6, 20), keys = out('stand', 'peahi', 'random', 12, 40);
+  say(!flip.lost && flip.landed >= 4 && flip.landed > flip.crashed && flip.snap < 0.12, `a well-flown backflip lands on the Stand-up: ${flip.landed} landed, ${flip.crashed} crashed`, flip.lost || 'more of them should land than not');
+  say(tow.landed === 0, 'the Tow 3-seat is too heavy to flip', tow.landed + ' landed'); say(late.landed + late.crashed === 0 || late.landed === 0 && late.crashed < 2, 'leaning back in mid-air never makes a flip', late.landed + ' landed, ' + late.crashed + ' crashed');
+  say(keys.landed <= 2 && keys.n > 4, `random keys rarely land a trick: ${keys.landed} in ${keys.mins.toFixed(0)} minutes`, keys.landed + ' landed, ' + keys.n + ' jumps');
+} catch (e) { say(false, 'the ski in the air', e.stack.split('\n').slice(0, 3).join(' ')); }
 try {                                                               // the campaign opens one mission at a time and can be finished; a tour season always adds up
   const C = require('../mod/campaign.js'), R = require('../mod/rivals.js'), T = require('../mod/tour.js'), st = {}, c = C.create({ get: (k, d) => st[k] ?? d, set: (k, v) => { st[k] = v; } }); c.learn(); let why = '';
   const great = { time: 90, turns: 9, linked: 9, longest: 3, mult: 6, bestLine: 9000, pts: 12000, marks: 9.9, air: 2, fast: 20, tube: 2, how: 'clean', done: { cutback: 1, roundhouse: 1, spin: 1, air: 2 } };
-  C.MISSIONS.forEach((m, i) => { if (c.next() !== m.id) why = why || m.id + ' did not open'; if (C.MISSIONS[i + 1] && c.open(C.MISSIONS[i + 1].id)) why = why || C.MISSIONS[i + 1].id + ' opened too early'; const r = c.begin(m.id); if (m.solo) c.live(r, { ...great, done: { jump: 3, flip: 1 } }, 'medium'); else { for (let n = 0; n < (m.heat ? 3 : 1); n++) c.rideEnd(r, great, 'medium'); if (m.heat) { R.settle(r.heat); c.heatDone(r, {}, 'medium'); } } if (!c.finished(m.id)) why = why || m.id + ' could not be finished'; });
+  C.MISSIONS.forEach((m, i) => { if (c.next() !== m.id) why = why || m.id + ' did not open'; if (C.MISSIONS[i + 1] && c.open(C.MISSIONS[i + 1].id)) why = why || C.MISSIONS[i + 1].id + ' opened too early'; const r = c.begin(m.id); if (m.solo) c.live(r, { ...great, done: { jump: 5, flip: 1 } }, 'medium'); else { for (let n = 0; n < (m.heat ? 3 : 1); n++) c.rideEnd(r, great, 'medium'); if (m.heat) { R.settle(r.heat); c.heatDone(r, {}, 'medium'); } } if (!c.finished(m.id)) why = why || m.id + ' could not be finished'; });
   say(!why, 'the campaign opens in order and can be finished (' + C.MISSIONS.length + ' missions)', why);
   let s = T.blank(), odd = ''; const t = T.create(() => s, () => { s = T.tidy(JSON.parse(JSON.stringify(s))); });
   for (let q = 0; q < 60 && !odd; q++) { for (let i = 0; i < 3; i++) t.wave((q * 7 + i * 3) % 10); const o = t.finish(); if (o.stopOver) { const sum = o.board.reduce((a, b) => a + b.pts, 0), want = 4410 * (o.stop + 1); if (sum !== want) odd = 'stop ' + o.stop + ' handed out ' + sum + ' points, not ' + want; } }
@@ -86,8 +96,10 @@ try {                                                               // a fallen 
 } catch (e) { say(false, 'a fallen foiler', e.stack.split('\n').slice(0, 3).join(' ')); }
 try {                                                               // spins and flips are named by how many times round, and never start again at one
   const P = require('../physics.js'), T = require('../mod/tricks.js'), name = (id, turns) => { const t = T.create(), g = P.newGame('medium', { solo: true }); t.update(g, 1 / 60); g.ski.did = { id, turns, t: 2, top: 3, clean: false }; t.update(g, 1 / 60); return t.events.find(e => e.type === 'trick').name; };
-  const spins = [1, 2, 3, 4, 5].map(n => name('spin', n)).join(' '), flips = [1, 2, 3, 4].map(n => name('flip', n)).join(', '), front = name('front', 3);
-  say(spins === '360 720 1080 1440 1440' && flips === 'Backflip, Double backflip, Triple backflip, Triple backflip' && front === 'Double front flip', 'spins count up: ' + spins.slice(0, 17), spins + ' | ' + flips + ' | ' + front);
+  const spins = [1, 2, 3, 4].map(n => name('spin', n)).join(' '), flips = [1, 2, 3].map(n => name('flip', n)).join(', '), front = name('front', 2);
+  say(spins === '360 720 1080 1080' && flips === 'Backflip, Double backflip, Double backflip' && front === 'Front flip', 'spins count up: ' + spins.slice(0, 12), spins + ' | ' + flips + ' | ' + front);
+  const C = require('../mod/campaign.js'), old = C.tidy({ v: 1, stats: { ski: { flip3: 2, spin4: 1, front2: 1 }, judge: 2 }, goals: { day: [1, 1, 0] } }), H = require('../mod/trophies.js'), all = [...new Set(Object.values(C.BOOK).flat())].filter(q => q.startsWith('ski:')).every(q => T.JET[q.slice(4)] && T.JET[q.slice(4)].how);
+  say(old.stats.ski.flip3 === 2 && old.stats.ski.spin4 === 1 && old.goals.day.join() === '1,1,0' && H.LIST.find(q => q.id === 'double').ok(old.stats) && all, 'ski tricks landed before the jumps changed still count', JSON.stringify(old.stats.ski) + ' book ' + all);
 } catch (e) { say(false, 'naming the spins', e.stack.split('\n').slice(0, 3).join(' ')); }
 try {                                                               // goals done on one wave remember the best try
   const C = require('../mod/campaign.js'), mem = {}, c = C.create({ get: (k, d) => mem[k] || d, set: (k, v) => { mem[k] = v; } }), run = c.begin('cliff'), f = { time: 31.4, pts: 900, fast: 10, done: {}, how: 'fell', marks: 1 };

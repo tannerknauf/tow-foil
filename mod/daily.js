@@ -2,8 +2,7 @@
 (function (root) {
   const nd = typeof module !== 'undefined', R = nd ? require('./rivals.js') : root.Foil.rivals, { min, max, floor, round } = Math;
   const has = (f, k) => (f.done && f.done[k] || 0), n0 = v => round(v).toLocaleString('en-US'), of = (v, m) => min(m, floor(v)) + ' of ' + m;
-  const turns = (f, k) => has(f, k) + 2 * has(f, k + '2') + 3 * has(f, k + '3') + 4 * has(f, k + '4');      // a double counts as two
-  // solo: just the ski. Easier ones come up as often as hard ones
+  // solo: just the ski, on a borrowed stand-up. Easier ones come up as often as hard ones
   const LIST = [
     { text: 'Do 6 turns on one wave', ok: f => f.turns >= 6, v: f => f.turns, say: v => of(v, 6) },
     { text: 'Stay on one wave for 40 seconds', ok: f => f.time >= 40, secs: 40, v: f => f.time, say: v => floor(v) + ' s' },
@@ -15,8 +14,8 @@
     { text: 'Land any air', ok: f => f.air > 0 },
     { text: 'Land 2 snaps on one wave', ok: f => has(f, 'snap') >= 2, v: f => has(f, 'snap'), say: v => of(v, 2) },
     { text: 'Bank a line worth 2,000', ok: f => f.bestLine >= 2000, v: f => f.bestLine, say: n0 },
-    { text: 'Land 2 backflips on the jet ski', solo: true, ok: f => turns(f, 'flip') >= 2, now: f => of(turns(f, 'flip'), 2) },
-    { text: 'Land 2 spins on the jet ski', solo: true, ok: f => turns(f, 'spin') >= 2, now: f => of(turns(f, 'spin'), 2) },
+    { text: 'Land a backflip on the jet ski', solo: true, ok: f => has(f, 'flip') + has(f, 'flip2') > 0 },
+    { text: 'Jump the jet ski 8 feet off a wave', solo: true, ok: f => f.high * 3.281 >= 8, v: f => f.high * 3.281, say: v => v.toFixed(1) + ' ft' },
   ];
   const SPOTS = ['napali', 'peahi', 'nazare'], day = (d = new Date()) => floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
   // every one of them comes up before any comes round again

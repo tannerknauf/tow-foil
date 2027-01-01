@@ -32,10 +32,10 @@
       { text: 'Land any air', pay: 700, ok: f => f.air > 0 },
       { text: 'Stay up for 1.2 seconds', pay: 250, ok: f => f.air >= 1.2, v: f => f.air, say: v => v.toFixed(1) + ' s' },
       { text: 'Land a 360 or a backflip', pay: 400, ok: f => has(f, 'spin') || has(f, 'backflip') } ] },
-    { id: 'day', ch: 'two', spot: 'peahi', name: 'Ski day', tell: 'The foil is getting a new bolt. The ski has a full tank, and nobody said it had to stay on the water.', solo: true, goals: [
-      { text: 'Land 3 jumps in one run', pay: 250, ok: f => jumps(f) >= 3, now: f => min(3, jumps(f)) + ' of 3' },
-      { text: 'Land a flip or a 360', pay: 500, ok: f => jumps(f) - (f.done.jump || 0) > 0 },
-      { text: 'Score 5,000 in one run', pay: 300, ok: f => f.pts >= 5000, now: f => n0(min(5000, f.pts)) } ] },
+    { id: 'day', ch: 'two', spot: 'peahi', name: 'Ski day', tell: 'The foil is getting a new bolt. Teva left you his stand-up jet ski, a full tank and a note: \u201cBring it back in one piece.\u201d', solo: true, lend: 'stand', goals: [
+      { text: 'Land 5 jumps in one run', pay: 250, ok: f => jumps(f) >= 5, now: f => min(5, jumps(f)) + ' of 5' },
+      { text: 'Land a backflip or a 360', pay: 500, ok: f => jumps(f) - (f.done.jump || 0) > 0 },
+      { text: 'Score 4,000 in one run', pay: 300, ok: f => f.pts >= 4000, now: f => n0(min(4000, f.pts)) } ] },
     { id: 'lineup', ch: 'two', spot: 'peahi', name: 'Four in the water', tell: 'Your first proper heat. Teva knows this wave, Maya will try anything, and Dane wants his breakfast back.', heat: { ids: ['teva', 'maya', 'dane'], base: 2.3, through: 2 }, goals: [
       { text: 'Finish in the top two', pay: 800, ok: (f, r) => won(r, 2) },
       { text: 'Score 4.5 or better on one wave', pay: 300, ok: (f, r) => count(r, 4.5) > 0 },
@@ -52,7 +52,7 @@
   // what is said once a mission is finished
   const AFTER = {
     first: 'That was no accident. Do it again tomorrow.', rail: 'Now it looks like surfing.', back: 'Dane was still there at sunset. He nodded, which from him is a speech.', duel: 'Dane bought breakfast. He had the pancakes and did not say much.',
-    air: 'They had to rewind the video to be sure. You are in.', day: 'The foil is fixed. The ski will never be the same.', lineup: 'Teva swam over to shake your hand. Next stop: the biggest wave on the planet.',
+    air: 'They had to rewind the video to be sure. You are in.', day: 'The foil is fixed. Teva got his ski back, and only asked about one of the scratches.', lineup: 'Teva swam over to shake your hand. Next stop: the biggest wave on the planet.',
     cliff: 'Rui says you are ready. His grandmother says you are too thin.', heat: 'You could hear them from the water. There is a whole tour out there, and they know your name now.',
   };
   const LESSON = { id: 'learn', ch: 'one', spot: 'napali', name: 'Learn to ride', pay: 500, tell: 'A borrowed boat, a borrowed ski and one foil. Every control, one at a time.' };
@@ -61,7 +61,7 @@
   // Bottom and top turns are open from the start, and landing a trick opens it early.
   const BOOK = {
     learn: ['snap', 'air', 'ski:jump'], first: ['tip', 'ski:spin'], rail: ['cutback', 'roundhouse', 'ski:flip'], back: ['spin', 'backflip', 'ski:roll', 'ski:front'],
-    air: ['barrel', 'ski:cork'], day: ['ski:spin2', 'ski:flip2'], cliff: ['ski:spin3'], heat: ['ski:front2', 'ski:flip3', 'ski:spin4'],
+    air: ['barrel', 'ski:cork'], day: ['ski:spin2'], cliff: ['ski:flip2'],
   };
 
   // The shop. The standard kit is his from the start.
@@ -132,7 +132,7 @@
     function tourEnd(level) { const o = api.tour.finish(), st = s.stats; if (o.place === 1) st.heats++; if (o.stopPlace === 1) st.stops++; if (o.champion) { st.titles++; if (o.tier === 3) st.worlds++; } o.pay = o.prize ? earn(o.prize * (PAY[level] || 1)) : 0; o.cups = cups(); save(); return o; }
     // Today's challenge. One goal; paid once a day, more on days in a row
     function daily() { const n = DAILY.day(), c = DAILY.today(n), d = s.daily, done = d.day === n, run = done || d.day === n - 1 ? d.streak : 0; return { ...c, done, streak: run, pay: DAILY.pay(done ? run - 1 : run) }; }
-    function dailyRun() { const c = daily(); return { id: 'daily', m: { name: 'Today\u2019s challenge', spot: c.spot, solo: c.solo, goals: [c] }, waves: [], clean: 0, hit: [c.done], shells: 0 }; }
+    function dailyRun() { const c = daily(); return { id: 'daily', m: { name: 'Today\u2019s challenge', spot: c.spot, solo: c.solo, lend: c.solo ? 'stand' : '', goals: [c] }, waves: [], clean: 0, hit: [c.done], shells: 0 }; }
     // Every ride counts towards his records and trophies, whatever he is playing. Returns the trophies just won.
     function tally(f, spot) { TROPHY.ride(s.stats, f, spot); const c = cups(); save(); return c; }
     function jet(id, f) { TROPHY.jet(s.stats, id, f); const c = cups(); if (c.length) save(); return c; }
@@ -141,7 +141,7 @@
     let today = {}; const nears = run => { const all = run.id === 'daily' ? today : s.near, k = run.id === 'daily' ? run.m.goals[0].day : run.id; return all[k] || (all[k] = run.m.goals.map(() => 0)); };
     function best(run, i) { return nears(run)[i] || 0; }
     function near(run, i, f) { const q = run.m.goals[i], b = best(run, i); return f && !q.secs ? q.say(q.v(facts(f))) : b > 0 && q.say(b) !== q.say(0) ? 'Best ' + q.say(b) : ''; }
-    const facts = f => ({ time: f.time || 0, turns: f.turns || 0, linked: f.linked || 0, longest: f.longest || 0, mult: f.mult || 1, bestLine: f.bestLine || 0, pts: f.pts || 0, air: f.air || 0, fast: f.fast || 0, tube: f.tube || 0, done: f.done || {}, clean: f.how === 'clean' });
+    const facts = f => ({ time: f.time || 0, turns: f.turns || 0, linked: f.linked || 0, longest: f.longest || 0, mult: f.mult || 1, bestLine: f.bestLine || 0, pts: f.pts || 0, air: f.air || 0, high: f.high || 0, fast: f.fast || 0, tube: f.tube || 0, done: f.done || {}, clean: f.how === 'clean' });
     // Looks over the goals; pays for each one once a run. Returns the ones just reached.
     function check(run, f, level) {
       const got = []; if (!run || !run.m.goals.length) return got; f = facts(f); { const n = nears(run); run.m.goals.forEach((q, i) => { if (q.v) n[i] = max(n[i], num(q.v(f), 0)); }); } if (run.id === 'daily') return dailyDone(run, f); const k = PAY[level] || 1, had = goals(run.id).slice(), was = finished(run.id);
