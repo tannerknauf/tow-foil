@@ -3,8 +3,8 @@
 // tally(host): the line on the result card with the shells he just earned and what he is saving for.
 (function (root) {
   const F = root.Foil, G = F.gear, C = F.campaign, { SHELL, num } = F.scoreboard, T = F.trips;
-  const CATS = [['vest', 'Vests', ['vest']], ['shorts', 'Board shorts', ['shorts']], ['top', 'Rash guards', ['top']], ['helmet', 'Helmets', ['helmet']], ['art', 'Board art', ['art', 'colour']], ['wrap', 'Ski wraps', ['wrap', 'skin']], ['kit', 'Boards and foils', ['board', 'wing', 'mast', 'tail']], ['ski', 'Jet skis', ['ski']], ['boat', 'Boat', ['boat']]];
-  const HEAD = { art: 'Graphics', colour: 'Colors', wrap: 'Wraps', skin: 'Paint', board: 'Boards', wing: 'Front wings', mast: 'Masts', tail: 'Tails' }, ON = { board: 'Riding', wing: 'Riding', mast: 'Riding', tail: 'Riding', ski: 'Riding', art: 'On the board', colour: 'On the board', wrap: 'On the ski', skin: 'On the ski', boat: 'On the boat' };
+  const CATS = [['vest', 'Vests', ['vest']], ['shorts', 'Board shorts', ['shorts']], ['top', 'Rash guards', ['top']], ['helmet', 'Helmets', ['helmet']], ['art', 'Board art', ['art', 'colour']], ['wrap', 'Ski wraps', ['wrap', 'skin']], ['kit', 'Boards and foils', ['board', 'wing', 'mast', 'tail']], ['ski', 'Jet skis', ['ski']], ['boat', 'Boat', ['boat', 'hull']]];
+  const HEAD = { art: 'Graphics', colour: 'Colors', wrap: 'Wraps', skin: 'Paint', board: 'Boards', wing: 'Front wings', mast: 'Masts', tail: 'Tails', boat: 'Upgrades', hull: 'Paint' }, ON = { board: 'Riding', wing: 'Riding', mast: 'Riding', tail: 'Riding', ski: 'Riding', art: 'On the board', colour: 'On the board', wrap: 'On the ski', skin: 'On the ski', hull: 'On the boat', boat: 'On the boat' };
   const catOf = k => (CATS.find(c => c[2].includes(k)) || CATS[0])[0], esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const LINE = p => `<svg viewBox="0 0 64 48" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const BOAT = { rack: LINE('<path d="M14 40V10M50 40V10M14 16h36M14 28h36"/><path d="M8 13q24-6 48 0-24 5-48 0z" fill="#ffd9a0" stroke="none"/><path d="M8 25q24-6 48 0-24 5-48 0z" fill="#ff5c2b" stroke="none"/>'), motor: LINE('<path d="M20 8h22q4 0 4 5v9H17v-9q0-5 3-5z" fill="#ffd9a0" stroke="none"/><path d="M26 22v14q0 5 5 5h3q3 0 3-5V22M22 38h20M18 14h26"/>'), spare: LINE('<path d="M10 11q22-6 46 0-22 5-46 0z" fill="#ffd9a0" stroke="none"/><path d="M33 14v20M16 36q17-6 34 0"/>') };
@@ -65,10 +65,10 @@
     host.appendChild(st); host.appendChild(el);
     const $ = s => el.querySelector(s), $$ = s => [...el.querySelectorAll(s)], body = $('.shp-body'), what = $('.shp-what'), buy = $('.shp-buy'), pin = $('.shp-pin'), done = $('.shp-done');
     let open = false, mode = 'items', cat = 'vest', at = { k: 'vest', id: 'slim' }, shop = null, worn = null, tries = {}, who = '', trip = 'glass', shots = new Map(), shown = null, drawn = '';
-    const owns = (k, id) => !shop || (k === 'boat' ? shop.has(id) : shop.owns(k, id)), price = (k, id) => shop ? shop.price(k, id) : 0, how = (k, id) => shop ? shop.prize(k, id) : '', kinds = () => CATS.find(c => c[0] === cat)[2], kit = () => dress({ ...worn, ...tries });
+    const owns = (k, id) => !shop || (k === 'boat' ? shop.has(id) : shop.owns(k, id)), price = (k, id) => shop ? shop.price(k, id) : 0, how = (k, id) => shop ? shop.prize(k, id) : '', kinds = () => CATS.find(c => c[0] === cat)[2].filter(k => shop || k !== 'boat'), kit = () => dress({ ...worn, ...tries });
     // rash guards and board shorts only show with that outfit on, so trying one puts it on
     const dress = k => tries.top || tries.shorts ? { ...k, fits: { ...k.fits, [k.rider]: 'rash' } } : k, tell = () => cb.change(kit());
-    const look = (k, o) => k === 'colour' || k === 'skin' ? `<i class="shp-ball" style="background:linear-gradient(120deg,${rgb(k === 'skin' ? o.body : o.a)} 58%,${rgb(k === 'skin' ? o.accent : o.b)} 58%)"></i>` : k === 'boat' ? BOAT[o.id] || '' : ['board', 'wing', 'mast', 'tail'].includes(k) ? F.locker.ART[k](o) : '', rgb = c => 'rgb(' + c.map(v => Math.round(v * 255)).join() + ')';
+    const look = (k, o) => k === 'colour' || k === 'skin' || k === 'hull' ? `<i class="shp-ball" style="background:linear-gradient(120deg,${rgb(k === 'skin' ? o.body : o.a)} 58%,${rgb(k === 'skin' ? o.accent : o.b)} 58%)"></i>` : k === 'boat' ? BOAT[o.id] || '' : ['board', 'wing', 'mast', 'tail'].includes(k) ? F.locker.ART[k](o) : '', rgb = c => 'rgb(' + c.map(v => Math.round(v * 255)).join() + ')';
     const sig = k => { const q = worn; return [q.rider, q.hues[q.rider], G.LOOKS[k] && k !== 'art' && k !== 'wrap' ? '' : [q.board, q.colour, q.ski, q.skin].join()].join(); }, key = (k, id) => k + '/' + id + '/' + sig(k), pics = k => k === 'ski' || G.LOOKS[k];
     const tag = (k, o) => { const on = k === 'boat' ? shop && shop.has(o.id) : worn[k] === o.id; if (on) return `<span class="shp-tag shp-on">${ON[k] || 'Wearing'}</span>`; if (owns(k, o.id)) return `<span class="shp-tag shp-own">${shop ? 'Owned' : 'Yours to use'}</span>`; const h = how(k, o.id); if (h) return `<span class="shp-tag shp-far">${C.PRIZES[k][o.id].short || h}</span>`; const c = price(k, o.id); return `<span class="shp-tag ${c <= shop.shells ? 'shp-cost' : 'shp-far'}">${SHELL}${num(c)}</span>`; };
 
@@ -80,7 +80,7 @@
     const logo = (c, id) => { const w = c.width = 240, h = c.height = 120; F.brands.draw(c.getContext('2d'), id, 0, 0, w, h); };
     function render() {
       el.classList.toggle('shp-tall', mode !== 'items'); for (const b of $$('.shp-mode')) { const on = b.dataset.mode === mode; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.hidden = !shop && b.dataset.mode === 'trips'; }
-      $('.shp-cats').hidden = mode !== 'items'; for (const b of $$('.shp-cat')) { const on = b.dataset.cat === cat; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; b.hidden = !shop && b.dataset.cat === 'boat'; }
+      $('.shp-cats').hidden = mode !== 'items'; for (const b of $$('.shp-cat')) { const on = b.dataset.cat === cat; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }
       const was = doc.activeElement && body.contains(doc.activeElement) ? doc.activeElement.dataset.id + (doc.activeElement.dataset.k || '') : null, now = mode + cat, top = drawn === now ? [body.scrollTop, body.scrollLeft] : [0, 0]; drawn = now;
       pin.hidden = true; purse(); (mode === 'items' ? items : mode === 'sponsors' ? sponsors : trips)(); [body.scrollTop, body.scrollLeft] = top;
       if (was) { const b = [...body.querySelectorAll('button')].find(b => b.dataset.id + (b.dataset.k || '') === was); if (b) b.focus({ preventScroll: true }); }
@@ -112,7 +112,7 @@
     }
     const keep = (k, id) => { delete tries[k]; worn = { ...worn, [k]: id, fits: k === 'top' || k === 'shorts' ? { ...worn.fits, [worn.rider]: 'rash' } : worn.fits }; };
     function pick(k, id) { at = { k, id }; if (k !== 'boat') { if (owns(k, id)) keep(k, id); else tries[k] = id; tell(); } render(); }
-    function goTo(c) { cat = c; const k = kinds()[0], g = shop && shop.goal(); at = g && catOf(g.k) === c ? { k: g.k, id: g.id } : { k, id: k === 'boat' ? C.BOAT[0].id : (tries[k] || worn[k]) }; render(); }
+    function goTo(c) { cat = c; const k = kinds()[0], g = shop && shop.goal(); at = g && catOf(g.k) === c ? { k: g.k, id: g.id } : { k, id: k === 'boat' ? (C.BOAT.find(o => !shop.has(o.id)) || C.BOAT[0]).id : (tries[k] || worn[k]) }; render(); }
     function act() {
       if (buy.getAttribute('aria-disabled') === 'true') return;
       if (mode === 'items') { const { k, id } = at; if (!shop.buy(k, id)) return; if (k !== 'boat') keep(k, id); shop.wear(worn, cb.spot()); cb.bought(); tell(); render(); }
@@ -141,7 +141,7 @@
       // at: '' to carry on, a kind of thing, 'kind/id', 'sponsors' or 'trips'
       open(to) {
         if (open) return; shop = cb.shop(); worn = G.clean(cb.current()); tries = {}; open = true; shown = null; drawn = ''; const [k, id] = String(to || '').split('/');
-        mode = k === 'sponsors' || k === 'trips' ? k : 'items'; el.hidden = false; if (!shop && (mode === 'trips' || cat === 'boat')) { mode = 'items'; cat = 'vest'; } if (mode === 'items') { goTo(k ? catOf(k) : cat); if (id) pick(k, id); } else render();
+        mode = k === 'sponsors' || k === 'trips' ? k : 'items'; el.hidden = false; if (!shop && mode === 'trips') mode = 'items'; if (mode === 'items') { goTo(k ? catOf(k) : cat); if (id) pick(k, id); } else render();
         $(mode === 'items' ? '.shp-cat[tabindex="0"]' : '.shp-mode[tabindex="0"]').focus({ preventScroll: true });
       },
       close() { open = false; el.hidden = true; },

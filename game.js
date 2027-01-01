@@ -59,7 +59,12 @@
   cam.view(opt.camera, true); if (opt.graphics !== 'auto') Q.set(opt.graphics); hud.setVisible(false); radar.setVisible(false);
 
   const M = {};
-  M.support = E.makeMesh(F.look.finish('boat', F.boat.mesh()));
+  // The support boat in its paint: the two colors it was built in are swapped for the ones he picked
+  let hullId = ''; function paintBoat(o) {
+    if (hullId === o.id) return; hullId = o.id; const m = F.boat.mesh(), old = F.gear.list('hull')[0], near = (i, c) => Math.abs(m.c[i] - c[0]) + Math.abs(m.c[i + 1] - c[1]) + Math.abs(m.c[i + 2] - c[2]) < 0.012, pairs = [[old.a, o.a], [old.b, o.b]];
+    for (let i = 0; i < m.c.length; i += 3) for (const [a, b] of pairs) if (near(i, a)) { m.c[i] = b[0]; m.c[i + 1] = b[1]; m.c[i + 2] = b[2]; break; }
+    if (M.support) E.dropMesh(M.support); M.support = E.makeMesh(F.look.finish('boat', m));
+  }
   // The rider picked in the locker surfs; one of the others drives the ski and the last one waits on the boat
   const cast = () => { const id = kitParts.rider.id, o = F.people.others(id); return { rider: id, driver: alone() ? id : o[0], boat: o[1] }; }, tall = id => F.people.get(id).tall;
   // your own head is only left out once the first person camera has glided up to it
@@ -92,7 +97,7 @@
   let me = null; try { me = JSON.parse(store.get('me', 'null')); } catch (e) { /* first visit */ } var mine = k => ({ ...k, ...me });
   let skiId = null, kitParts, dress = null, inLocker = null, spin = 0;
   function useKit(sel, quiet) {      // quiet: only for a picture, so nothing is saved
-    kit = F.gear.clean(sel); me = { rider: kit.rider, fits: kit.fits, hues: kit.hues }; if (!quiet) store.set('me', JSON.stringify(me)); kitParts = F.gear.use(kit); dress = F.style ? F.style.look(kit) : null; if (!campaign && !quiet) store.set('kit', JSON.stringify(kit));
+    kit = F.gear.clean(sel); me = { rider: kit.rider, fits: kit.fits, hues: kit.hues }; if (!quiet) store.set('me', JSON.stringify(me)); kitParts = F.gear.use(kit); dress = F.style ? F.style.look(kit) : null; paintBoat(kitParts.hull); if (!campaign && !quiet) store.set('kit', JSON.stringify(kit));
     for (const n of ['board', 'foil']) { if (M[n]) E.dropMesh(M[n]); M[n] = E.makeMesh(F.look.finish(n, F.board[n](kitParts), 1)); }
     const id = kitParts.ski.id, skin = kitParts.skin, all = id + skin.id + kit.wrap; if (skiId !== all) { skiId = all; for (const n of ['hull', 'bars', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.jetski.hull(id, skin)); M.bars = E.makeMesh(F.jetski.bars(skin)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
   }

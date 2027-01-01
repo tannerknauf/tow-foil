@@ -1,0 +1,37 @@
+// Run with: node tests/economy.js
+// Three made-up players play the campaign, the tour and swell trips through the real rules, to see how fast shells come in and when things can be bought. The rides are invented; the pay, the prices and the goals are the game's own.
+const C = require('../mod/campaign.js'), R = require('../mod/rivals.js'), TR = require('../mod/trips.js');
+// time: seconds on a wave, pts: points on a wave, mark: score out of ten, tricks: chance of each on one wave. Middle values; better: how much of that he gains per hour
+const WHO = {
+  beginner: { time: 17, pts: 450, mark: 1.3, clean: 0.35, link: 2, mult: 1.5, fast: 22, better: 0.12, done: { bottom: 0.8, top: 0.6, snap: 0.15, cutback: 0.12, roundhouse: 0.03, tip: 0.1, barrel: 0.01, air: 0.03, spin: 0.002, backflip: 0.002 }, ski: 0.4 },
+  average: { time: 29, pts: 1700, mark: 3.0, clean: 0.55, link: 3, mult: 2.2, fast: 27, better: 0.035, done: { bottom: 1, top: 0.9, snap: 0.45, cutback: 0.35, roundhouse: 0.12, tip: 0.3, barrel: 0.06, air: 0.15, spin: 0.03, backflip: 0.03 }, ski: 0.6 },
+  good: { time: 44, pts: 5200, mark: 5.0, clean: 0.75, link: 5, mult: 3.4, fast: 32, better: 0.02, done: { bottom: 1, top: 1, snap: 0.8, cutback: 0.7, roundhouse: 0.4, tip: 0.6, barrel: 0.25, air: 0.45, spin: 0.15, backflip: 0.15 }, ski: 0.8 },
+};
+const WAVE = 105, HOURS = 40, KINDS = C.KINDS;      // seconds a wave takes in all: out on the rope, the ride, and picking him up
+function play(who, seed) {
+  const q = WHO[who], r = R.dice(who + seed), mem = {}, c = C.create({ get: (k, d) => mem[k] || d, set: (k, v) => { mem[k] = v; } }); let t = 6 * 60; c.learn(); const LV = who === 'good' ? 'hard' : who === 'average' ? 'medium' : 'easy', log = [], hours = []; let mark = 0, spent = 0;
+  const wild = () => Math.exp(0.55 * (r() + r() + r() - 1.5) * 1.6), skill = () => 1 + q.better * Math.min(20, t / 3600);
+  const ride = () => { const k = skill() * wild(), done = {}; for (const id in q.done) { const p = q.done[id] * Math.min(1.6, k); if (r() < p) done[id] = 1 + (r() < p * 0.4 ? 1 : 0); } t += WAVE; const link = Math.round(q.link * k); return { time: q.time * k, turns: 2 * link, linked: link, longest: 1.2 * k, mult: Math.min(8, Math.round(2 * q.mult * Math.sqrt(k)) / 2), bestLine: q.pts * k * 0.6, pts: q.pts * k, marks: Math.min(9.6, q.mark * Math.sqrt(k)), air: done.air || done.spin || done.backflip ? 0.7 + 0.9 * r() : 0, fast: q.fast * (0.9 + 0.12 * k) / 2.237, tube: done.barrel ? 0.8 + 1.4 * r() : 0, how: r() < q.clean ? 'clean' : 'fell', done }; };
+  const wave = (run, spot) => { const f = ride(); c.rideEnd(run, f, LV); c.hear({ type: 'wave', f }); c.tally(f, spot); }, buy = () => {
+    // a sponsor whenever there is an offer worth more than the one he has
+    const on = c.sponsors.on, free = c.sponsors.list().find(b => b.open && !b.done && !b.on); if (free && (!on || c.sponsors.done(on) || !free.signed)) { c.sponsors.sign(free.id); c.save(); }
+    for (;;) { const L = KINDS.flatMap(k => C.stock(k).map(o => ({ k, id: o.id, name: o.name, p: c.price(k, o.id) })).filter(o => !(k === 'boat' ? c.has(o.id) : c.owns(k, o.id)) && !c.prize(k, o.id))).sort((a, b) => a.p - b.p); if (!L.length) return; if (!c.goal()) { const w = log.length % 3 === 2 ? L[Math.min(L.length - 1, Math.floor(L.length * (0.3 + 0.5 * r())))] : L[Math.floor(r() * Math.min(4, L.length))]; c.pin(w.k, w.id); } const g = c.goal(); if (!g.ready) return; c.buy(g.k, g.id); spent += g.price; log.push([t, g.name, g.price]); } };
+  let stuck = 0; while (t < HOURS * 3600) {
+    const id = c.next(), m = C.MISSIONS.find(x => x.id === id), trips = c.trips().filter(x => x.open && x.cost < c.shells * 0.5), all = C.MISSIONS.every(x => c.finished(x.id));
+    if (!all && stuck < 3) {
+      const run = c.begin(id); if (m.solo) { const done = {}; for (let i = 0; i < 6; i++) { t += 25; const id = r() < q.ski * 0.5 ? ['flip', 'spin', 'roll'][Math.floor(r() * 3)] : 'jump'; if (r() < q.ski) { done[id] = (done[id] || 0) + 1; c.jet(id); c.hear({ type: 'jet', id }); } } c.live(run, { done, pts: 1500 * Object.keys(done).length }, LV); }
+      else for (let i = 0; i < 3; i++) wave(run, m.spot); if (m.heat) { R.settle(run.heat); c.heatDone(run, { total: R.two(run.waves), won: R.place(run.heat) === 1 }, LV); c.hear({ type: 'heat', won: R.place(run.heat) === 1 }); } stuck = c.finished(id) ? 0 : stuck + 1;
+    } else if (trips.length && r() < 0.25) { const run = c.fly(trips[Math.floor(r() * trips.length)].id); for (let i = 0; i < TR.WAVES; i++) wave(run, run.m.spot); c.land(run); stuck = 0; }
+    else { const run = c.tourRun(); for (let i = 0; i < 3; i++) wave(run, run.m.spot); R.settle(run.heat); const won = R.place(run.heat) === 1; c.heatDone(run, { total: R.two(run.waves), won }, LV); c.hear({ type: 'heat', won }); const e = c.tourEnd(LV); if (e.stopOver) c.hear({ type: 'stop', won: e.stopPlace === 1 }); stuck = 0; }
+    buy(); while (t >= (hours.length + 1) * 3600) { hours.push(c.earned - mark); mark = c.earned; }
+  }
+  return { log, hours, left: c.shells, earned: c.earned, spent, contracts: c.sponsors.list().filter(b => b.done).length, tier: c.tour.state.tier, cups: c.cups.length, done: C.MISSIONS.filter(m => c.finished(m.id)).length };
+}
+const total = KINDS.reduce((a, k) => { const c = C.create({ get: (_, d) => d, set() { } }); return a + C.stock(k).reduce((b, o) => b + c.price(k, o.id), 0); }, 0), count = KINDS.reduce((a, k) => a + C.stock(k).length, 0), mid = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+function run(n = 15) {
+  const out = {}; for (const who in WHO) { const a = Array.from({ length: n }, (_, i) => play(who, i)), at = i => mid(a.map(x => x.log[i] ? x.log[i][0] / 60 : 1e9)), by = h => mid(a.map(x => x.log.filter(l => l[0] < h * 3600).length)), gap = Math.max(...[2, 5, 10].map(h => mid(a.map(x => { let w = 0, p = (h - 1) * 3600; for (const l of x.log) if (l[0] > p && l[0] < (h + 1) * 3600) { w = Math.max(w, l[0] - p); p = l[0]; } return w / 60; }))));
+    out[who] = { first: at(0), nice: mid(a.map(x => { const l = x.log.find(l => l[2] >= 250); return l ? l[0] / 60 : 1e9; })), hour1: mid(a.map(x => x.hours[0])), hour3: mid(a.map(x => x.hours[2])), hour10: mid(a.map(x => x.hours[9])), hour30: mid(a.map(x => x.hours[29])), h1: by(1), h5: by(5), h20: by(20), gap, earned20: mid(a.map(x => x.hours.slice(0, 20).reduce((p, q) => p + q, 0))), all: mid(a.map(x => x.earned)), left: mid(a.map(x => x.left)), contracts: mid(a.map(x => x.contracts)), missions: mid(a.map(x => x.done)), tier: mid(a.map(x => x.tier)) }; }
+  return { total, count, out };
+}
+module.exports = { run, play };
+if (require.main === module) { const { out } = run(); console.log(`For sale: ${total.toLocaleString('en-US')} shells in all\n`); const N = v => v > 1e8 ? 'never' : Math.round(v).toLocaleString('en-US'); for (const [k, say] of Object.entries({ first: 'First thing bought, minutes in', nice: 'First thing of 250 or more', hour1: 'Shells in hour 1', hour3: 'Shells in hour 3', hour10: 'Shells in hour 10', hour30: 'Shells in hour 30', h1: 'Things bought after 1 hour', h5: 'after 5 hours', h20: 'after 20 hours', gap: 'Longest wait between buys, minutes', earned20: 'Earned in 20 hours', contracts: 'Sponsor contracts done in 40 hours', missions: 'Missions done', tier: 'Tour reached (0 to 3)', left: 'Unspent after 40 hours' })) console.log(say.padEnd(38), Object.values(out).map(o => N(o[k]).padStart(9)).join('')); console.log(''.padEnd(38), Object.keys(out).map(k => k.padStart(9)).join('')); }

@@ -9,7 +9,7 @@
     { id: 'giant', spot: 'nazare', name: 'The big one', tell: 'Rui called at four in the morning. He only said \u201ccome\u201d.', cost: 1000, after: 'heat', light: 'gold', sea: { H1: 10.2, vary: 0.2, lump: 0.025, rest: 0.7, low: 0.92, high: 1.5 }, chop: 0.75 },
   ];
   // what a total out of 20 pays, as a share of the flight
-  const PAYS = [[13, 3], [10, 2], [7, 1], [4, 0.5]], BEST = 0.25;
+  const PAYS = [[13, 2.5], [10, 1.75], [7, 1], [4, 0.5]], BEST = 0.25;
   const of = id => LIST.find(t => t.id === id), pay = (t, total) => { const p = PAYS.find(p => total >= p[0]); return p ? round(t.cost * p[1]) : 0; };
   const two = w => { const a = w.slice().sort((x, y) => y - x); return round(10 * ((a[0] || 0) + (a[1] || 0))) / 10; };
   const blank = () => ({}), good = v => Number.isFinite(v) && v >= 0 && v <= 20;
