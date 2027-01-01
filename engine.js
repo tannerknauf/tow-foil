@@ -141,13 +141,7 @@
         float th=0.98-1.08*a, web=smoothstep(th,th+0.34,lace), thick=smoothstep(0.55,0.95,a+0.5*(boil-0.5)); a=mix(web*0.80,0.95,thick)*smoothstep(0.02,0.16,a);
         o=vec4(uFoamC*(0.74+0.42*boil),a*(1.0-smoothstep(120.0,260.0,D))); }`, 'wake');
 
-    dots = prog(`layout(location=0) in vec4 aD; layout(location=1) in float aA; layout(location=2) in vec3 aV; uniform mat4 uVP; uniform float uPx,uH; uniform vec3 uEyeV; out float A; out vec4 S; out vec3 K;
-      void main(){ gl_Position=uVP*vec4(aD.xyz,1.0); float soft=smoothstep(0.10,0.2,aD.w), z=clamp(aD.w*uPx/max(gl_Position.w,0.1),1.2,mix(uPx*0.0029,220.0,soft)); A=aA*smoothstep(0.35,1.6,gl_Position.w)*(1.0-soft*smoothstep(0.045,0.13,aD.w/max(gl_Position.w,0.1))); vec4 p=gl_Position,g=uVP*vec4(aD.xyz+(aV-uEyeV)*0.009,1.0); vec2 k=vec2(0.0); if(soft<0.5&&min(p.w,g.w)>0.1) k=(g.xy/g.w-p.xy/p.w)*vec2(length(vec3(uVP[0][1],uVP[1][1],uVP[2][1]))/length(vec3(uVP[0][0],uVP[1][0],uVP[2][0])),1.0)*uH*0.5;      // drops smear along the way they fly
-        float l=length(k), ex=min(l,z*4.0); A*=mix(clamp(aD.w*uPx/max(p.w,0.1)/1.2,0.3,1.0),1.0,soft)*mix(1.0,z/(z+ex),0.7); K=vec3(l>0.3?k/l:vec2(0.0,1.0),(z+ex)/z); gl_PointSize=z+ex; S=vec4(float(gl_VertexID%61)*3.7,float(gl_VertexID%47)*5.3,smoothstep(4.0,16.0,z)*soft,soft); }`,
-      `uniform highp sampler2D uNoise; uniform vec3 uFoamC; in float A; in vec4 S; in vec3 K; out vec4 o; float n(vec2 p){ vec2 i=floor(p),f=p-i; vec4 h=texelFetch(uNoise,ivec2(i)&63,0); f=f*f*(3.0-2.0*f); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
-      void main(){ vec2 q=gl_PointCoord*2.0-1.0; float d=dot(q,q); if(K.z>1.02){ vec2 f=vec2(q.x,-q.y); float al=dot(f,K.xy), ac=dot(f,vec2(-K.y,K.x))*K.z/mix(1.0,1.0-0.75*al*al,min(K.z-1.0,1.0)); d=max(ac*ac,al*al); d=mix(d,ac*ac+al*al,0.6); } if(d>1.0) discard; float a=A*(1.0-d)*0.95, l=0.85+0.25*(-q.y);
-        if(S.z>0.0){ vec2 u=gl_PointCoord*vec2(1.0,1.0); float k=0.5*n(u*2.4+S.xy)+0.3*n(u*5.7+S.yx)+0.2*n(u*13.0+S.xy*1.7), f=(1.0-d); f*=f; a=mix(a,A*f*smoothstep(0.40,0.80,k+0.22*f),S.z); l=mix(l,0.72+0.55*k-0.18*q.y,S.z); }        // mist: torn wisps, thin at the edges
-        o=vec4(uFoamC*l,a*(1.0-0.55*S.w)); }`, 'spray');
+    dots = prog(`${WAVE}${SKY}${F.particles.vs}`, F.particles.fs, 'spray');      // drops, mist and sheets of spray: see mod/particles.js
 
     // The breaking part of each wave: a sheet folded over at the crest, drawn in place of the flat-mapped sea there.
     fold = prog(`uniform highp sampler2D uNoise; ${WAVE}${F.waveglsl.fold} layout(location=0) in vec2 aG; uniform mat4 uVP; uniform float uT; uniform vec4 uFo; out vec3 P, N; out vec4 M; out vec2 K;
@@ -350,7 +344,7 @@
       for (const [d, cz, x0, x1] of L) { const st = (low ? 2 : 1) * (d > 60 * Math.sqrt(k) ? 2 : 1), c0 = Math.floor(x0 / dx / st) * st; gl.uniform4f(puffs.u.uPu, c0, cz, dx, far); gl.uniform1i(puffs.u.uSt, st); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.ceil((x1 - x0) / dx / st + 1) * 20); }
     }
     const dyn = (floats, set) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); const b = buf(new Float32Array(floats), gl.DYNAMIC_DRAW); set(); gl.bindVertexArray(null); return { v, b }; };
-    const wk = dyn(4 * 9000, () => attr(0, 4, 4, 0)), pt = dyn(8 * 4000, () => { attr(0, 4, 8, 0); attr(1, 1, 8, 4); attr(2, 3, 8, 5); }), eyeWas = { p: null, t: 0, v: [0, 0, 0] };
+    const PN = F.particles.STRIDE, wk = dyn(4 * 9000, () => attr(0, 4, 4, 0)), pt = dyn(PN * 2600, () => { for (let i = 0; i < 3; i++) attr(i, 4, PN, i * 4, 1); }), eyeWas = { p: null, t: 0, v: [0, 0, 0] };
 
     /* ---- per frame ---- */
     const VP = new Float32Array(16), LP = new Float32Array(16); const under = [], list = []; let rawT = 0, rush = 0; let cam, light = sun, T, W = 1, H = 1, basis;
@@ -481,7 +475,7 @@
       gl.depthMask(false);
       if (o.wake && o.wake.count) { gl.useProgram(wake.p); common(wake.u); gl.bindVertexArray(wk.v); gl.bindBuffer(gl.ARRAY_BUFFER, wk.b); const n = Math.min(o.wake.count, 9000); gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.wake.verts, 0, n * 4); gl.drawArrays(gl.TRIANGLES, 0, n); }
       puffDraw();
-      if (o.dots && o.dots.count) { gl.useProgram(dots.p); common(dots.u); gl.uniform1f(dots.u.uPx, H * basis.py * 0.5 * 2); gl.uniform1f(dots.u.uH, H); { const e = eyeWas, d = T - e.t; if (d > 0.001) { const v = e.p && d < 0.1 ? cam.map((c, i) => (c - e.p[i]) / d) : [0, 0, 0]; e.v = Math.hypot(...v) < 45 ? v : [0, 0, 0]; e.p = [...cam]; e.t = T; } gl.uniform3fv(dots.u.uEyeV, e.v); } gl.bindVertexArray(pt.v); gl.bindBuffer(gl.ARRAY_BUFFER, pt.b); const n = Math.min(o.dots.count, 4000); gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.dots.data, 0, n * 8); gl.drawArrays(gl.POINTS, 0, n); }
+      if (o.dots && o.dots.count) { gl.useProgram(dots.p); common(dots.u); gl.uniform1f(dots.u.uPx, H * basis.py * 0.5 * 2); gl.uniform1f(dots.u.uH, H); { const e = eyeWas, d = T - e.t; if (d > 0.001) { const v = e.p && d < 0.1 ? cam.map((c, i) => (c - e.p[i]) / d) : [0, 0, 0]; e.v = Math.hypot(...v) < 45 ? v : [0, 0, 0]; e.p = [...cam]; e.t = T; } gl.uniform3fv(dots.u.uEyeV, e.v); } gl.bindVertexArray(pt.v); gl.bindBuffer(gl.ARRAY_BUFFER, pt.b); const n = Math.min(o.dots.count, 2600); gl.bufferSubData(gl.ARRAY_BUFFER, 0, o.dots.data, 0, n * PN); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
       gl.bindVertexArray(null); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.out.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       let src = scene.out; for (let i = 0; i < glow.length; i++) { quad3(down, src, glow[i], u => gl.uniform1f(u.uCut, 0)); src = glow[i]; }
