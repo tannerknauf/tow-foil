@@ -5,7 +5,7 @@
   const canvas = $('sea'), ui = $('ui'), clamp = P.clamp;
   const store = { get(k, d) { try { return localStorage.getItem('towfoil.' + k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('towfoil.' + k, v); } catch (e) { } } };
   let shortRides = 0, level = 'medium', muted = store.get('mute', '0') === '1';      // always opens on Medium
-  const opt = { stance: store.get('stance', 'regular'), camera: store.get('camera', 'third'), feel: store.get('feel', 'normal'), graphics: store.get('graphics', 'auto'), light: store.get('light', 'day'), bars: store.get('bars', '1') === '1', shake: store.get('shake', '1') === '1' };
+  const opt = { stance: store.get('stance', 'regular'), camera: store.get('camera', 'third'), feel: store.get('feel', 'normal'), graphics: store.get('graphics', 'auto'), light: store.get('light', 'day'), bars: store.get('bars', '1') === '1', shake: store.get('shake', '1') === '1', music: store.get('music', '0') === '1' };
   if (store.get('gfx', '') !== '2') { store.set('gfx', '2'); if (opt.graphics === 'fast') { opt.graphics = 'auto'; store.set('graphics', 'auto'); } }      // Fast used to mean blurry
   let g, playing = false, paused = false, acc = 0, last = 0, tumble = null, tumT = 0, lastMode = 'tow', wasUp = false, releaseReq = false, err = null, auto = F.auto.create(), bot = false;
   const WIND = [0.4, 0, -2.2];
@@ -20,7 +20,10 @@
     locker() { openPage(locker); }, riders() { openPage(riders); }, settings() { openSettings(); }, spot(id) { toSpot(id); },
     spots: F.spots.IDS.map(id => { const s = P.SPOTS[id], L = F.spots.LOOKS[id], ft = a => Math.round(a * (s.H0 + s.H1) * 3.281); return { id, name: L.name, note: L.note, size: `${ft(s.low)} to ${ft(s.high)} ft` }; }),
   });
-  const audio = F.audio.create(); audio.setMuted(muted);
+  const audio = F.audio.create(); audio.setMuted(muted); audio.setMusic(opt.music);
+  for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => audio.start(), true);      // a browser only lets sound begin on a click or a key, so the first one anywhere wakes it
+  addEventListener('click', e => { if (e.target.closest && e.target.closest('#ui button')) audio.event('tap'); }, true);
+  { const show = screens.showDown; screens.showDown = (...a) => { const c = a[4], n = c && c.got ? c.got.filter(q => /\+\d/.test(q)).length : 0; if (n) audio.event('shells', 3 + 2 * n); return show(...a); }; }      // pay on a card is heard as well as seen
   F.spots.light = opt.light; P.setSpot(store.get('spot', 'napali')); screens.setSpot(P.W.id);
   let E; try { E = F.engine.create(canvas); } catch (e) { console.error(e); screens.showError(String(e.message || e)); return; }
 
@@ -39,7 +42,7 @@
     if (k === 'mode') return setMode(v); if (k === 'sound') return screensMute(!v);
     opt[k] = v; store.set(k, typeof v === 'boolean' ? (v ? 1 : 0) : v);
     if (k === 'light') { if (F.spots.light !== v) { F.spots.light = v; E.setSpot(); useKit(kit); } }
-    else if (k === 'camera') cam.view(v); else if (k === 'feel') input.range = FEEL[v] || 230; else if (k === 'graphics') Q.set(v); else if (k === 'bars') showBars();
+    else if (k === 'camera') cam.view(v); else if (k === 'feel') input.range = FEEL[v] || 230; else if (k === 'graphics') Q.set(v); else if (k === 'bars') showBars(); else if (k === 'music') audio.setMusic(v);
   }
   // What he did on the last wave, and the longest ride so far at each spot
   const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'), record = id => +store.get('best.' + id, 0) || 0;
@@ -353,7 +356,7 @@
     if (e.through) { after = 'again'; c.head = me.place === 1 ? 'You won the semi-final' : 'Through to the final'; c.only = 'On to the final'; return c; }
     after = 'home'; c.last = true; c.only = 'Back to the tour'; const where = F.spots.LOOKS[e.spot].name; c.head = e.final ? me.place === 1 ? `You won ${where}` : `${th} at ${where}` : 'Out in the semi-final';
     if (e.pay) c.got.push(`Prize money${pays(e.pay)}`); c.got.push(`${F.scoreboard.num(e.points)} tour points. ${R.TH[e.rank]} of 8 ${e.seasonOver ? 'at the end of the season' : 'so far'}`);
-    if (e.seasonOver) c.got.push(e.champion ? `You are the ${e.name} champion` : `${R.who(e.board[0].id) ? R.who(e.board[0].id).name : 'You'} won the ${e.name}`); if (e.up) c.got.push(`The ${career.tour.tier.name} is open`); else if (e.seasonOver && !e.champion) c.got.push('Win a season to move up. A new one starts now');
+    if (e.seasonOver) c.got.push(e.champion ? (audio.event('title'), `You are the ${e.name} champion`) : `${R.who(e.board[0].id) ? R.who(e.board[0].id).name : 'You'} won the ${e.name}`); if (e.up) c.got.push(`The ${career.tour.tier.name} is open`); else if (e.seasonOver && !e.champion) c.got.push('Win a season to move up. A new one starts now');
     for (const q of e.cups) c.got.push(cupLine(q)); return c;
   }
   // The card after a ride: what it was worth and what it earned
@@ -399,14 +402,14 @@
     }
     // the ski in the surf: noise, spray and a jolt; and if it rolls, the driver goes in too
     { const k = g.ski, near = Math.hypot(k.x - g.rider.x, k.z - g.rider.z) < 60 || g.on || onJet(g.mode);
-      if (k.slam > 0.15 && near) { dots.burst(k.x, P.height(k.x, k.z, g.t), k.z, 0.8 + 1.6 * k.slam, k.vx * 0.6, 0.3, k.vz * 0.6); if (g.on || onJet(g.mode)) { kick = 0.05 + 0.13 * k.slam; kickT = 0; audio.event('land'); } k.slam = 0; }
+      if (k.slam > 0.15 && near) { dots.burst(k.x, P.height(k.x, k.z, g.t), k.z, 0.8 + 1.6 * k.slam, k.vx * 0.6, 0.3, k.vz * 0.6); if (g.on || onJet(g.mode)) { kick = 0.05 + 0.13 * k.slam; kickT = 0; audio.event('slam', k.slam); } k.slam = 0; }
       if (g.skiHit) { const h = g.skiHit; g.skiHit = null; dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, h === 'punch' ? 2.2 : 3.4, k.vx * 0.4, 1.2, k.vz * 0.4); kick = h === 'punch' ? 0.16 : 0.30; kickT = 0; audio.event('splash'); }
       if (k.flip && !driver) { if (k.flip.why && near) { dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, 3.2, k.vx * 0.4, 1.2, k.vz * 0.4); kick = 0.26; kickT = 0; audio.event('splash'); } driver = F.tumble.create({ goofy: false }); driver.start({ x: k.x, y: k.y + (k.flip.why ? 0.3 : 0.6), z: k.z, psi: k.psi, th: 0, ph: 0.3 * k.flip.dir, vx: k.vx * 0.8 + 1.5 * k.flip.dir, vy: 2.4, vz: k.vz * 0.9, stand: 1 }, 'Tipped over sideways', undefined, driverNow()); }
       if (driver) { driver.look = [k.x, k.z]; { const h = driver.pose().head, x = k.x - h[0], z = k.z - h[2], d = Math.hypot(x, z); if (d > 1.7) { const m = Math.min(1, dt * (0.6 + 1.5 * Math.max(0, d - 1.7))) * (d - 1.7) / d; driver.tug(x * m, z * m); } } driver.step(dt, g.t, P.height, P.foam); for (const e of driver.events) dots.burst(e.x, e.y, e.z, e.power, 0, 1, 0); driver.events.length = 0; if (!k.flip || k.flip.up > 1.05) driver = null; } }
     if (g.spill) { tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.shown = true; tumble.start({ x: g.spill.x, y: g.ski.y + 0.4, z: g.spill.z, psi: g.ski.psi, th: 0, ph: 0.4, vx: g.ski.vx, vy: 2, vz: g.ski.vz, stand: 0.6 }, 'Dragged through whitewater'); tumT = 0; lift = null; g.spill = null; audio.event('splash'); }
     if (g.mode === 'rescue') {
       if (tumble) tumble.look = [g.ski.x, g.ski.z];
-      if (g.phase === 'carry' && !lift && tumble) { const h = tumble.pose().head; lift = { t: 0, p: h }; tumble = null; audio.event('land'); dots.burst(h[0], P.height(h[0], h[2], g.t), h[2], 0.8, g.ski.vx, 0, g.ski.vz); }
+      if (g.phase === 'carry' && !lift && tumble) { const h = tumble.pose().head; lift = { t: 0, p: h }; tumble = null; audio.event('slam', 0.1); dots.burst(h[0], P.height(h[0], h[2], g.t), h[2], 0.8, g.ski.vx, 0, g.ski.vz); }
       if (lift) lift.t += dt;
       if (releaseReq) releaseReq = false;
       late -= dt;
@@ -436,7 +439,8 @@
       const c = coach.update(g, push, dt), go = g.mode === 'rescue' ? ui.classList.contains('go') : !!c && c.tone === 'go';                 // no words: the map lights up when it is time to let go
       if (go !== ui.classList.contains('go')) { ui.classList.toggle('go', go); if (go) audio.event('up'); }
       if (input.range !== range) { range = input.range; store.set('range', range); }
-      showBars(); hud.update(g, input, push, health.v); radar.update(g, push);      // checked every frame: whichever way he got here, the bars are there when he is on the rope, on the wave or out on the ski audio.update(g, dt, push);
+      showBars(); hud.update(g, input, push, health.v); radar.update(g, push);      // checked every frame: whichever way he got here, the bars are there when he is on the rope, on the wave or out on the ski
+      audio.update(g, dt, push, health.v);
     }
     touch.update(!playing ? 'down' : onJet(g.mode) ? 'tow' : g.mode, g.mode === 'rescue' ? g.canDrop : g.up, g.mode === 'rescue' ? 'Drop him' : g.mode === 'solo' ? '-' : 'Let go');
   }
@@ -536,6 +540,7 @@
     const ms = now - last; last = now; if (paused || document.hidden) return;
     Q.frame(ms); if (Q.changed || Q.fresh) { Q.fresh = false; E.setGrid(Q.gridN); E.setDetail(Q.tier); dots.limit = Q.particleMax; }
     let dt = clamp(ms / 1000, 0, 0.05); { const air = playing && (g.rider.air || g.mode === 'solo' && g.ski.fly && g.ski.fly.on); tempo += ((air ? 0.8 : 1) - tempo) * Math.min(1, dt * 6); if (playing) dt *= tempo; }   // time stretches a little in the air
+    if (!playing || inLocker) audio.home(playing ? null : hg, dt, !!inLocker);
     try { if (inLocker) { g.t += dt; drawLocker(dt); } else if (!playing) { g.t += dt; drawHome(dt); touch.update('down', false); } else { update(dt); draw(dt); }
       if (Q.probe) { let best = 1e9; const done = () => E.gl.readPixels(0, 0, 1, 1, E.gl.RGBA, E.gl.UNSIGNED_BYTE, px1); done(); for (let i = 0; i < (best > 200 ? 1 : 3) && (i === 0 || best < 60); i++) { const t = performance.now(); if (inLocker) drawLocker(0); else if (!playing) drawHome(0); else draw(0); done(); best = Math.min(best, performance.now() - t); } Q.report(best); last = performance.now(); } } catch (e) { if (!err) { err = e; console.error(e); screens.showError('Something broke: ' + e.message); } }
   }
