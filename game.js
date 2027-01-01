@@ -54,10 +54,10 @@
     if (g.rideT > old + 0.5) { store.set('best.' + P.W.id, g.rideT.toFixed(1)); showBest(); if (old) f.push(['Longest yet', 'last best ' + clock(old)]); } else if (!Z) f.push([clock(old), 'your longest here']);
     return f;
   }
-  const showBars = () => { const on = playing && !inLocker && opt.bars && !show; board.setVisible(playing && !inLocker && !show); hud.setVisible(on); radar.setVisible(on); };
+  const showBars = () => { const film = reel.full, on = playing && !inLocker && opt.bars && !show && !film; board.setVisible(playing && !inLocker && !show && !film); hud.setVisible(on); radar.setVisible(on); };
   const touch = F.touch.create(ui, input, { release() { if (playing && !paused && (g.mode === 'tow' || g.mode === 'rescue')) releaseReq = true; }, recentre() { input.centre(); }, pump() { pumpReq = true; } });
   const board = F.scoreboard.create(ui, { skip() { if (lesson) { career.learn(true); goHome(); } } });
-  let hud = F.hud.create(ui); const radar = F.radar.create(ui), coach = F.coach.create(), cam = F.camera.create(), field = F.field.create();
+  let hud = F.hud.create(ui); const radar = F.radar.create(ui), coach = F.coach.create(), cam = F.camera.create(), field = F.field.create(); let lens = cam;      // lens: the camera the picture is drawn for, his own or a replay's
   const wake = F.wake.create(), dots = F.particles.create(2600), gpu = (() => { const gl = E.gl, x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); })(), software = /swiftshader|llvmpipe|softpipe|basic render|software/i.test(gpu), Q = F.quality.create({ software });
   cam.view(opt.camera, true); if (opt.graphics !== 'auto') Q.set(opt.graphics); hud.setVisible(false); radar.setVisible(false);
 
@@ -71,7 +71,7 @@
   // The rider picked in the locker surfs; one of the others drives the ski and the last one waits on the boat
   const cast = () => { const id = kitParts.rider.id, o = F.people.others(id); return { rider: id, driver: alone() ? id : o[0], boat: o[1] }; }, tall = id => F.people.get(id).tall;
   // your own head is only left out once the first person camera has glided up to it
-  const near = (b, mat) => { const h = mat ? E.at(mat, b.j.hc) : b.j.hc, c = cam.pos; return Math.hypot(h[0] - c[0], h[1] - c[1], h[2] - c[2]) < 0.9; };
+  const near = (b, mat) => { const h = mat ? E.at(mat, b.j.hc) : b.j.hc, c = lens.pos; return Math.hypot(h[0] - c[0], h[1] - c[1], h[2] - c[2]) < 0.9; };
   const human = (b, mat, o) => E.person(b, mat, { look: o.id === kit.rider ? dressed : null, ...o, hide: o.hide && near(b, mat), fit: kit.fits[o.id] }), stretch = (m, s) => { for (let i = 0; i < 11; i++) if (i % 4 < 3) m[i] *= s; return m; };
   // long hair: hangs down, streams back with speed and flutters
   const windy = (V, t) => { const k = Math.min(1.1, V / 11); return [0.10 * k * Math.sin(t * 7.1), -1, -k * (0.9 + 0.16 * Math.sin(t * 11.3) + 0.10 * Math.sin(t * 17.9))]; };
@@ -129,7 +129,7 @@
   }
   // page: the locker or the riders page
   function openPage(page, at) {
-    if (inLocker) return; borrow(false); inLocker = page; spin = 0.6; input.unlock(); screens.setBlocked(true); document.body.classList.add('locker');
+    if (inLocker) return; reel.stop(); borrow(false); inLocker = page; spin = 0.6; input.unlock(); screens.setBlocked(true); document.body.classList.add('locker');
     hud.setVisible(false); radar.setVisible(false); page.open(at || (page === locker && alone() ? 'ski' : '')); if (alone()) lockSki = true;
   }
   function closeLocker() {                                           // a new kit starts a new tow
@@ -200,7 +200,7 @@
   function leaveWave() { if (run && run.trip && !run.home && g.mode === 'ride') career.rideEnd(run, { ...tricks.facts(), marks: tricks.judged('fell').score }, level); if (run && run.heat && g.mode === 'ride' && !R.over(run.heat)) career.rideEnd(run, { ...tricks.facts(), marks: tricks.judged('fell').score }, level); if (run && run.id === 'tour' && !run.end) career.tour.clock(run.heat.time); }
   // keep: the same run goes on from the boat, as it does in a heat
   function fresh(keep) {
-    field.reset(); if (playing) screens.veil();
+    reel.stop(); field.reset(); if (playing) screens.veil();
     setPaused(false); ended = after = result = null; fresher = []; spun = false; tricks.reset(); board.reset(); if (!keep || !run) { run = deal(); sheet = []; } borrow(playing);
     endShow(); if (playing) lightUp(run && (run.m.light || run.id === 'tour' && run.heat.through === 1) ? 'gold' : opt.light); const look = !keep && run && run.heat && !run.heat.time;
     g = P.newGame(level, playing || !g ? { boat: true, side: Math.random() < 0.5 ? -1 : 1, wave: Math.random(), solo: alone() } : undefined); acc = 0; pumpReq = false; ui.classList.remove('go'); ui.classList.add('towing'); tumble = driver = null; lift = null; screens.cue(''); screens.marks([]); lastMode = 'tow'; releaseReq = false; g.look = 0; carded = false; health.reset();
@@ -225,7 +225,7 @@
   // Back to the dock.
   function goHome() {
     if (!playing || inLocker) return;
-    endShow();
+    reel.stop(); endShow();
     if (!after) { leaveWave(); if (run && run.id === 'tour' && R.late(run.heat) && !run.end) { run.end = career.tourEnd(level); } }
     if (run && run.trip) career.land(run, level); const home = !!flight; flight = null;
     const book = after === 'book', back = today; today = false; playing = false; ended = after = run = null; if (lesson) { lesson = null; setMode(wantLevel || 'medium'); } setPaused(false); input.unlock(); releaseReq = pumpReq = false; document.body.classList.remove('playing'); ui.classList.remove('go', 'towing');
@@ -324,7 +324,7 @@
   function score(dt) {
     tricks.update(g, dt); if (g.mode === 'solo') return scoreJet(dt); const goalHit = list => { for (const q of list) { fresher.push({ i: q.i, pay: q.pay, t: 4 }); audio.event('goal'); } };
     for (const e of tricks.events) {
-      board.event(e);
+      board.event(e); if (e.type === 'trick') reel.tape.note(e.id, e.name, e.pts);
       if (e.type === 'trick') audio.event('trick', e.mult); else if (e.type === 'bank' && e.n > 1) audio.event('bank');
       else if (e.type === 'end') { result = { f: e.final, o: null }; if (!lesson) {
         sheet.push(e.final.marks); const h = run && run.heat, was = h ? R.place(h) : 0;
@@ -374,7 +374,7 @@
   let cups = [];      // trophies won on the ski since the last card
   function scoreJet(dt) {
     for (const e of tricks.events) {
-      board.event(e); if (e.type === 'trick') { audio.event('trick', e.mult); if (campaign) for (const q of career.hear({ type: 'jet', id: e.id })) { brandPay.push(q); if (!q.bonus) { audio.event('goal'); if (q.pay) board.event({ type: 'cup', name: q.text, pay: q.pay }); } } for (const c of career.jet(e.id)) { cups.push(c); audio.event('goal'); board.event({ type: 'cup', name: c.name, pay: c.pay }); } } else if (e.type === 'bank' && e.n > 1) audio.event('bank'); else if (e.type === 'over') result = { f: e.final };
+      board.event(e); if (e.type === 'trick') { reel.tape.note(e.id, e.name, e.pts); audio.event('trick', e.mult); if (campaign) for (const q of career.hear({ type: 'jet', id: e.id })) { brandPay.push(q); if (!q.bonus) { audio.event('goal'); if (q.pay) board.event({ type: 'cup', name: q.text, pay: q.pay }); } } for (const c of career.jet(e.id)) { cups.push(c); audio.event('goal'); board.event({ type: 'cup', name: c.name, pay: c.pay }); } } else if (e.type === 'bank' && e.n > 1) audio.event('bank'); else if (e.type === 'over') result = { f: e.final };
     }
     tricks.events.length = 0; const jf = tricks.facts();
     if (run && !ended) { const got = career.live(run, jf, level); for (const q of got) { fresher.push({ i: q.i, pay: q.pay, t: 4 }); audio.event('goal'); } if (got.length && !run.whole && run.hit.every(Boolean) || got.some(q => q.whole)) run.whole = 0.001; run.paid = [...(run.paid || []), ...got]; if (run.whole && !(g.ski.fly && g.ski.fly.on)) run.whole += dt; }
@@ -440,7 +440,26 @@
     return c;
   }
 
+  /* ---- replays: they are drawn from a copy, and the real game stands still until the card is gone ---- */
+  const reel = F.replay.create(ui, { wind: WIND, ready: () => cardUp() && !paused && !ended?.out && reelT > 0.4, full(b) { screens.setBlocked(b); showBars(); if (!b) canvas.focus({ preventScroll: true }); } }); let reelT = 0;
+  const burst = (x, y, z, p, vx, vy, vz) => { dots.burst(x, y, z, p, vx, vy, vz); reel.tape.burst(g.t, x, y, z, p, vx, vy, vz); }, cardUp = () => playing && !inLocker && !lesson && !$('down-card').hidden;
+  // True while a replay has the picture. It lives and dies with the card, so nothing can leave it running. The fall gets a moment to finish first.
+  function replaying(dt) {
+    if (!cardUp() || ended && ended.out || !reel.has(g)) { if (reel.on) reel.stop(); reel.offer(false); reelT = 0; return false; }
+    reel.offer(true); reelT += dt; if (!reel.on && !(reelT > 1.3 && reel.roll())) return false;
+    input.update(dt, 'down'); touch.update('down', false); reel.step(dt); return true;
+  }
+  function drawReel() {
+    const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), s = Q.scale, G = reel.game, keep = [sledPsi, sledTh, sledY, sledT, driver, lift, sway];
+    try {
+      [sledPsi, sledTh, sledY, sledT] = reel.sled || [null, 0, 0, G.t]; driver = G.drv; lift = null; sway = reel.sway; lens = reel.view(w / h);
+      E.begin(lens, G.t % F.waveglsl.period, Math.round(w * s), Math.round(h * s)); const fell = G.fell && G.fell.pose(), k = G.ski, r = G.rider, jet = onJet(G.mode); if (!fell && !jet) pose(G); figures(G, fell); reel.sled = [sledPsi, sledTh, sledY, sledT];
+      const fx = jet ? k.x : G.on ? (r.x + k.x) / 2 : fell ? fell.head[0] : r.x, fz = jet ? k.z : G.on ? (r.z + k.z) / 2 : fell ? fell.head[2] : r.z; E.finish({ focus: { x: fx, y: P.height(fx, fz, G.t) + 0.6, z: fz, r: G.on || G.mode === 'rescue' ? 13 : 7.5 }, wake: reel.wake, dots: reel.dots });
+    } finally { [sledPsi, sledTh, sledY, sledT, driver, lift, sway] = keep; lens = cam; }
+  }
+
   function update(dt) {
+    if (replaying(dt)) return;
     input.update(dt, !playing ? 'down' : g.mode === 'solo' ? 'rescue' : g.mode);
     acc = Math.min(acc + dt, 0.05);
     while (acc >= DT) {
@@ -466,14 +485,14 @@
     }
     // the ski in the surf: noise, spray and a jolt; and if it rolls, the driver goes in too
     { const k = g.ski, near = Math.hypot(k.x - g.rider.x, k.z - g.rider.z) < 60 || g.on || onJet(g.mode);
-      if (k.slam > 0.15 && near) { dots.burst(k.x, P.height(k.x, k.z, g.t), k.z, 0.8 + 1.6 * k.slam, k.vx * 0.6, 0.3, k.vz * 0.6); if (g.on || onJet(g.mode)) { kick = 0.05 + 0.13 * k.slam; kickT = 0; audio.event('slam', k.slam); } k.slam = 0; }
-      if (g.skiHit) { const h = g.skiHit; g.skiHit = null; dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, h === 'punch' ? 2.2 : 3.4, k.vx * 0.4, 1.2, k.vz * 0.4); kick = h === 'punch' ? 0.16 : 0.30; kickT = 0; audio.event('splash'); }
-      if (k.flip && !driver) { if (k.flip.why && near) { dots.burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, 3.2, k.vx * 0.4, 1.2, k.vz * 0.4); kick = 0.26; kickT = 0; audio.event('splash'); } driver = F.tumble.create({ goofy: false }); driver.start({ x: k.x, y: k.y + (k.flip.why ? 0.3 : 0.6), z: k.z, psi: k.psi, th: 0, ph: 0.3 * k.flip.dir, vx: k.vx * 0.8 + 1.5 * k.flip.dir, vy: 2.4, vz: k.vz * 0.9, stand: 1 }, 'Tipped over sideways', undefined, driverNow()); }
-      if (driver) { driver.look = [k.x, k.z]; { const h = driver.pose().head, x = k.x - h[0], z = k.z - h[2], d = Math.hypot(x, z); if (d > 1.7) { const m = Math.min(1, dt * (0.6 + 1.5 * Math.max(0, d - 1.7))) * (d - 1.7) / d; driver.tug(x * m, z * m); } } driver.step(dt, g.t, P.height, P.foam); for (const e of driver.events) dots.burst(e.x, e.y, e.z, e.power, 0, 1, 0); driver.events.length = 0; if (!k.flip || k.flip.up > 1.05) driver = null; } }
+      if (k.slam > 0.15 && near) { burst(k.x, P.height(k.x, k.z, g.t), k.z, 0.8 + 1.6 * k.slam, k.vx * 0.6, 0.3, k.vz * 0.6); if (g.on || onJet(g.mode)) { kick = 0.05 + 0.13 * k.slam; kickT = 0; audio.event('slam', k.slam); } k.slam = 0; }
+      if (g.skiHit) { const h = g.skiHit; g.skiHit = null; burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, h === 'punch' ? 2.2 : 3.4, k.vx * 0.4, 1.2, k.vz * 0.4); kick = h === 'punch' ? 0.16 : 0.30; kickT = 0; audio.event('splash'); }
+      if (k.flip && !driver) { if (k.flip.why && near) { burst(k.x, P.height(k.x, k.z, g.t) + 0.3, k.z, 3.2, k.vx * 0.4, 1.2, k.vz * 0.4); kick = 0.26; kickT = 0; audio.event('splash'); } driver = F.tumble.create({ goofy: false }); driver.start({ x: k.x, y: k.y + (k.flip.why ? 0.3 : 0.6), z: k.z, psi: k.psi, th: 0, ph: 0.3 * k.flip.dir, vx: k.vx * 0.8 + 1.5 * k.flip.dir, vy: 2.4, vz: k.vz * 0.9, stand: 1 }, 'Tipped over sideways', undefined, driverNow()); }
+      if (driver) { driver.look = [k.x, k.z]; { const h = driver.pose().head, x = k.x - h[0], z = k.z - h[2], d = Math.hypot(x, z); if (d > 1.7) { const m = Math.min(1, dt * (0.6 + 1.5 * Math.max(0, d - 1.7))) * (d - 1.7) / d; driver.tug(x * m, z * m); } } driver.step(dt, g.t, P.height, P.foam); for (const e of driver.events) burst(e.x, e.y, e.z, e.power, 0, 1, 0); driver.events.length = 0; if (!k.flip || k.flip.up > 1.05) driver = null; } }
     if (g.spill) { tumble = F.tumble.create({ suit: kitParts.suit.a, goofy: opt.stance === 'goofy' }); tumble.shown = true; tumble.start({ x: g.spill.x, y: g.ski.y + 0.4, z: g.spill.z, psi: g.ski.psi, th: 0, ph: 0.4, vx: g.ski.vx, vy: 2, vz: g.ski.vz, stand: 0.6 }, 'Dragged through whitewater'); tumT = 0; lift = null; g.spill = null; audio.event('splash'); }
     if (g.mode === 'rescue') {
       if (tumble) tumble.look = [g.ski.x, g.ski.z];
-      if (g.phase === 'carry' && !lift && tumble) { const h = tumble.pose().head; lift = { t: 0, p: h }; tumble = null; audio.event('slam', 0.1); dots.burst(h[0], P.height(h[0], h[2], g.t), h[2], 0.8, g.ski.vx, 0, g.ski.vz); }
+      if (g.phase === 'carry' && !lift && tumble) { const h = tumble.pose().head; lift = { t: 0, p: h }; tumble = null; audio.event('slam', 0.1); burst(h[0], P.height(h[0], h[2], g.t), h[2], 0.8, g.ski.vx, 0, g.ski.vz); }
       if (lift) lift.t += dt;
       if (releaseReq) releaseReq = false;
       late -= dt;
@@ -485,7 +504,7 @@
     if (tumble) {
       tumT += dt; tumble.step(dt, g.t, P.height, P.foam); { const h = tumble.pose().head, over = h[2] - P.shoreZ(h[0]) + 14; if (over > 0) { tumble.tug(0, -over); h[2] -= over; } g.swim = [h[0], h[2]]; const w = P.parts(h[0], h[2], g.t);
         if (!tumble.held && P.foamOf(w, w.s) > 0.3 && w.id !== pinnedBy && tumT > 0.15) { pinnedBy = w.id; const s = P.pinned(w.H); tumble.hold(s, P.sweep(h[0], w)); health.wave(w.H, s); } g.held = tumble.held || health.out; }      // a broken wave on top of him holds him down, once each, takes him along with it, and costs him
-      for (const e of tumble.events) dots.burst(e.x, e.y, e.z, e.power, 0, 1, 0); tumble.events.length = 0;
+      for (const e of tumble.events) burst(e.x, e.y, e.z, e.power, 0, 1, 0); tumble.events.length = 0;
     }
     {
       if (playing && !ended && tumT > (g.why === P.CLEAN ? 1.3 : 0.9) && !carded && g.mode === 'down') { carded = true; 
@@ -506,6 +525,7 @@
       showBars(); hud.update(g, input, push, health.v); radar.update(g, push);      // checked every frame: whichever way he got here, the bars are there when he is on the rope, on the wave or out on the ski
       audio.update(g, dt, push, health.v);
     }
+    if (playing && !show && !lesson) reel.record(g, (g.mode === 'down' || g.mode === 'rescue') && tumble, g.ski.flip && driver);
     touch.update(!playing ? 'down' : onJet(g.mode) ? 'tow' : g.mode, g.mode === 'rescue' ? g.canDrop : g.up, g.mode === 'rescue' ? 'Drop him' : g.mode === 'solo' ? '-' : 'Let go');
   }
 
@@ -535,15 +555,15 @@
   function figures(g, fell) {
     const k = P.seen(g.ski), r = g.rider, who = cast(), DR = { id: who.driver, suit: F.gear.hue(kit, who.driver), wet: 0.4 };
     E.matrix(m1, k.x, k.y, k.z, k.psi, k.pit, k.rol); drawSki(k, m1, bare(g) ? 'bare' : true);
-    if (k.flip && driver) human(driver.pose().body, null, { ...DR, sub: true, hide: cam.kind === 'first' }); else { const d = helm(g, k); d.hair = windy(k.V, g.t + 3); human(d, m1, { ...DR, hide: onJet(g.mode) && cam.kind === 'first' }); }
+    if (k.flip && driver) human(driver.pose().body, null, { ...DR, sub: true, hide: lens.kind === 'first' }); else { const d = helm(g, k); d.hair = windy(k.V, g.t + 3); human(d, m1, { ...DR, hide: onJet(g.mode) && lens.kind === 'first' }); }
     if (fell) {
-      const t = fell, b = t.board; E.matrix(m3, b.x, b.y, b.z, b.psi, b.th, b.ph); E.draw(M.board, m3, true); E.draw(M.foil, m3, true); human(t.body, null, { id: who.rider, wet: 1, suit: kitParts.suit.a, sub: true, hide: cam.kind === 'first' && g.mode === 'down' });
+      const t = fell, b = t.board; E.matrix(m3, b.x, b.y, b.z, b.psi, b.th, b.ph); E.draw(M.board, m3, true); E.draw(M.foil, m3, true); human(t.body, null, { id: who.rider, wet: 1, suit: kitParts.suit.a, sub: true, hide: lens.kind === 'first' && g.mode === 'down' });
     } else if (g.mode === 'rescue') { onSled(g); } else if (!bare(g)) {
       E.draw(M.board, m3); E.draw(M.foil, m3, true);
-      his.hair = windy(g.on ? k.V : r.V, g.t); human(his, m2h, { id: who.rider, wet: 1, suit: kitParts.suit.a, sub: true, hide: cam.kind === 'first' });
+      his.hair = windy(g.on ? k.V : r.V, g.t); human(his, m2h, { id: who.rider, wet: 1, suit: kitParts.suit.a, sub: true, hide: lens.kind === 'first' });
       if (g.on) {                                                    // rope: a sagging line of short tubes
         const a = k.fly ? E.at(m1, [0, 0.75, -(kitParts.ski.phys.TAIL || 1.3)]) : g.rope.a, b = g.rope.b, sag = Math.sqrt(Math.max(0, P.ROPE - g.rope.d)) * 0.55 + 0.04; let o = a;
-        for (let i = 1; i <= 10; i++) { const u = i / 10, x = a[0] + (b[0] - a[0]) * u, z = a[2] + (b[2] - a[2]) * u; let y = a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u); y = Math.max(y, P.height(x, z, g.t) + 0.02); const n = [x, y, z]; const w = cam.kind === 'first' ? 0.007 : 0.013; E.put(o, n, w, w, i > 9 ? [1, 0.36, 0.24] : [1, 0.86, 0.35]); o = n; }
+        for (let i = 1; i <= 10; i++) { const u = i / 10, x = a[0] + (b[0] - a[0]) * u, z = a[2] + (b[2] - a[2]) * u; let y = a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u); y = Math.max(y, P.height(x, z, g.t) + 0.02); const n = [x, y, z]; const w = lens.kind === 'first' ? 0.007 : 0.013; E.put(o, n, w, w, i > 9 ? [1, 0.36, 0.24] : [1, 0.86, 0.35]); o = n; }
         const hx = -Math.cos(r.psi) * 0.2, hz = Math.sin(r.psi) * 0.2; E.put([b[0] + hx, b[1], b[2] + hz], [b[0] - hx, b[1], b[2] - hz], 0.0165, 0.0165, [0.1, 0.16, 0.2]);
       }
     }
@@ -551,7 +571,7 @@
       const o = F.boat.place(b, g.t); E.matrix(mb, o.x, o.y, o.z, o.psi, o.th, o.ph); E.draw(M.support, mb);
       if (Math.hypot(b.x - r.x, b.z - r.z) < 160) for (const c of F.boat.crew(g.t)) { const p = E.at(mb, c.at); E.matrix(m2, p[0], p[1], p[2], o.psi + c.turn, o.th, o.ph); human(c.body, stretch(m2, tall(who.boat)), { id: who.boat, suit: F.gear.hue(kit, who.boat) }); }
     }
-    for (const o of F.scenery.place(g, g.t, cam.pos)) { E.matrix(m2, o.x, o.y, o.z, o.psi || 0, o.th || 0, o.ph || 0, o.s || 1); if (o.mirror) { m2[0] *= -1; m2[1] *= -1; m2[2] *= -1; } E.draw(M[o.mesh], m2); }
+    for (const o of F.scenery.place(g, g.t, lens.pos)) { E.matrix(m2, o.x, o.y, o.z, o.psi || 0, o.th || 0, o.ph || 0, o.s || 1); if (o.mirror) { m2[0] *= -1; m2[1] *= -1; m2[2] *= -1; } E.draw(M[o.mesh], m2); }
   }
   // The one riding the wave in front, with his name and the score so far over his head
   const m4 = new Float32Array(16), m5 = new Float32Array(16); let tagged = false;
@@ -562,7 +582,7 @@
     if (show) { screens.marks([]); return; } const w = canvas.clientWidth, h = canvas.clientHeight, q = E.project([r.x, r.y + 2.3 + far * 0.012, r.z]); tagged = true; screens.marks(q && q[0] > 0.05 && q[0] < 0.95 && q[1] > 0.08 && q[1] < 0.8 ? [{ id: 'foe', x: q[0] * w, y: q[1] * h, text: o.score.toFixed(1), sub: o.foe.name }] : []);
   }
   // How he stands, crouches or hangs off the rope right now. Returns where his eyes are.
-  const sway = {};
+  let sway = {};
   function pose(g) {
     const r = g.rider;
       E.matrix(m3, r.x, r.y, r.z, r.psi, r.th, r.ph);
@@ -584,6 +604,7 @@
     return fell;
   }
   function draw(dt) {
+    if (reel.on) return drawReel();
     const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight), s = Q.scale;
     const fell = aim(dt, w / h), k = g.ski, r = g.rider;
     if (kickT < 0.7 && !calmView && opt.shake) { kickT += dt; const a = kick * Math.exp(-7 * kickT); cam.pos[1] += a * Math.sin(kickT * 34); cam.target[1] += a * 0.7 * Math.sin(kickT * 34 + 0.8); }   // a jolt when he hits the water
@@ -605,10 +626,10 @@
     Q.frame(ms); if (Q.changed || Q.fresh) { Q.fresh = false; E.setGrid(Q.gridN); E.setDetail(Q.tier); dots.limit = Q.particleMax; }
     let dt = clamp(ms / 1000, 0, 0.05); { const air = playing && (g.rider.air || g.mode === 'solo' && g.ski.fly && g.ski.fly.on); tempo += ((air ? 0.8 : 1) - tempo) * Math.min(1, dt * 6); if (playing) dt *= tempo; }   // time stretches a little in the air
     if (!playing || inLocker) audio.home(playing ? null : hg, dt, !!inLocker);
-    try { if (inLocker) { g.t += dt; drawLocker(dt); } else if (!playing) { g.t += dt; drawHome(dt); touch.update('down', false); } else { update(dt); draw(dt); }
+    try { if (reel.on && !cardUp()) reel.stop(); if (inLocker) { g.t += dt; drawLocker(dt); } else if (!playing) { g.t += dt; drawHome(dt); touch.update('down', false); } else { update(dt); draw(dt); }
       if (Q.probe) { let best = 1e9; const done = () => E.gl.readPixels(0, 0, 1, 1, E.gl.RGBA, E.gl.UNSIGNED_BYTE, px1); done(); for (let i = 0; i < (best > 200 ? 1 : 3) && (i === 0 || best < 60); i++) { const t = performance.now(); if (inLocker) drawLocker(0); else if (!playing) drawHome(0); else draw(0); done(); best = Math.min(best, performance.now() - t); } Q.report(best); last = performance.now(); } } catch (e) { if (!err) { err = e; console.error(e); screens.showError('Something broke: ' + e.message); } }
   }
-  window.TowFoil = { get state() { return { paused, carded, tumT, after, inLocker: !!inLocker, show: !!show, lastMode, tumble: !!tumble }; }, E, human, career, tricks, get lobby() { return lobby; }, get run() { return run; }, health, get lesson() { return lesson; }, get ended() { return ended; }, keys(c, on) { dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })); }, setOpt, opt, settings, goHome, rescue, homeStart, get lift() { return lift; }, get tumble() { return tumble; }, drawHome, setMode, openLocker() { openPage(locker); }, openRiders() { openPage(riders); }, openShop(at) { openPage(shop, at); }, shop, closeLocker, useKit, drawLocker, get g() { return g; }, set bot(b) { bot = !!b; auto = F.auto.create(b === true ? { side: 1 } : b || {}); }, play, restart, Q, cam, stepOnly(d) { update(d); aim(d, canvas.clientWidth / canvas.clientHeight); }, step(sec) { for (let i = 0; i < sec * 60; i++) { update(1 / 60); aim(1 / 60, canvas.clientWidth / canvas.clientHeight); } draw(1 / 60); }, freeze(b) { paused = b; },
+  window.TowFoil = { reel, get state() { return { paused, carded, tumT, after, inLocker: !!inLocker, show: !!show, lastMode, tumble: !!tumble }; }, E, human, career, tricks, get lobby() { return lobby; }, get run() { return run; }, health, get lesson() { return lesson; }, get ended() { return ended; }, keys(c, on) { dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, key: c })); }, setOpt, opt, settings, goHome, rescue, homeStart, get lift() { return lift; }, get tumble() { return tumble; }, drawHome, setMode, openLocker() { openPage(locker); }, openRiders() { openPage(riders); }, openShop(at) { openPage(shop, at); }, shop, closeLocker, useKit, drawLocker, get g() { return g; }, set bot(b) { bot = !!b; auto = F.auto.create(b === true ? { side: 1 } : b || {}); }, play, restart, Q, cam, stepOnly(d) { update(d); if (!reel.on) aim(d, canvas.clientWidth / canvas.clientHeight); }, step(sec) { for (let i = 0; i < sec * 60; i++) { update(1 / 60); aim(1 / 60, canvas.clientWidth / canvas.clientHeight); } draw(1 / 60); }, freeze(b) { paused = b; },
     pose(zp, d, s, hdg, view) {                                      // test hook: put the rider on the wave and look from a chosen side
       const r = g.rider, sd = Math.sign(hdg) || 1; g.t = (zp + 8 * P.W.L) / P.W.C; r.z = zp + s; r.x = sd * (d + Math.max(0, zp) * P.W.PEEL / P.W.C);
       r.psi = hdg; const V = 8.8; r.vx = V * Math.sin(hdg); r.vz = V * Math.cos(hdg); r.vy = 0; const w = P.water(r.x, r.z, g.t); r.y = w.h + 0.42; r.th = Math.atan(w.hx * Math.sin(hdg) + w.hz * Math.cos(hdg)); r.ph = -0.15 * sd; r.stand = 1; r.wet = 0;

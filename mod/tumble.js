@@ -279,6 +279,10 @@
       for (const [k, kn, an, el, w] of [['L', LK, LF, LE, LW], ['R', RK, RF, RE, RW]]) { const n = norm(sub(p[an], p[kn]), [0, -1, 0]); J['toe' + k] = add(add(p[an], norm(add(add(F, n, -dot(F, n)), n, .55), F), .19), n, .02); J['ha' + k] = add(p[w], norm(sub(p[w], p[el]), F), .12); }
       return { body: { limbs, balls, j: J, fingers: [] }, board: { x: B.x, y: B.y, z: B.z, psi: B.psi, th: B.th, ph: B.ph }, head: hd.slice(), eye: { p: add(add(hd, F, .1), U, .03), f: F, u: U } };
     }
+    // for the replays: where every joint and the board are, as 45 numbers in a row, and back again
+    me.save = (a, o) => { for (let i = 0; i < N; i++) { a[o++] = P[i][0]; a[o++] = P[i][1]; a[o++] = P[i][2]; } a[o++] = B.x; a[o++] = B.y; a[o++] = B.z; a[o++] = B.psi; a[o++] = B.th; a[o] = B.ph; };
+    me.load = (a, o) => { for (let i = 0; i < N; i++) { P[i][0] = a[o++]; P[i][1] = a[o++]; P[i][2] = a[o++]; } B.x = a[o++]; B.y = a[o++]; B.z = a[o++]; B.psi = a[o++]; B.th = a[o++]; B.ph = a[o]; };
+    Object.defineProperty(me, 'hips', { get: () => mid(P[LH], P[RH]) });
     return me;
   }
 
