@@ -386,7 +386,7 @@
       const still = g.pumpT < 0; P.stepGame(g, DT, ctl); if (g.mode === 'ride') { g.far = (g.rideT < 0.05 ? 0 : g.far || 0) + g.rider.V * DT; g.fast = g.rideT < 0.05 ? g.rider.V : Math.max(g.fast || 0, g.rider.V); } releaseReq = pumpReq = false; if (still && g.pumpT >= 0) audio.event('pump');
     }
     if (playing) score(dt);
-    if (!!g.rider.air !== flying) { flying = !!g.rider.air; if (flying) audio.event('jump'); else if (g.rider.land) { audio.event('land'); kick = 0.12; kickT = 0; } }
+    if (!!g.rider.air !== flying) { flying = !!g.rider.air; if (flying) audio.event('jump'); else if (g.rider.land) { audio.event('land'); kick = clamp(0.03 + 0.032 * Math.abs(g.rider.clrv || 0), 0.05, 0.26); kickT = 0; } }
     if (g.mode !== lastMode) {
       if (g.mode === 'ride') { audio.event('release'); }
       if (g.mode === 'down' && g.why === P.CLEAN) { tumble = null; tumT = 0; g.held = false; audio.event('goal'); }
