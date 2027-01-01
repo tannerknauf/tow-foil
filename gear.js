@@ -52,7 +52,7 @@
   // The support boat's paint. a: hull and tubes, b: the bands. The first is how it always looked
   const HULLS = [['navy', 'Navy and coral', 0, '#17323c', '#ff5a3c'], ['sand', 'Sand and sky', 600, '#c9b48c', '#2b8fb8'], ['kelp', 'Kelp green', 1200, '#1f4a35', '#e8d28a'], ['red', 'Rescue red', 2500, '#a81d22', '#f5f1e6'], ['black', 'Black and brass', 5000, '#15161a', '#c9a14a'], ['pearl', 'Pearl and gold', 12000, '#e8e3d8', '#d3a02c']].map(([id, name, price, a, b]) => ({ id, name, price, a: ink(a), b: ink(b), note: id === 'navy' ? 'How she came from the yard.' : 'A full respray of the support boat.' }));
   const RIDERS = [{ id: 'grayson', name: 'Grayson' }, { id: 'tanner', name: 'Tanner' }, { id: 'caitlin', name: 'Caitlin' }];
-  const FITS = [{ id: 'classic', name: 'Wetsuit' }, { id: 'shorty', name: 'Shorty' }, { id: 'rash', name: 'Rash guard' }];      // the pieces of each are listed in blender/surf.py
+  const FITS = [{ id: 'classic', name: 'Wetsuit' }, { id: 'shorty', name: 'Shorty' }, { id: 'rash', name: 'Rash guard' }, { id: 'rashvest', name: 'Rash guard and vest' }];      // the pieces of each are listed in blender/surf.py
   const DEFAULT = { rider: 'tanner', board: 'tow', wing: 'allround', mast: 'm80', tail: 'mid', ski: 'tow', skin: 'gold', colour: 'sun', suit: 'coral' };
   // Looks: what he wears and what is painted on things. The lists are in mod/style.js, the sponsors in mod/brands.js. They change nothing about the ride.
   const nd = typeof module !== 'undefined', LOOKS = { vest: ['VESTS', 'slim'], top: ['TOPS', 'block'], shorts: ['SHORTS', 'stripe'], helmet: ['HELMETS', 'none'], art: ['ARTS', 'plain'], wrap: ['WRAPS', 'none'] }, NONE = { id: '', name: '', price: 0, note: '', n: 0 };

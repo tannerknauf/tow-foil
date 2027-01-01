@@ -499,7 +499,7 @@
       const go = g.canDrop, inside = g.phase === 'carry' && !go && !g.dropping;
       screens.cue(g.dropping || ended || lesson && !(go) ? '' : g.phase === 'fetch' && g.held ? 'Held under. He will come up soon' : g.phase === 'fetch' && health.low ? 'He is fading. Get to him now' : g.phase === 'fetch' ? (Math.hypot(g.rider.x - g.ski.x, g.rider.z - g.ski.z) > 16 ? 'Drive to him' : 'Pull up beside him, slowly') : go ? 'Drop him in' : late > 0 ? 'Not in here. Get out past the break first' : 'Take him out past the break', go ? 'Space' : ''); if (go !== ui.classList.contains('go')) { ui.classList.toggle('go', go); if (go) audio.event('up'); }
     }
-    if (playing) wellness(dt);
+    if (playing) wellness(dt); if (playing && campaign && !carded) career.sponsors.tick(dt);      // time on the water, for a sponsor he signed with
     if (!tumble && g.mode === 'down') tumT += dt;
     if (tumble) {
       tumT += dt; tumble.step(dt, g.t, P.height, P.foam); { const h = tumble.pose().head, over = h[2] - P.shoreZ(h[0]) + 14; if (over > 0) { tumble.tug(0, -over); h[2] -= over; } g.swim = [h[0], h[2]]; const w = P.parts(h[0], h[2], g.t);

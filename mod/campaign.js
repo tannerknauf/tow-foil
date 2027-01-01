@@ -82,7 +82,7 @@
   const PRIZES = { skin: { champ: { how: 'Win a season on tour', ok: s => s.titles > 0 }, world: { how: 'Win the World Championship', ok: s => s.worlds > 0 } } }, prizeOf = (k, id) => PRIZES[k] && PRIZES[k][id];      // not for sale: these have to be won
   for (const k in SPON.PRIZES) { PRIZES[k] = PRIZES[k] || {}; for (const id in SPON.PRIZES[k]) if (G.list(k).some(o => o.id === id)) PRIZES[k][id] = SPON.PRIZES[k][id]; }      // these come with a sponsor's contract. ok is missing: they are handed over and kept with what he owns
   const FOUND = { bottom: 40, top: 40, snap: 60, cutback: 60, roundhouse: 100, tip: 100, barrel: 200, air: 100, spin: 150, backflip: 150 };      // first time he lands each one
-  const PAY = { easy: 1, medium: 1.25, hard: 1.5 }, AGAIN = 0.2, PER = 50, MOST = 300;      // harder pays more; a mission done before pays a fifth; a ride pays a shell for every 50 points
+  const PAY = { easy: 1, medium: 1.25, hard: 1.5 }, AGAIN = 0.2, PER = 80, MOST = 180;      // harder pays more; a mission done before pays a fifth; a ride pays a shell for every 80 points
 
   const blank = () => ({ v: 1, seq: 0, shells: 0, earned: 0, learned: false, goals: {}, own: {}, kit: null, tricks: {}, best: 0, marks: 0, waves: 0, tour: TOUR.blank(), stats: TROPHY.blank(), cups: [], daily: { day: 0, streak: 0 }, near: {}, spons: SPON.blank(), trips: TRIPS.blank(), pin: null, kits: {}, spared: '' });
   const RIG = ['board', 'wing', 'mast', 'tail'], SPOT = { napali: 1, peahi: 1, nazare: 1 };

@@ -67,10 +67,13 @@
     let open = false, mode = 'items', cat = 'vest', at = { k: 'vest', id: 'slim' }, shop = null, worn = null, tries = {}, who = '', trip = 'glass', shots = new Map(), shown = null, drawn = '';
     const owns = (k, id) => !shop || (k === 'boat' ? shop.has(id) : shop.owns(k, id)), price = (k, id) => shop ? shop.price(k, id) : 0, how = (k, id) => shop ? shop.prize(k, id) : '', kinds = () => CATS.find(c => c[0] === cat)[2].filter(k => shop || k !== 'boat'), kit = () => dress({ ...worn, ...tries });
     // rash guards and board shorts only show with that outfit on, so trying one puts it on
-    const dress = k => tries.top || tries.shorts ? { ...k, fits: { ...k.fits, [k.rider]: 'rash' } } : k, tell = () => cb.change(kit());
+    // and the rash guard outfit has no vest until he tries one on over it
+    const outfit = (f, r, k) => { const now = f[r], to = k === 'top' ? 'rash' : k === 'shorts' ? now === 'rashvest' ? now : 'rash' : k === 'vest' && now === 'rash' ? 'rashvest' : now; return to === now ? f : { ...f, [r]: to }; }, dress2 = (k, id) => ({ ...worn, [k]: id, fits: outfit(worn.fits, worn.rider, k) });
+    const wears = (k, id) => { const f = worn.fits[worn.rider]; return worn[k] === id && (k === 'vest' ? f !== 'rash' : k === 'top' || k === 'shorts' ? f === 'rash' || f === 'rashvest' : true); };      // on him, and not under or instead of something else
+    const dress = k => { for (const q of ['vest', 'shorts', 'top']) if (tries[q]) k = { ...k, fits: outfit(k.fits, k.rider, q) }; return k; }, tell = () => cb.change(kit());
     const look = (k, o) => k === 'colour' || k === 'skin' || k === 'hull' ? `<i class="shp-ball" style="background:linear-gradient(120deg,${rgb(k === 'skin' ? o.body : o.a)} 58%,${rgb(k === 'skin' ? o.accent : o.b)} 58%)"></i>` : k === 'boat' ? BOAT[o.id] || '' : ['board', 'wing', 'mast', 'tail'].includes(k) ? F.locker.ART[k](o) : '', rgb = c => 'rgb(' + c.map(v => Math.round(v * 255)).join() + ')';
-    const sig = k => { const q = worn; return [q.rider, q.hues[q.rider], G.LOOKS[k] && k !== 'art' && k !== 'wrap' ? '' : [q.board, q.colour, q.ski, q.skin].join()].join(); }, key = (k, id) => k + '/' + id + '/' + sig(k), pics = k => k === 'ski' || G.LOOKS[k];
-    const tag = (k, o) => { const on = k === 'boat' ? shop && shop.has(o.id) : worn[k] === o.id; if (on) return `<span class="shp-tag shp-on">${ON[k] || 'Wearing'}</span>`; if (owns(k, o.id)) return `<span class="shp-tag shp-own">${shop ? 'Owned' : 'Yours to use'}</span>`; const h = how(k, o.id); if (h) return `<span class="shp-tag shp-far">${C.PRIZES[k][o.id].short || h}</span>`; const c = price(k, o.id); return `<span class="shp-tag ${c <= shop.shells ? 'shp-cost' : 'shp-far'}">${SHELL}${num(c)}</span>`; };
+    const sig = k => { const q = worn; return [q.rider, q.hues[q.rider], outfit(q.fits, q.rider, k)[q.rider], G.LOOKS[k] && k !== 'art' && k !== 'wrap' ? '' : [q.board, q.colour, q.ski, q.skin].join()].join(); }, key = (k, id) => k + '/' + id + '/' + sig(k), pics = k => k === 'ski' || G.LOOKS[k];
+    const tag = (k, o) => { const on = k === 'boat' ? shop && shop.has(o.id) : wears(k, o.id); if (on) return `<span class="shp-tag shp-on">${ON[k] || 'Wearing'}</span>`; if (owns(k, o.id)) return `<span class="shp-tag shp-own">${shop ? 'Owned' : 'Yours to use'}</span>`; const h = how(k, o.id); if (h) return `<span class="shp-tag shp-far">${C.PRIZES[k][o.id].short || h}</span>`; const c = price(k, o.id); return `<span class="shp-tag ${c <= shop.shells ? 'shp-cost' : 'shp-far'}">${SHELL}${num(c)}</span>`; };
 
     // The shells he has, counted up or down to the new number
     let count = 0; function purse() {
@@ -92,16 +95,17 @@
       const { k, id } = at, o = C.item(k, id) || C.stock(k)[0]; if (!o) { what.innerHTML = '<b>Nothing here yet</b>'; buy.hidden = true; return; }
       const has = owns(k, id), h = how(k, id), c = price(k, id), can = shop && c <= shop.shells, G0 = goal && goal.k === k && goal.id === id;
       what.innerHTML = `<b>${esc(o.name)}</b>` + (o.good ? `<p class="shp-pro"><i>+</i>${esc(o.good)}</p><p class="shp-con"><i>\u2212</i>${esc(o.bad)}</p>` : `<p>${esc(o.note || (k === 'skin' ? 'Paint for the jet ski.' : 'Board color.'))}${(k === 'top' || k === 'shorts') && !has ? ' Goes with the rash guard outfit.' : ''}</p>`);
-      buy.hidden = false; buy.setAttribute('aria-disabled', String(has || !!h || !can)); buy.innerHTML = has ? k === 'boat' ? 'On the boat' : ON[k] || 'Wearing' : h ? esc(h) : can ? `Buy for ${num(c)}` : `${num(c - (shop ? shop.shells : 0))} shells to go`;
+      buy.hidden = false; buy.setAttribute('aria-disabled', String(has ? k === 'boat' || wears(k, id) : !!h || !can)); buy.innerHTML = has && k !== 'boat' && !wears(k, id) ? 'Put it on' : has ? k === 'boat' ? 'On the boat' : ON[k] || 'Wearing' : h ? esc(h) : can ? `Buy for ${num(c)}` : `${num(c - (shop ? shop.shells : 0))} shells to go`;
       pin.hidden = has || !!h || can && !G0; pin.textContent = G0 ? 'Stop saving' : 'Save for this';
     }
     function sponsors() {
       const S = shop && shop.sponsors, L = S ? S.list() : F.brands.LIST.map(b => ({ ...b, open: true, on: worn.sponsor === b.id })); if (!L.some(b => b.id === who)) who = (L.find(b => b.on) || L.find(b => b.open && !b.done) || L[0]).id; const d = L.find(b => b.id === who);
-      body.innerHTML = `<div class="shp-logos" role="radiogroup" aria-label="Sponsors">${L.map(b => `<button type="button" class="shp-logo${b.open ? '' : ' shp-shut'}" role="radio" data-id="${b.id}" aria-label="${b.name}" aria-checked="${b.id === who}" tabindex="${b.id === who ? 0 : -1}"><canvas></canvas><span class="${b.on ? 'shp-on' : b.done ? 'shp-own' : ''}">${b.on ? S ? 'Your sponsor' : 'Wearing' : b.done ? 'Finished' : !b.open ? 'No offer yet' : b.signed ? 'Signed before' : S ? 'Has an offer' : b.line}</span></button>`).join('')}</div>` + (!S ? '' :
+      body.innerHTML = `<div class="shp-logos" role="radiogroup" aria-label="Sponsors">${L.map(b => `<button type="button" class="shp-logo${b.open ? '' : ' shp-shut'}" role="radio" data-id="${b.id}" aria-label="${b.name}" aria-checked="${b.id === who}" tabindex="${b.id === who ? 0 : -1}"><canvas></canvas><span class="${b.on ? 'shp-on' : b.done ? 'shp-own' : ''}">${b.on ? S ? 'Your sponsor' : 'Wearing' : b.done && b.open ? 'Finished' : !b.open ? b.need ? 'Locked' : 'No offer yet' : b.signed ? 'Signed before' : S ? 'Has an offer' : b.line}</span></button>`).join('')}</div>` + (!S ? '' :
         `<div class="shp-deal"><h3>${d.name}</h3><p>${d.line}. They pay extra for: ${d.likes[0].toLowerCase() + d.likes.slice(1)}.${d.sum ? ` ${num(d.sum)} shells so far.` : ''}</p><ul>${d.goals.map(g => `<li class="${g.done ? 'shp-ok' : ''}"><span>${g.text}</span><em>${g.done ? '' : g.now}</em><b>${g.done ? 'Paid' : SHELL + num(g.pay)}</b>${d.signed ? `<div class="shp-bar"><i style="width:${(100 * g.part).toFixed(0)}%"></i></div>` : ''}</li>`).join('')}</ul></div>`);
       body.querySelectorAll('.shp-logo').forEach((b, i) => logo(b.firstChild, L[i].id)); const p = S && C.item(...d.prize);
-      what.innerHTML = !S ? `<b>${d.name}</b><p>${d.line}. Pick any logo to wear in Free Play.</p>` : !d.open ? `<b>They are watching</b><p>${d.offer} and ${d.name} will make you an offer.${d.far ? ` ${Math.floor(d.far[0])} of ${d.far[1]} so far.` : ''}</p>` : d.done ? `<b>Contract finished</b><p>${p ? p.name + ' is yours. ' : ''}They still pay extra while you wear the logo.</p>` : `<b>${p ? 'All three: ' + p.name : 'Three goals'}</b><p>${p ? 'Made for you, and not in the shop. ' : ''}One sponsor at a time. Change whenever you like, and keep how far you got.</p>`;
-      buy.hidden = false; buy.setAttribute('aria-disabled', String(!d.open)); buy.innerHTML = !S ? d.on ? 'Take the logo off' : 'Wear the logo' : !d.open ? 'No offer yet' : d.on ? 'Ride without a sponsor' : d.signed ? `Ride for ${d.name}` : `Sign, and get ${num(d.sign)}`;
+      what.innerHTML = !S ? `<b>${d.name}</b><p>${d.line}. Pick any logo to wear in Free Play.</p>` : !d.open ? `<b>${d.need ? 'Not yet' : 'They are watching'}</b><p>${d.need ? `Win the ${d.need} first. ${d.name} only looks at riders further up` : `${d.offer} and ${d.name} will make you an offer`}.${d.far && !d.need ? ` ${Math.floor(d.far[0])} of ${d.far[1]} so far.` : ''}</p>` : d.done ? `<b>Contract finished</b><p>${p ? p.name + ' is yours. ' : ''}They still pay extra while you ride for them.</p>` : `<b>${p ? 'Final prize: ' + p.name : 'Three goals'}</b><p>${p ? 'Finish all three goals and it is yours. Not in the shop. ' : ''}${d.on ? '' : `Signing ties you to them ${d.long ? 'until this tour season is over' : 'for 10 minutes on the water'}. `}How far you get is kept.</p>`;
+      const tied = S && S.bound(), mins = tied && tied.left ? Math.ceil(tied.left / 60) : 0, until = tied ? tied.season ? 'until the season ends' : `for ${mins} more ${mins === 1 ? 'minute' : 'minutes'}` : '', mine = tied && L.find(b => b.on);
+      buy.hidden = false; buy.setAttribute('aria-disabled', String(!d.open || !!tied)); buy.innerHTML = tied ? d.on ? `Signed ${until}` : d.open ? `With ${mine.name} ${until}` : d.need ? 'Locked' : 'No offer yet' : !S ? d.on ? 'Take the logo off' : 'Wear the logo' : !d.open ? d.need ? 'Locked' : 'No offer yet' : d.on ? 'Ride without a sponsor' : d.signed ? `Ride for ${d.name}` : `Sign, and get ${num(d.sign)}`;
     }
     function trips() {
       const L = shop.trips(), t = L.find(q => q.id === trip) || L[0], place = q => F.spots.LOOKS[q.spot].name.replace(/ \(.*/, '');
@@ -110,12 +114,12 @@
       what.innerHTML = `<b>${t.name}</b><p>${T.WAVES} waves, and your best two add up out of 20. Waves pay their usual shells too, and beating your own best pays ${num(t.cost * T.BEST)} more.</p>`;
       const can = t.open && t.cost <= shop.shells; buy.hidden = false; buy.setAttribute('aria-disabled', String(!can)); buy.innerHTML = !t.open ? 'Locked' : can ? `Go for ${num(t.cost)}` : `${num(t.cost - shop.shells)} shells to go`;
     }
-    const keep = (k, id) => { delete tries[k]; worn = { ...worn, [k]: id, fits: k === 'top' || k === 'shorts' ? { ...worn.fits, [worn.rider]: 'rash' } : worn.fits }; };
+    const keep = (k, id) => { delete tries[k]; worn = { ...worn, [k]: id, fits: outfit(worn.fits, worn.rider, k) }; };
     function pick(k, id) { at = { k, id }; if (k !== 'boat') { if (owns(k, id)) keep(k, id); else tries[k] = id; tell(); } render(); }
     function goTo(c) { cat = c; const k = kinds()[0], g = shop && shop.goal(); at = g && catOf(g.k) === c ? { k: g.k, id: g.id } : { k, id: k === 'boat' ? (C.BOAT.find(o => !shop.has(o.id)) || C.BOAT[0]).id : (tries[k] || worn[k]) }; render(); }
     function act() {
       if (buy.getAttribute('aria-disabled') === 'true') return;
-      if (mode === 'items') { const { k, id } = at; if (!shop.buy(k, id)) return; if (k !== 'boat') keep(k, id); shop.wear(worn, cb.spot()); cb.bought(); tell(); render(); }
+      if (mode === 'items') { const { k, id } = at; if (k !== 'boat' && owns(k, id)) return pick(k, id); if (!shop.buy(k, id)) return; if (k !== 'boat') keep(k, id); shop.wear(worn, cb.spot()); cb.bought(); tell(); render(); }
       else if (mode === 'sponsors') { if (!shop) worn = { ...worn, sponsor: worn.sponsor === who ? '' : who }; else { const S = shop.sponsors; if (S.on === who) S.drop(); else S.sign(who); shop.save(); worn = { ...worn, sponsor: S.on }; cb.bought(); } tell(); render(); }
       else { const id = trip; finish(); cb.fly(id); }
     }
@@ -151,7 +155,6 @@
       want() { if (mode !== 'items') return null; for (const k of kinds()) if (pics(k)) for (const o of C.stock(k)) if (!shots.has(key(k, o.id))) return { k, id: o.id, kit: dress2(k, o.id) }; return null; },
       show(k, id, canvas) { shots.set(key(k, id), canvas); const b = [...body.querySelectorAll('.shp-card')].find(b => b.dataset.k === k && b.dataset.id === id); if (b) b.firstChild.replaceChildren(canvas); },
     };
-    const dress2 = (k, id) => ({ ...worn, [k]: id, fits: k === 'top' || k === 'shorts' ? { ...worn.fits, [worn.rider]: 'rash' } : worn.fits });
     return api;
   }
 

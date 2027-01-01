@@ -1,5 +1,5 @@
-// Camera: chase view behind the foiler while towing; while riding, low on the beach side of him and turned back towards the wave,
-// so the face, the lip and the whitewater fill the picture and he runs across it; slow orbit after a fall.
+// Camera: chase view behind the foiler while towing and while riding. On the wave it follows every turn he makes, low and close, and leans
+// a little towards the wall so the wave stands beside him; slow orbit after a fall.
 // create() -> {pos, target, roll, fov, update(g, dt, aspect), reset(g)}
 // roll is in radians, + leans the camera to its right (same sign as rider.ph). fov is vertical, radians.
 (function (root) {
@@ -29,11 +29,9 @@
       s.v = clamp(s.v, -vmax, vmax); s.x += s.v * h;
     }
   }
-  // Riding, the view is hung on the wave, not on his heading: it looks along the wall and LINE radians round towards it, further
-  // once he is out on the flat in front (OUT). How far it leans from his heading is capped at TILT, so right stays right on the
-  // screen, and it fades out before the line is dead behind him, where left and right would swap over: a long cutback brings the
-  // view round to the whitewater he is heading for.
-  const LINE = 1.92, OUT = 0.25, TILT = 82 * DEG;
+  // Riding, the view is behind him and turns when he turns. It only leans a little towards the wall (LINE: along the wave and slightly
+  // into it, more out on the flat in front, OUT), never more than TILT from where he is going, and not at all when the wall is behind him.
+  const LINE = 1.92, OUT = 0.25, TILT = 14 * DEG;
   const lean = e => { const q = e / TILT; return TILT * q / sqrt(sqrt(1 + q * q * q * q)) * (1 - step(2.6, 3.1, abs(e))); };
 
   function create() {
@@ -72,7 +70,7 @@
         if (m === 'ride') {                                         // look down the line, so the wall stands beside him
           const p = P.parts(r.x, r.z, g.t), sd = S.side.x, on = step(0.7, 2.2, p.H) * min(1, abs(sd) * 1.4);
           o.yaw += lean(wrap((LINE + OUT * S.far.x) * Math.sign(sd) - o.yaw)) * on;
-          o.shift = -sd * on * (1 - clamp(S.tube.x, 0, 1));                                 // he sits a little to the open side, the wave gets the rest
+          o.shift = -0.6 * sd * on * (1 - clamp(S.tube.x, 0, 1));                                 // he sits a little to the open side, the wave gets the rest
         }
         const a = m === 'down' ? 0 : 3.4, b = 0.30 * (S.big.x + 3.4) * min(1, 0.55 * asp) * (o.shift || 0);
         o.ax = a * sin(S.yaw.x) - b * cos(S.yaw.x); o.az = a * cos(S.yaw.x) + b * sin(S.yaw.x);            // along the view, so it cannot swing the picture
@@ -136,7 +134,7 @@
         cam.roll = clamp(S.roll.x * 0.5 + 0.125 * b, -9 * DEG, 9 * DEG); cam.fov = S.fov.x + 0.075 * abs(b) + 9 * DEG * S.go.x * wr; }
       { // last of all, a hand on the tripod: whatever happened above, the picture never swings faster than this nor starts with a jerk
         const dx = t[0] - p[0], dy = t[1] - p[1], dz = t[2] - p[2], far = hypot(dx, dz) || 1, a = atan2(dx, dz), b = atan2(dy, far);
-        if (S.ly.x === null) { set(S.ly, a); set(S.lp, b); } else { turn(S.ly, a, 13, 82 * DEG, 7, dt); turn(S.lp, b, 13, 60 * DEG, 6, dt); }
+        if (S.ly.x === null) { set(S.ly, a); set(S.lp, b); } else { turn(S.ly, a, 22, 190 * DEG, 26, dt); turn(S.lp, b, 13, 60 * DEG, 6, dt); }
         t[0] = p[0] + far * sin(S.ly.x); t[1] = p[1] + far * Math.tan(S.lp.x); t[2] = p[2] + far * cos(S.ly.x); }
     }
     const bigFor = g => { const p = P.parts(g.rider.x, g.rider.z, g.t); return (5.2 + 0.30 * clamp(p.H, 1, 15)) * (1 + 0.75 * S.far.x); };      // further back from a bigger wave, so its height fits
@@ -225,9 +223,10 @@
         const k = real.ski, kx = k.x - r.x, kz = k.z - r.z, far = hypot(kx, kz), late = step(1.0, 2.5, g.t - (g.downT || 0)); orbit *= 1 - 1.5 * dt;
         turn(S.yaw, far > 5 ? S.yaw.x + late * wrap(atan2(kx, kz) + 0.30 - S.yaw.x) : S.yaw.x, 2.2, 34 * DEG, 1.6, dt); }
       else if (m === 'tow') turn(S.yaw, o.yaw, 4.2, 100 * DEG, 12, dt);
-      else turn(S.yaw, o.yaw, 3.6, 50 * DEG, 2.6, dt);
+      else turn(S.yaw, o.yaw, 9, 170 * DEG, 18, dt);
       { const w = m === 'ride' ? 2.6 : 4; go(S.ax, o.ax, w, dt); go(S.az, o.az, w, dt); }
-      go(S.base, P.floor(r.x, r.z, g.t), 6, dt); go(S.hop, high, 6, dt); go(S.far, farFor(g), 1.5, dt); go(S.big, bigFor(g), 1.6, dt); go(S.go, m === 'ride' && g.rideT < 0.8 ? 1 : 0, 3.2, dt);      // letting go: in close and wide for a moment, then it draws back as the wave stands up go(S.air, real.rider.air || real.ski.fly && real.ski.fly.on && real.mode === 'solo' ? 1 : 0, 5, dt);
+      go(S.base, P.floor(r.x, r.z, g.t), 6, dt); go(S.hop, high, 6, dt); go(S.far, farFor(g), 1.5, dt); go(S.big, bigFor(g), 1.6, dt); go(S.go, m === 'ride' && g.rideT < 0.8 ? 1 : 0, 3.2, dt);      // letting go: in close and wide for a moment, then it draws back as the wave stands up
+      go(S.air, real.rider.air || real.ski.fly && real.ski.fly.on && real.mode === 'solo' ? 1 : 0, 5, dt);
       { const k = real.ski, hard = v => Math.sign(v) * step(0.12, 0.85, abs(v)); go(S.bank, m === 'tow' ? hard(clamp(k.rate * min(1, k.V / 6) / 0.95, -1, 1)) : m === 'ride' && !real.rider.air ? hard(clamp(real.rider.ph / 0.72, -1, 1)) : 0, 1.9, dt); }
       go(S.side, shoulder(g, dt), 1.8, dt); go(S.tube, m === 'ride' && (real.inTube || under) ? 1 : 0, 5, dt);
       go(S.roll, o.roll, 5, dt); go(S.fov, o.fov, 2.5, dt); go(S.wide, wideFor(aspect), 4, dt);
