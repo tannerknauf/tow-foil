@@ -71,7 +71,7 @@
 
     mesh = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec3 aM;
       uniform mat4 uM, uVP; out vec3 P,N,M,Q; out vec4 C; void main(){ vec4 w=uM*vec4(aP,1.0); P=w.xyz; Q=aP; N=mat3(uM)*aN; C=aC; M=aM; gl_Position=uVP*w; }`,
-      `${WAVE}${SKY}${LIGHT}${F.look.mesh} in vec3 P,N,M,Q; in vec4 C; out vec4 o; void main(){ vec3 c=C.rgb*C.rgb, m=M, n=normalize(N); float occ=C.a; detail(Q,n,c,m,occ); o=wet(lit(c,n,P,m,occ),P); }`, 'mesh');
+      `${WAVE}${SKY}${LIGHT}${F.style.glsl}${F.brands.glsl}${F.look.mesh} in vec3 P,N,M,Q; in vec4 C; out vec4 o; void main(){ vec3 c=C.rgb*C.rgb, m=M, n=normalize(N); float occ=C.a; detail(Q,n,c,m,occ); o=wet(lit(c,n,P,m,occ),P); }`, 'mesh');
 
     limb = prog(`layout(location=0) in vec4 aS; layout(location=1) in vec4 iA; layout(location=2) in vec4 iB; layout(location=3) in vec3 iC;
       uniform mat4 uVP; out vec3 P,N,C; void main(){
@@ -84,7 +84,7 @@
     const SKIN = `layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aI; layout(location=3) in vec4 aW; layout(location=4) in vec4 aC; layout(location=5) in vec4 aK; uniform mat4 uB[${F.people.BONES}];
       mat4 bone(){ return uB[int(aI.x)]*aW.x+uB[int(aI.y)]*aW.y+uB[int(aI.z)]*aW.z+uB[int(aI.w)]*aW.w; }`;
     skin = prog(`${SKIN} uniform mat4 uVP; out vec3 P,N,Q; out vec4 vC,vK; void main(){ mat4 B=bone(); Q=aP/16000.0; vec4 w=B*vec4(Q,1.0); P=w.xyz; vC=aC; vK=aK; N=mat3(B)*aN; gl_Position=uVP*w; }`,
-      `${WAVE}${SKY}${LIGHT}${F.people.glsl} out vec4 o; void main(){ vec3 c,m,n=normalize(N),to=normalize(uCam-P),g=normalize(cross(dFdx(P),dFdy(P))+vec3(1e-9)); g*=dot(g,to)<0.0?-1.0:1.0; float occ; person(Q,n,c,m,occ); if(kind!=4){ n=normalize(mix(n,g,smoothstep(0.12,-0.25,dot(n,to)))); if(!gl_FrontFacing){ n=g; occ*=0.4; m.x=1.0; } } o=wet(glowing(lit(c,n,P,m,occ),c,n,P,occ),P); if(uGhost<0.5) o.a=cover; }`, 'person');
+      `${WAVE}${SKY}${LIGHT}${F.style.glsl}${F.brands.glsl}${F.people.glsl} out vec4 o; void main(){ vec3 c,m,n=normalize(N),to=normalize(uCam-P),g=normalize(cross(dFdx(P),dFdy(P))+vec3(1e-9)); g*=dot(g,to)<0.0?-1.0:1.0; float occ; person(Q,n,c,m,occ); if(kind!=4){ n=normalize(mix(n,g,smoothstep(0.12,-0.25,dot(n,to)))); if(!gl_FrontFacing){ n=g; occ*=0.4; m.x=1.0; } } o=wet(glowing(lit(c,n,P,m,occ),c,n,P,occ),P); if(uGhost<0.5) o.a=cover; }`, 'person');
     skinS = prog(`${SKIN} uniform mat4 uLP; void main(){ gl_Position=uLP*(bone()*vec4(aP/16000.0,1.0)); }`, `void main(){}`, 'person shadow');
 
     meshS = prog(`layout(location=0) in vec3 aP; uniform mat4 uM, uLP; void main(){ gl_Position=uLP*uM*vec4(aP,1.0); }`, `void main(){}`, 'mesh shadow');
@@ -190,7 +190,7 @@
     }
     const keep = new Set();
     /* ---- pictures that stay loaded ---- */
-    const UNIT = { uDecal: 9, uNoise: 0, uSh: 1, uEnv: 4, uSea: 5, uFoam: 6, uLand: 7, uCloud: 8, uBub: 10 }, half = !!gl.getExtension('EXT_color_buffer_float') | !!gl.getExtension('EXT_color_buffer_half_float'), aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    const UNIT = { uDecal: 9, uNoise: 0, uSh: 1, uEnv: 4, uSea: 5, uFoam: 6, uLand: 7, uCloud: 8, uBub: 10, uGear: 13 }, half = !!gl.getExtension('EXT_color_buffer_float') | !!gl.getExtension('EXT_color_buffer_half_float'), aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     const par = (T, o) => { for (const k in o) gl.texParameteri(T, gl[k], o[k]); }, bind = (u, T, t) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(T, t || gl.createTexture()); };
     { const n = 64, r = F.tex.seeded(3), h = Float32Array.from({ length: n * n }, r), d = new Float32Array(n * n * 4);            // plain random corners, four to a texel
       for (let y = 0, k = 0; y < n; y++) for (let x = 0; x < n; x++) { const x1 = (x + 1) % n, y1 = (y + 1) % n; d[k++] = h[y * n + x]; d[k++] = h[y * n + x1]; d[k++] = h[y1 * n + x]; d[k++] = h[y1 * n + x1]; }
@@ -202,6 +202,7 @@
     { const c = F.tex.cloud(); bind(8, gl.TEXTURE_3D); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage3D(gl.TEXTURE_3D, 0, gl.RG8, c.n, c.n, c.n, 0, gl.RG, gl.UNSIGNED_BYTE, c.data); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); par(gl.TEXTURE_3D, { TEXTURE_MIN_FILTER: gl.LINEAR, TEXTURE_MAG_FILTER: gl.LINEAR }); }
     function letters() { bind(9, gl.TEXTURE_2D, decalT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, F.look.decals()); gl.generateMipmap(gl.TEXTURE_2D); par(gl.TEXTURE_2D, { TEXTURE_MIN_FILTER: gl.LINEAR_MIPMAP_LINEAR }); sharp(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); }
     const decalT = gl.createTexture(); letters(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(letters).catch(() => {});
+    gl.activeTexture(gl.TEXTURE13); F.brands.texture(gl); sharp(gl.TEXTURE_2D, 4);       // logos and leaves: mod/brands.js
     const EW = 2048, EH = 512, env = gl.createTexture(), envF = gl.createFramebuffer(), landT = gl.createTexture(); let landG = null, beach = null, foamC = [0.8, 0.85, 0.86];
     bind(4, gl.TEXTURE_2D, env); gl.texStorage2D(gl.TEXTURE_2D, 11, half ? gl.RGBA16F : gl.RGBA8, EW, EH); par(gl.TEXTURE_2D, { TEXTURE_MIN_FILTER: gl.LINEAR_MIPMAP_LINEAR, TEXTURE_MAG_FILTER: gl.LINEAR, TEXTURE_WRAP_S: gl.REPEAT, TEXTURE_WRAP_T: gl.CLAMP_TO_EDGE });
     gl.activeTexture(gl.TEXTURE0);
@@ -392,7 +393,8 @@
     }
     const lids = id => { const t = (T + id.length * 1.7) % 4.3, k = t < 0.16 ? Math.sin(t / 0.16 * Math.PI) : t > 2.9 && t < 3.05 && id.length % 2 ? Math.sin((t - 2.9) / 0.15 * Math.PI) : 0; return k; };      // everyone blinks now and then
     const wear = (G, id, fit) => G.fits[fit] || (G.fits[fit] = F.people.wears(id, fit)), parts = c => { for (const [a, n] of c.fit) gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, a * 4); };
-    function person(b, mat, o) { const G = bodies[o.id] || meet(o.id); crowd.push({ G, fit: wear(G, o.id, o.fit || 'classic'), B: F.people.bones(o.id, b.j, mat, { grip: b.grip, hair: b.hair, blink: lids(o.id) }), wet: o.wet || 0, suit: o.suit || [1, 0.35, 0.24], hide: !!o.hide, sub: !!o.sub }); }
+    function person(b, mat, o) { const G = bodies[o.id] || meet(o.id); crowd.push({ G, fit: wear(G, o.id, o.fit || 'classic'), B: F.people.bones(o.id, b.j, mat, { grip: b.grip, hair: b.hair, blink: lids(o.id) }), wet: o.wet || 0, suit: o.suit || [1, 0.35, 0.24], hide: !!o.hide, sub: !!o.sub, look: { ...o.look, shorts: o.fit === 'rash' ? o.look && o.look.shorts || 0 : -1 } });
+      const c = crowd[crowd.length - 1], n = c.look.helmet; if (n && !c.hide) { const m = G.helmet || (G.helmet = makeMesh(F.style.helmet(G.rest))); draw({ ...m, art: n, brand: c.look.brand, tint: c.suit }, c.B.subarray(64, 80), c.sub); } }      // the helmet moves with the bone of the head
     function body(b, mat, nohead) {
       for (const l of b.limbs) if (!(nohead && l.head)) put(mat ? at(mat, l.a) : l.a, mat ? at(mat, l.b) : l.b, l.r0, l.r1, l.c);
       for (const s of b.balls) { if (nohead && s.head) continue; const p = mat ? at(mat, s.p) : s.p; put(p, p, s.r, s.r, s.c); }
@@ -450,10 +452,11 @@
       if (nl) { gl.useProgram(limbS.p); gl.uniformMatrix4fv(limbS.u.uLP, false, LP); gl.bindVertexArray(lvao); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.length / 4, nl); }
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.bindTexture(gl.TEXTURE_2D, shTex); gl.activeTexture(gl.TEXTURE0);
     }
+    const inks = F.brands.LIST.map(o => [1, 3, 5].map(i => (parseInt(o.a.slice(i, i + 2), 16) / 255) ** 2)), badge = (u, n) => { gl.uniform1i(u.uBrand, n || 0); if (n) gl.uniform3fv(u.uBa, inks[n - 1]); };      // the sponsor's color
     function meshes(items, ghost) {
       gl.useProgram(mesh.p); common(mesh.u); gl.uniform1f(mesh.u.uGhost, ghost);
-      for (let i = 0; i < items.length; i += 2) { if (mesh.u.uKind) gl.uniform1i(mesh.u.uKind, items[i].kind || 0); if (mesh.u.uTint) gl.uniform3fv(mesh.u.uTint, items[i].tint || [1, 1, 1]); gl.uniformMatrix4fv(mesh.u.uM, false, items[i + 1]); show(items[i]); }
-      if (crowd.length) { gl.useProgram(skin.p); common(skin.u); gl.uniform1f(skin.u.uGhost, ghost); if (!ghost) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); }      /* soft hair ends */ for (const c of crowd) { if (ghost && !c.sub) continue; const u = skin.u, r = c.G.rest; gl.bindVertexArray(c.G.vao); gl.uniformMatrix4fv(u.uB, false, c.B); gl.uniform1f(u.uWet, c.wet); gl.uniform3fv(u.uSuit, c.suit); gl.uniform3fv(u.uEl, r.el); gl.uniform3fv(u.uKn, r.kn); gl.uniform3fv(u.uNk, r.nk); gl.uniform1f(u.uHide, c.hide ? 1 : 0); parts(c); } if (!ghost) { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); } }
+      for (let i = 0; i < items.length; i += 2) { if (mesh.u.uKind) gl.uniform1i(mesh.u.uKind, items[i].kind || 0); if (mesh.u.uTint) gl.uniform3fv(mesh.u.uTint, items[i].tint || [1, 1, 1]); gl.uniform1i(mesh.u.uArt, items[i].art || 0); badge(mesh.u, items[i].brand); gl.uniformMatrix4fv(mesh.u.uM, false, items[i + 1]); show(items[i]); } gl.uniform1i(mesh.u.uArt, 0); badge(mesh.u, 0);
+      if (crowd.length) { gl.useProgram(skin.p); common(skin.u); gl.uniform1f(skin.u.uGhost, ghost); if (!ghost) { gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, false); }      /* soft hair ends */ for (const c of crowd) { if (ghost && !c.sub) continue; const u = skin.u, r = c.G.rest; gl.bindVertexArray(c.G.vao); gl.uniformMatrix4fv(u.uB, false, c.B); gl.uniform1f(u.uWet, c.wet); gl.uniform3fv(u.uSuit, c.suit); gl.uniform3fv(u.uEl, r.el); gl.uniform3fv(u.uKn, r.kn); gl.uniform3fv(u.uNk, r.nk); gl.uniform1f(u.uHide, c.hide ? 1 : 0); const k = c.look; gl.uniform4i(u.uWear, k.vest || 0, k.top || 0, k.shorts, k.helmet || 0); badge(u, k.brand); parts(c); } if (!ghost) { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.colorMask(true, true, true, true); } }
       if (nl) { gl.useProgram(limb.p); common(limb.u); gl.uniform1f(limb.u.uGhost, ghost); gl.bindVertexArray(lvao); gl.drawArraysInstanced(gl.TRIANGLES, 0, S.length / 4, nl); }
     }
     function finish(o) {
