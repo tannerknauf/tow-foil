@@ -65,14 +65,21 @@
     };
   }
 
-  // A small wooden dock, its top at y = 0
+  // A small dock of weathered planks on round piles, its top at y = 0
   function deck() {
-    const m = { p: [], c: [] }, FACES = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]];
-    const box = (x0, x1, y0, y1, z0, z1, c) => { const v = i => [i & 4 ? x1 : x0, i & 2 ? y1 : y0, i & 1 ? z1 : z0]; for (const f of FACES) for (const i of [0, 1, 2, 0, 2, 3]) { m.p.push(...v(f[i])); m.c.push(...c); } };
-    const wood = k => [0.50 * k, 0.37 * k, 0.25 * k];
-    for (let i = 0; i < 17; i++) box(-2.3, 2.3, -0.045, 0, -1.25 + i * 0.15, -1.25 + i * 0.15 + 0.138, wood(0.86 + 0.24 * Math.abs(Math.sin(i * 12.9))));
-    for (const x of [-1.9, 0, 1.9]) box(x - 0.06, x + 0.06, -0.2, -0.045, -1.2, 1.25, wood(0.6));
-    for (const x of [-2.05, 2.05]) for (const z of [-1.05, 1.1]) box(x - 0.09, x + 0.09, -9, -0.045, z - 0.09, z + 0.09, wood(0.52));
+    const m = { p: [], c: [], m: [], crease: 0.8 }, { sin, cos, PI } = Math, TAU = 2 * PI; let sd = 41; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, STEEL = [0.62, 0.66, 0.68], ROPE = [0.74, 0.66, 0.50];
+    const tri = (a, b, d, c, t) => { m.p.push(...a, ...b, ...d); for (let i = 0; i < 3; i++) { m.c.push(...c); m.m.push(...(t || [0.80, 0, 0])); } }, quad = (a, b, d, e, c, t) => { tri(a, b, d, c, t); tri(a, d, e, c, t); };
+    // a plank lying along x: worn round at the long edges, a little cupped, and never quite level with the next one
+    const plank = (x0, x1, y, z0, z1, h, c) => { const e = 0.009, S = [[z0, y - h], [z0, y - e], [z0 + e, y - 0.002], [(z0 + z1) / 2, y - 0.004], [z1 - e, y - 0.002], [z1, y - e], [z1, y - h]], lo = c.map(v => v * 0.55); for (let i = 0; i < 6; i++) { const [za, ya] = S[i], [zb, yb] = S[i + 1], n = 8; for (let k = 0; k < n; k++) { const a = x0 + (x1 - x0) * k / n, b = x0 + (x1 - x0) * (k + 1) / n, t = i === 0 || i === 5 ? lo : c; quad([a, ya, za], [a, yb, zb], [b, yb, zb], [b, ya, za], t); } } for (const x of [x0, x1]) for (let i = 1; i < 6; i++) x === x0 ? tri([x, S[0][1], S[0][0]], [x, S[i + 1][1], S[i + 1][0]], [x, S[i][1], S[i][0]], lo) : tri([x, S[0][1], S[0][0]], [x, S[i][1], S[i][0]], [x, S[i + 1][1], S[i + 1][0]], lo); };
+    const drum = (x, z, R0, R1, y0, y1, c, t, n = 14, cap = 1) => { for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, q = (w, R, y) => [x + R * cos(w), y, z + R * sin(w)]; quad(q(a, R0, y0), q(a, R1, y1), q(b, R1, y1), q(b, R0, y0), c, t); if (cap) tri([x, y1 + 0.012, z], q(b, R1, y1), q(a, R1, y1), c.map(v => v * 1.12), t); } };
+    const hoop = (x, y, z, R, w, c) => { const n = 20, k = 6; for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) { const f = (u, v) => { const a = u / n * TAU, b = v / k * TAU, o = R + w * cos(b); return [x + o * cos(a), y + w * sin(b), z + o * sin(a)]; }; quad(f(i, j), f(i, j + 1), f(i + 1, j + 1), f(i + 1, j), c, [0.9, 0, 0]); } };
+    for (let i = 0; i < 17; i++) { const z = -1.25 + i * 0.15, t = 0.80 + 0.30 * r(), g = r() * 0.5, c = [0.545, 0.455, 0.355].map((v, k) => (v * (1 - g) + [0.53, 0.51, 0.475][k] * g) * t), y = -0.004 * r(); plank(-2.32 + 0.03 * r(), 2.29 + 0.03 * r(), y, z, z + 0.139, 0.045, c); for (const x of [-1.9, 0, 1.9]) for (const d of [0.035, 0.104]) { const n = 6, R = 0.0065; for (let k = 0; k < n; k++) tri([x, y + 0.0005, z + d], [x + R * cos((k + 1) / n * TAU), y - 0.0005, z + d + R * sin((k + 1) / n * TAU)], [x + R * cos(k / n * TAU), y - 0.0005, z + d + R * sin(k / n * TAU)], [0.30, 0.27, 0.25], [0.5, 0.6, 0]); } }
+    for (const x of [-1.9, 0, 1.9]) for (const z of [-1.18]) { const c = [0.36, 0.30, 0.24]; quad([x - 0.05, -0.22, 1.26], [x - 0.05, -0.05, 1.26], [x + 0.05, -0.05, 1.26], [x + 0.05, -0.22, 1.26], c); quad([x + 0.05, -0.22, z], [x + 0.05, -0.05, z], [x + 0.05, -0.05, 1.26], [x + 0.05, -0.22, 1.26], c); quad([x - 0.05, -0.22, 1.26], [x - 0.05, -0.05, 1.26], [x - 0.05, -0.05, z], [x - 0.05, -0.22, z], c); }
+    plank(-2.30, 2.30, -0.05, 1.262, 1.30, 0.17, [0.42, 0.35, 0.28]);
+    // piles: the two at the back stand up through the deck, with a rope round one
+    for (const x of [-2.18, 2.18]) { drum(x, 1.12, 0.10, 0.10, -9, -0.06, [0.33, 0.28, 0.23]); drum(x, -1.36, 0.115, 0.108, -9, 0.52, [0.44, 0.38, 0.31]); drum(x, -1.36, 0.116, 0.03, 0.532, 0.60, [0.30, 0.33, 0.35], [0.6, 0, 0]); for (let k = 0; k < (x < 0 ? 4 : 2); k++) hoop(x, 0.20 + 0.027 * k, -1.36, 0.122, 0.014, ROPE); }
+    for (let k = 0; k < 4; k++) hoop(-1.86, 0.014 + 0.024 * k, -1.02, 0.15 - 0.010 * k, 0.013, ROPE); hoop(-1.86, 0.013, -1.02, 0.115, 0.013, ROPE);
+    for (const x of [1.72]) { drum(x - 0.05, -1.06, 0.018, 0.016, 0, 0.05, STEEL, [0.3, 1, 0], 8); drum(x + 0.05, -1.06, 0.018, 0.016, 0, 0.05, STEEL, [0.3, 1, 0], 8); const n = 10; for (let k = 0; k < n; k++) for (let j = 0; j < 8; j++) { const f = (u, v) => { const s = u / n * 2 - 1, R = 0.017 * Math.sqrt(1 - 0.75 * s * s); return [x + 0.15 * s, 0.056 + 0.012 * s * s + R * sin(v / 8 * TAU), -1.06 + R * cos(v / 8 * TAU)]; }; quad(f(k, j), f(k + 1, j), f(k + 1, j + 1), f(k, j + 1), STEEL, [0.3, 1, 0]); } }      // a cleat
     return m;
   }
 
