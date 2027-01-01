@@ -40,6 +40,9 @@
         s += texture(uSh, vec3(q.xy+R*vec2(0.3,1.3)*t*1.4,q.z)); s += texture(uSh, vec3(q.xy+R*vec2(-1.4,-0.3)*t*1.4,q.z)); s += texture(uSh, vec3(q.xy+R*vec2(1.3,0.8)*t*1.4,q.z));
         return mix(s/6.0, 1.0, smoothstep(0.42,0.5,edge));
       }`;
+    // What stands on or over the water, as a few egg shapes: uOc takes a point to the inside of each one (1 = its skin), uOcN = how many, people first, then how many people. uOcC: a circle round the lot, so the rest of the sea skips this
+    const NEAR = `uniform mat4 uOc[6]; uniform ivec2 uOcN; uniform vec3 uOcC;
+      float closed(vec3 q){ float r=length(q); return smoothstep(2.1,0.85,r); }`;
     // Solid things. c: linear colour, m = (roughness, metal, clear coat)
     const LIGHT = SHADOW + `
       uniform vec3 uCam, uSun, uSunC; uniform float uT;
@@ -48,9 +51,10 @@
         vec3 v = normalize(uCam - P); float nv = dot(n,v); if(nv < 0.0){ n = normalize(n - v*nv*1.02); nv = 0.01; }
         float nl = dot(n,uSun), sh = nl > -0.05 ? sunlit(P + n*0.03) : 0.0, rough = clamp(m.x,0.045,1.0), a = rough*rough; vec3 h = normalize(uSun+v); float nh = max(dot(n,h),0.0), vh = max(dot(v,h),0.0);
         vec3 f0 = mix(vec3(0.04), c, m.y), F = f0 + (1.0-f0)*pow(1.0-vh,5.0), Fe = f0 + (max(vec3(1.0-rough),f0)-f0)*pow(1.0-nv,5.0);
-        vec3 bounce = ${V3(LK.deep)}*6.0 + ${V3(LK.turq)}*0.12 + vec3(0.02,0.025,0.03), amb = mix(bounce*uSunC*0.30, skyAmb(1.0), smoothstep(-0.75,0.65,n.y))*occ;
+        // light that is not straight from the sun: the bit of sky it faces (bright towards the sun, blue away from it), and from below the sea, which gives back a little sky and a little of its own color
+        vec3 up = skyAmb(1.0), side = textureLod(uEnv, vec2(envUV(n).x, 0.46), 8.0).rgb, sea = up*0.16 + (${V3(LK.deep)}*1.6 + ${V3(LK.turq)}*0.16 + 0.012)*uSunC*0.30, amb = mix(sea, mix(side, up, max(n.y,0.0)*0.8), smoothstep(-0.85,0.55,n.y))*occ;
         float vis = 0.25/max(mix(max(nl,0.0)*nv*2.0, max(nl,0.0)+nv, a)*0.5, 0.02)*0.5, L = max(nl,0.0)*sh;
-        vec3 o = c*(1.0-m.y)*(amb*0.95 + uSunC*0.318*3.0*0.42*L);
+        vec3 o = c*(1.0-m.y)*(amb*0.82 + uSunC*0.47*L);
         o += uSunC*min(ggx(nh,a)*vis,60.0)*F*L*0.9;
         float hz = 0.9*max(rough-0.3,0.0);                             // the rougher it is, the softer the horizon in it
         vec3 rf = reflect(-v,n), env = rf.y > 0.0 ? skyLook(rf, rough*7.0) : vec3(0.0), wet0 = ${V3(LK.deep)}*uSunC*0.55 + skyLook(vec3(rf.x,abs(rf.y)*0.6+0.05,rf.z), 5.0)*0.16; env = mix(wet0, rf.y > 0.0 ? env : skyFog(rf), smoothstep(-0.10-hz,0.06+hz,rf.y));
@@ -71,7 +75,9 @@
 
     mesh = prog(`layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; layout(location=3) in vec3 aM;
       uniform mat4 uM, uVP; out vec3 P,N,M,Q; out vec4 C; void main(){ vec4 w=uM*vec4(aP,1.0); P=w.xyz; Q=aP; N=mat3(uM)*aN; C=aC; M=aM; gl_Position=uVP*w; }`,
-      `${WAVE}${SKY}${LIGHT}${F.look.mesh} in vec3 P,N,M,Q; in vec4 C; out vec4 o; void main(){ vec3 c=C.rgb*C.rgb, m=M, n=normalize(N); float occ=C.a; detail(Q,n,c,m,occ); o=wet(lit(c,n,P,m,occ),P); }`, 'mesh');
+      `${WAVE}${SKY}${LIGHT}${F.look.mesh} in vec3 P,N,M,Q; in vec4 C; out vec4 o; ${NEAR} void main(){ vec3 c=C.rgb*C.rgb, m=M, n=normalize(N); float occ=C.a; detail(Q,n,c,m,occ);
+        for(int i=0;i<uOcN.y;i++) occ*=1.0-0.62*closed((uOc[i]*vec4(P,1.0)).xyz)*smoothstep(0.3,0.9,n.y);                                                  // darker round the feet that stand on it
+        o=wet(lit(c,n,P,m,occ),P); }`, 'mesh');
 
     limb = prog(`layout(location=0) in vec4 aS; layout(location=1) in vec4 iA; layout(location=2) in vec4 iB; layout(location=3) in vec3 iC;
       uniform mat4 uVP; out vec3 P,N,C; void main(){
@@ -125,13 +131,16 @@
         vec2 xz=uO+aG*${R.toFixed(1)}; float far=1.0-smoothstep(560.0,870.0,length(aG)*${R.toFixed(1)});
         float gap=aS*${R.toFixed(1)}, cs; WaveP w=waveParts(xz,uT); cs=w.s; if(abs(cs)<0.5*gap){ cs*=smoothstep(1.0,2.5,gap); xz.y-=cs; w.s-=cs; }      // far out the mesh is coarse: a row of it slides onto the crest, so crests stay whole
         P=vec3(xz.x,(waveProf(w,w.s)+waveLull(xz,uT))*far,xz.y); N=normalize(mix(vec3(0,1,0),waveN(w,xz,uT),far)); gl_Position=uVP*vec4(P,1.0); }`,
-      `${WAVE}${SKY}${SHADOW}${OCEAN} ${SEAIN}
+      `${WAVE}${SKY}${SHADOW}${OCEAN} ${SEAIN} ${NEAR}
       void main(){ float far=length(P-uCam); WaveP wp=waveParts(P.xz,uT);
         if(uFar<0.5&&wp.zp>${(root.Phys.W.B0 - 42 * k).toFixed(2)}&&wp.zp<${(310 * k).toFixed(2)}&&wp.d<${(F.waveglsl.D1 * k - 2.2).toFixed(2)}&&wp.d>-${(F.waveglsl.D0 * k - 2.2).toFixed(2)}&&wp.s>1.6-foldBack(wp)&&wp.s<foldFront(wp)-1.6) discard;
         vec3 n=far<uNear?mix(waveN(wp,P.xz,uT),normalize(N),smoothstep(uNear*0.6,uNear,far)):normalize(N);   // shape worked out for every pixel close by, so the mesh never shows
         float keep=1.0-smoothstep(560.0,860.0,far); wp.grow*=keep; wp.e*=keep; vec3 Q=P; Q.y=mix(P.y,(waveProf(wp,wp.s)+waveLull(P.xz,uT))*keep,smoothstep(20.0,60.0,far)); float s=sunlit(Q+n*0.2);      // light and colour follow the true shape, not the coarse mesh
         float fm=waveFoamOf(wp,wp.s)*keep, dw=P.z>${(root.Phys.W.ZS - 60).toFixed(1)}||abs(P.x)>700.0?P.y-groundY(P.xz):9.0; if(dw<0.5) fm=max(fm,0.62*smoothstep(0.34,0.04,dw)*smoothstep(0.25,0.6,texture(uFoam,P.xz/31.0+vec2(0.0,uT*0.008)).b+0.18));      // lace left along the waterline
-        o=vec4(shadeWater(Q,n,uCam,uT,uSun,wp,wp.s,P.xz,fm,vec3(0.0),s),1.0); }`, 'sea');
+        o=vec4(shadeWater(Q,n,uCam,uT,uSun,wp,wp.s,P.xz,fm,vec3(0.0),s),1.0);
+        if(uFar<0.5&&distance(P.xz,uOcC.xy)<uOcC.z) for(int i=0;i<uOcN.x;i++){ vec3 q=(uOc[i]*vec4(Q,1.0)).xyz; if(dot(q,q)>60.0) continue;                                           // the dark shape of the ski, the board and the rider mirrored in the ripples beside them
+          vec4 rp=texture(uFoam,P.xz/1.9+uT*vec2(0.031,0.023)); vec3 w=reflect((Q-uCam)/far,normalize(n+vec3(rp.b-0.5,0.0,rp.g-0.5)*0.55)); w.y=abs(w.y); vec3 d=mat3(uOc[i])*w; float b=max(-dot(q,d)/dot(d,d),0.0), hit=smoothstep(1.35,0.60,length(q+d*b));
+          o.rgb*=1.0-max(0.55*hit*(1.0-fm),0.42*closed(q)); } }`, 'sea');
 
     wake = prog(`${WAVE} layout(location=0) in vec4 aW; uniform mat4 uVP; uniform vec3 uCam; uniform float uT; out vec4 W; out float D;
       void main(){ W=aW; W.z*=1.0-smoothstep(0.05,0.4,waveFoam(aW.xy,uT)); vec3 P=vec3(aW.x,waveH(aW.xy,uT)+0.04,aW.y); vec3 v=uCam-P; D=length(v); gl_Position=uVP*vec4(P+v/D*0.12,1.0); }`,
@@ -262,7 +271,8 @@
         d[o + 3] = x / l; d[o + 4] = y / l; d[o + 5] = z / l;
       }
       const D = m.round ? rounded(d, n) : d; const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = buf(D); attr(0, 3, 12, 0); attr(1, 3, 12, 3); attr(2, 3, 12, 6); attr(3, 3, 12, 9); gl.bindVertexArray(null);
-      return { vao, n: D.length / 12, b, kind: m.kind || 0, tint: m.tint };
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < D.length; i += 12) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], D[i + k]); hi[k] = Math.max(hi[k], D[i + k]); }
+      return { vao, n: D.length / 12, b, kind: m.kind || 0, tint: m.tint, lo, hi };
     }
 
     // one unit sphere split at the waist and pulled apart makes every limb
@@ -370,7 +380,7 @@
       VP[12] = dt(X) * px; VP[13] = dt(Y) * py; VP[14] = -A * D + B; VP[15] = D;
       basis = { f, X: X.map(v => v * e * a), Y: Y.map(v => v * e), py };
     }
-    function common(u) { if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, VP); if (u.uCam) gl.uniform3fv(u.uCam, cam); if (u.uSun) gl.uniform3fv(u.uSun, light); if (u.uSunC) gl.uniform3fv(u.uSunC, F.spots.now.sunC); if (u.uFoamC) gl.uniform3fv(u.uFoamC, foamC); if (u.uT) gl.uniform1f(u.uT, T); if (u.uLow) gl.uniform1f(u.uLow, low); if (u.uLP) gl.uniformMatrix4fv(u.uLP, false, LP); if (u.uShOn) gl.uniform1f(u.uShOn, shOn ? 1 : 0); for (const k in UNIT) if (u[k]) gl.uniform1i(u[k], UNIT[k]); }
+    function common(u) { if (u.uVP) gl.uniformMatrix4fv(u.uVP, false, VP); if (u.uCam) gl.uniform3fv(u.uCam, cam); if (u.uSun) gl.uniform3fv(u.uSun, light); if (u.uSunC) gl.uniform3fv(u.uSunC, F.spots.now.sunC); if (u.uFoamC) gl.uniform3fv(u.uFoamC, foamC); if (u.uT) gl.uniform1f(u.uT, T); if (u.uLow) gl.uniform1f(u.uLow, low); if (u.uLP) gl.uniformMatrix4fv(u.uLP, false, LP); if (u.uShOn) gl.uniform1f(u.uShOn, shOn ? 1 : 0); if (u.uOcN) gl.uniform2i(u.uOcN, ocN, ocP); if (u.uOcC) gl.uniform3fv(u.uOcC, ocC); if (u.uOc) gl.uniformMatrix4fv(u.uOc, false, oc); for (const k in UNIT) if (u[k]) gl.uniform1i(u[k], UNIT[k]); }
 
     // same axes as the physics: local +z forward, +y up, +x left
     function matrix(o, x, y, z, psi, th, ph, s = 1) {
@@ -424,19 +434,33 @@
     const upp = prog(TRI, `in vec2 q; uniform sampler2D uA; uniform vec2 uPx; out vec4 o; void main(){
       vec3 c=texture(uA,q).rgb*4.0; c+=2.0*(texture(uA,q+uPx*vec2(1,0)).rgb+texture(uA,q-uPx*vec2(1,0)).rgb+texture(uA,q+uPx*vec2(0,1)).rgb+texture(uA,q-uPx*vec2(0,1)).rgb);
       c+=texture(uA,q+uPx).rgb+texture(uA,q-uPx).rgb+texture(uA,q+uPx*vec2(1,-1)).rgb+texture(uA,q+uPx*vec2(-1,1)).rgb; o=vec4(c/16.0,1.0); }`, 'glow up');
-    const post = prog(TRI, `in vec2 q; uniform sampler2D uA,uG; uniform float uRush,uT; uniform vec2 uAs,uPx; out vec4 o;
-      vec3 film(vec3 x){ x=mat3(0.59719,0.07600,0.02840,0.35458,0.90834,0.13383,0.04823,0.01566,0.83777)*x; vec3 a=x*(x+0.0245786)-0.000090537, b=x*(0.983729*x+0.4329510)+0.238081; x=a/b; return clamp(mat3(1.60475,-0.10208,-0.00327,-0.53108,1.10813,-0.07276,-0.07367,-0.00605,1.07602)*x,0.0,1.0); }
+    const post = prog(TRI, `in vec2 q; uniform sampler2D uA,uG; uniform float uRush,uT; uniform vec2 uAs,uPx; uniform vec4 uTone; out vec4 o;
+      // The film: dark tones fall away gently, the middle stays straight, bright light rolls off to clean white. Half of the roll-off keeps the hue, so a low sun goes gold and not yellow-green
+      vec3 curve(vec3 x){ vec3 k=smoothstep(0.0,0.22,x); return mix(mix(0.22*pow(x/0.22,vec3(1.30)),x,k),1.0-0.468*exp(-2.137*(x-0.532)),step(0.532,x)); }
+      vec3 film(vec3 x){ x=max(mix(vec3(dot(x,vec3(0.2126,0.7152,0.0722))),x*mat3(0.970,0.020,0.010, 0.020,0.940,0.040, 0.005,0.030,0.965),uTone.w)*uTone.rgb,0.0)+1e-5; float m=max(x.r,max(x.g,x.b)); return mix(curve(x),x/m*curve(vec3(m)),0.35); }
       void main(){
       vec2 m=q-0.5; float r=length(m*uAs); vec3 c=texture(uA,q).rgb;
-      { vec3 b=(texture(uA,q+vec2(uPx.x,0)).rgb+texture(uA,q-vec2(uPx.x,0)).rgb+texture(uA,q+vec2(0,uPx.y)).rgb+texture(uA,q-vec2(0,uPx.y)).rgb)*0.25; vec3 e=c-b; c+=clamp(e*0.22,-0.12*c,0.12*c+0.02); }                     // a little crispness back
+      { vec3 b=(texture(uA,q+vec2(uPx.x,0)).rgb+texture(uA,q-vec2(uPx.x,0)).rgb+texture(uA,q+vec2(0,uPx.y)).rgb+texture(uA,q-vec2(0,uPx.y)).rgb)*0.25; vec3 e=c-b; c+=clamp(e*0.22,-0.12*c,0.07*c+0.01); }                     // a little crispness back
       if(uRush>0.01){ float k=uRush*smoothstep(0.50,1.05,r)*0.020; if(k>0.0004){ float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-0.5; for(int i=1;i<9;i++) c+=texture(uA,q-m*k*(float(i)+j)/8.0).rgb; c/=9.0; } }       // speed smears the edges of the picture
-      c=mix(c,texture(uG,q).rgb,0.045);
-      c=film(c*1.52); c=pow(c,vec3(0.4545));
-      float l=dot(c,vec3(0.3,0.59,0.11)); c=mix(vec3(l),c,1.06); c+=vec3(-0.006,0.001,0.010)*(1.0-smoothstep(0.0,0.45,l))+vec3(0.010,0.004,-0.010)*smoothstep(0.55,1.0,l);
+      { vec3 g=texture(uG,q).rgb; c=mix(c,g,0.030)+max(g-2.2,0.0)*0.045; }                                 // the lens: a trace everywhere, a little more right round the sun
+      c=pow(film(c),vec3(0.4545));
+      float l=dot(c,vec3(0.3,0.59,0.11)); c+=vec3(-0.004,0.0,0.007)*(1.0-smoothstep(0.0,0.45,l));
       c*=1.0-0.10*smoothstep(0.45,1.10,r);
       c+=(fract(sin(dot(gl_FragCoord.xy+fract(uT)*61.0,vec2(12.9898,78.233)))*43758.5453)-0.5)/170.0; o=vec4(c,1.0); }`, 'post');
     for (const q of [down, upp, post]) keep.add(q.p);
     const quad3 = (p, src, dst, set) => { gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.f : null); gl.viewport(0, 0, dst ? dst.w : W, dst ? dst.h : H); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, src.t); gl.uniform1i(p.u.uA, 2); if (p.u.uPx) gl.uniform2f(p.u.uPx, 1 / src.w, 1 / src.h); if (set) set(p.u); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+
+    // The egg shapes for `near` things: every person from ankle to neck, then the boards, skis, sleds and the boat, nearest first
+    const oc = new Float32Array(96); const ocC = [0, 0, 0], at0 = []; let ocN = 0, ocP = 0;
+    function egg(c, ax, h) { if (ocN > 5) return; at0.push([c[0], c[2], 7 + 1.5 * Math.max(...h)]); const o = ocN++ * 16; for (let r = 0; r < 3; r++) { for (let k = 0; k < 3; k++) oc[o + k * 4 + r] = ax[r][k] / h[r]; oc[o + 12 + r] = -(ax[r][0] * c[0] + ax[r][1] * c[1] + ax[r][2] * c[2]) / h[r]; oc[o + r * 4 + 3] = 0; } oc[o + 15] = 1; }
+    function eggs() {
+      ocN = at0.length = 0; const far = q => Math.hypot(q[12] - cam[0], q[14] - cam[2]);
+      for (const c of crowd) { if (ocN > 2) break; const M = i => c.B.subarray(i * 16, i * 16 + 16), r = c.G.rest, a = at(M(3), r.nk), l = at(M(12), r.an || [r.kn[0], 0.09, 0]), rr = at(M(15), r.an ? [-r.an[0], r.an[1], r.an[2]] : [-r.kn[0], 0.09, 0]), b = l.map((v, i) => (v + rr[i]) / 2), d = a.map((v, i) => v - b[i]), L = Math.hypot(...d) || 1, y = d.map(v => v / L);
+        let x = [y[1], -y[0], 0]; if (Math.hypot(...x) < 0.01) x = [1, 0, 0]; { const q = Math.hypot(...x); x = x.map(v => v / q); } const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; if (Math.hypot(a[0] - cam[0], a[2] - cam[2]) < 60) egg(a.map((v, i) => (v + b[i]) / 2), [x, y, z], [0.27, L / 2 + 0.12, 0.27]); }
+      ocP = ocN; const L = []; for (let i = 0; i < list.length; i += 2) if (list[i].kind && list[i].kind !== 4 && list[i].lo && far(list[i + 1]) < 60) L.push(i); L.sort((a, b) => far(list[a + 1]) - far(list[b + 1]));
+      for (const i of L) { const m = list[i], q = list[i + 1], s = [0, 4, 8].map(k => Math.hypot(q[k], q[k + 1], q[k + 2]) || 1); egg(at(q, m.lo.map((v, k) => (v + m.hi[k]) / 2)), [0, 4, 8].map((k, j) => [q[k] / s[j], q[k + 1] / s[j], q[k + 2] / s[j]]), m.lo.map((v, k) => Math.max(0.05, (m.hi[k] - v) / 2 * s[k]))); }
+      const n = at0.length || 1; ocC[0] = at0.reduce((a, e) => a + e[0], 0) / n; ocC[1] = at0.reduce((a, e) => a + e[1], 0) / n; ocC[2] = at0.reduce((a, e) => Math.max(a, Math.hypot(e[0] - ocC[0], e[1] - ocC[1]) + e[2]), 0);
+    }
 
     // The sun's view of a box around f = {x, y, z, r}
     function castShadows(f) {
@@ -458,7 +482,7 @@
     }
     function finish(o) {
       if (nl) { gl.bindBuffer(gl.ARRAY_BUFFER, lbuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, nl * 11); }
-      castShadows(o.focus);
+      castShadows(o.focus); eggs();
       gl.bindFramebuffer(gl.FRAMEBUFFER, scene.f); gl.viewport(0, 0, W, H); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       meshes(list, 0);
       { gl.useProgram(land.p); common(land.u); const g = landG.g; gl.uniform3fv(land.u.uAt, landAt()); gl.uniform4f(land.u.uMap, g.W, g.D, g.z0, 0); gl.bindVertexArray(landG.vao); gl.drawElements(gl.TRIANGLES, landG.n, gl.UNSIGNED_INT, 0);
@@ -486,7 +510,7 @@
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.out.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST);
       let src = scene.out; for (let i = 0; i < glow.length; i++) { quad3(down, src, glow[i], u => gl.uniform1f(u.uCut, 0)); src = glow[i]; }
       gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, 0.55); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); for (let i = glow.length - 1; i > 0; i--) quad3(upp, glow[i], glow[i - 1]); gl.disable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      quad3(post, scene.out, null, u => { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, glow[0].t); gl.uniform1i(u.uG, 3); gl.uniform1f(u.uRush, rush); gl.uniform1f(u.uT, rawT % 10); gl.uniform2f(u.uAs, W / H, 1); });
+      quad3(post, scene.out, null, u => { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, glow[0].t); gl.uniform1i(u.uG, 3); gl.uniform1f(u.uRush, rush); gl.uniform1f(u.uT, rawT % 10); gl.uniform2f(u.uAs, W / H, 1); gl.uniform4fv(u.uTone, F.spots.now.tone); });
       gl.activeTexture(gl.TEXTURE0); gl.depthMask(true);
     }
     const dropMesh = m => { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.b); if (m.e) gl.deleteBuffer(m.e); };

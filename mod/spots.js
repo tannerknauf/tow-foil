@@ -11,7 +11,7 @@
     nazare: {
       name: 'Nazar\u00e9', where: 'Portugal', note: 'Giant shifting peaks, left or right',
       sun: [0.62, 0.42, -0.30], sunC: [2.75, 2.35, 1.80], deep: [0.0048, 0.0310, 0.0370], turq: [0.022, 0.150, 0.125], glow: [0.140, 0.400, 0.290],
-      haze: 2.4, air: 9000, cover: 0.56, base: 1100, top: 1900, puff: 5200, veil: 0.55, chop: 1.35,
+      haze: 2.0, air: 10000, cover: 0.58, base: 1100, top: 1900, puff: 5200, veil: 0.80, chop: 1.35,
       low: [0.055, 0.065, 0.028], high: [0.085, 0.088, 0.040], rock: [0.330, 0.215, 0.120], rock2: [0.170, 0.115, 0.072], sand: [0.60, 0.47, 0.30], steep: [0.52, 0.74], strata: 1.0, blue: 0.10, landAir: 7500 },
     peahi: {
       name: 'Pe\u02bbahi (Jaws)', where: 'Maui, Hawaii', note: 'Big, hollow right-hand barrel',
@@ -26,6 +26,9 @@
     peahi: { sun: [0.94, 0.170, -0.22], sunC: [3.35, 1.80, 0.80], sky2: 0.50, haze: 1.5, cover: 0.44, veil: 0.26 },
   };
   for (const n in LOOKS) { LOOKS[n].sky2 = 1; GOLD[n] = Object.assign({}, LOOKS[n], GOLD[n]); for (const L of [LOOKS[n], GOLD[n]]) { const s = L.sun, l = Math.hypot(...s); L.sun = s.map(v => v / l); } }
+  // How the picture is developed: exposure times white balance (red, green, blue), then color strength.
+  const TONE = { napali: [[1.0, 1.0, 1.0, 1.05], [1.0, 1.0, 1.0, 1.05]], nazare: [[0.98, 1.0, 1.02, 0.86], [1.0, 1.0, 1.0, 1.0]], peahi: [[1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.05]] };
+  for (const n in LOOKS) { LOOKS[n].tone = TONE[n][0]; GOLD[n].tone = TONE[n][1]; }
   let light = 'day';
   const API = { LOOKS, IDS: Object.keys(LOOKS), get light() { return light; }, set light(v) { light = v === 'gold' ? 'gold' : 'day'; }, get now() { return (light === 'gold' ? GOLD : LOOKS)[PH.W.id]; }, vec: a => `vec3(${a.map(v => v.toFixed(4)).join(', ')})` };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).spots = API;

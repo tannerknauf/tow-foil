@@ -14,30 +14,32 @@ vec3 skyAmb(float up) { return mix(textureLod(uEnv, vec2(0.5, 0.30), 9.0).rgb * 
     const L = SP.now;
     return `
 in vec2 q; out vec4 o; uniform vec3 uSun; uniform highp sampler3D uCloud;
-const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6); const float BM = ${f(L.haze)} * 5.2e-6;
+const vec3 BR = vec3(5.8e-6, 13.5e-6, 33.1e-6), BO = vec3(0.65e-6, 1.88e-6, 0.09e-6); const float BM = ${f(L.haze)} * 5.2e-6;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 vec2 hit(float r0, float mu, float R) { float b = r0 * mu, c = r0 * r0 - R * R, d = b * b - c; return d < 0.0 ? vec2(1e9, -1e9) : vec2(-b - sqrt(d), -b + sqrt(d)); }
-// sunlight scattered once by the air and the haze
+float ozone(float h) { return max(0.0, 1.0 - abs(h - 25000.0) / 15000.0); }
+// sunlight scattered once by the air and the haze. Ozone takes out some green, or a low sun turns the horizon the color of pea soup
 vec3 air(vec3 d, vec3 s) {
   const float R0 = 6360e3, R1 = 6440e3; float r = R0 + 60.0, len = hit(r, d.y, R1).y, mu = dot(d, s); vec2 g = hit(r, d.y, R0); if (g.x > 0.0 && g.x < len) len = g.x;
-  vec3 sr = vec3(0.0), sm = vec3(0.0); float hr = 0.0, hm = 0.0, a = 0.0;
+  vec3 sr = vec3(0.0), sm = vec3(0.0); float hr = 0.0, hm = 0.0, ho = 0.0, a = 0.0;
   for (int i = 0; i < 20; i++) {
-    float b = len * pow(float(i + 1) / 20.0, 2.0), ds = b - a; vec3 p = vec3(0.0, r, 0.0) + d * (a + 0.5 * ds); a = b; float h = length(p) - R0, dr = exp(-h / 8000.0) * ds, dm = exp(-h / 1200.0) * ds; hr += dr; hm += dm;
-    float rl = length(p), ml = dot(p, s) / rl, ll = hit(rl, ml, R1).y / 6.0, lr = 0.0, lm = 0.0; for (int j = 0; j < 6; j++) { float k = length(p + s * ll * (float(j) + 0.5)) - R0; lr += exp(-k / 8000.0) * ll; lm += exp(-k / 1200.0) * ll; }
-    vec3 T = exp(-(BR * (hr + lr) + BM * 1.1 * (hm + lm))); sr += T * dr; sm += T * dm;
+    float b = len * pow(float(i + 1) / 20.0, 2.0), ds = b - a; vec3 p = vec3(0.0, r, 0.0) + d * (a + 0.5 * ds); a = b; float h = length(p) - R0, dr = exp(-h / 8000.0) * ds, dm = exp(-h / 1200.0) * ds; hr += dr; hm += dm; ho += ozone(h) * ds;
+    float rl = length(p), ml = dot(p, s) / rl, ll = hit(rl, ml, R1).y / 6.0, lr = 0.0, lm = 0.0, lo = 0.0; for (int j = 0; j < 6; j++) { float k = length(p + s * ll * (float(j) + 0.5)) - R0; lr += exp(-k / 8000.0) * ll; lm += exp(-k / 1200.0) * ll; lo += ozone(k) * ll; }
+    vec3 T = exp(-(BR * (hr + lr) + BM * 1.1 * (hm + lm) + BO * (ho + lo))); sr += T * dr; sm += T * dm;
   }
   float pr = 0.0597 * (1.0 + mu * mu), g2 = 0.76, pm = 0.1194 * (1.0 - g2 * g2) * (1.0 + mu * mu) / ((2.0 + g2 * g2) * pow(1.0 + g2 * g2 - 2.0 * g2 * mu, 1.5));
-  return 13.0 * (sr * BR * pr + sm * BM * pm) + vec3(0.36, 0.60, 0.92) * (1.0 - exp(-BR * hr * 0.9)) * ${f(0.62 * L.sky2)};          // the last part stands in for light scattered more than once
+  return 13.0 * (sr * BR * pr + sm * BM * pm) + ${SP.vec(L.more || [0.37, 0.58, 0.95])} * (1.0 - exp(-BR * hr * 0.9)) * ${f(0.62 * L.sky2)};          // the last part stands in for light scattered more than once
 }
 const float B = ${f(L.base)}, T = ${f(L.top)};
 float cover(vec2 p) { return ${f(L.cover)} + 0.42 * (textureLod(uCloud, vec3(p / 31000.0, 0.13), 0.0).r - 0.42) + 0.16 * (textureLod(uCloud, vec3(p / 9000.0 + 0.4, 0.61), 0.0).r - 0.42); }
 float dens(vec3 p, bool fine) {
   float h = (p.y - B) / (T - B); if (h < 0.0 || h > 1.0) return 0.0;
   float c = cover(p.xz), tall = clamp(0.30 + 1.6 * (c - ${f(L.cover - 0.07)}) / 0.22, 0.25, 1.0); h /= tall; if (h > 1.0) return 0.0;
-  float n = textureLod(uCloud, p / vec3(${f(L.puff)}, ${f(L.puff * 0.72)}, ${f(L.puff)}), 0.0).r, shape = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.45, 1.0, h));
-  float d = n * (0.35 + 0.65 * shape) * smoothstep(0.0, 0.05, shape) - (1.0 - c); if (d <= 0.0) return 0.0;
-  if (fine) { vec4 w = vec4(textureLod(uCloud, p / 980.0, 0.0).g, textureLod(uCloud, p / 310.0, 0.0).g, textureLod(uCloud, p / 118.0 + 0.3, 0.0).g, 0.0); d -= (0.29 * (1.0 - w.x) + 0.18 * (1.0 - w.y) + 0.09 * (1.0 - w.z)) * (1.0 - 0.5 * clamp(d * 5.0, 0.0, 1.0)); }
-  return clamp(d * 6.5, 0.0, 1.0);
+  // the same heaps all the way up, narrower with height: a flat floor where the air turns to cloud, and domes on top
+  float n = 0.62 * textureLod(uCloud, vec3(p.x, ${f(L.base)}, p.z) / ${f(L.puff * 0.62)}, 0.0).r + 0.38 * textureLod(uCloud, p / ${f(L.puff * 0.42)} + 0.21, 0.0).r;
+  float d = n - (1.0 - c) + 0.040 - 0.40 * h * h; if (d <= 0.0) return 0.0; d *= smoothstep(0.0, 0.05, h);
+  if (fine) { float w1 = textureLod(uCloud, p / 980.0, 0.0).g, w2 = textureLod(uCloud, p / 330.0 + 0.2, 0.0).g, w3 = textureLod(uCloud, p / 128.0 + 0.3, 0.0).g; d -= (0.20 * (1.0 - w1) + 0.13 * (1.0 - w2) + 0.075 * (1.0 - w3)) * (0.45 + 0.55 * smoothstep(0.0, 0.35, h)) * (1.0 - 0.6 * clamp(d * 4.0, 0.0, 1.0)); }
+  return clamp(d * 7.0, 0.0, 1.0);
 }
 void main() {
   float el = q.y * q.y * 1.5707963, az = (q.x - 0.5) * 6.2831853; vec3 d = vec3(sin(az) * cos(el), sin(el), cos(az) * cos(el)), s = normalize(uSun);
@@ -54,8 +56,8 @@ void main() {
       vec3 p = vec3(d.x * t, y * t, d.z * t); float k = dens(p, t < 26000.0);
       if (k > 0.002) {
         float od = 0.0, a = 0.0; for (int j = 0; j < 6; j++) { float st = 38.0 * pow(1.75, float(j)); a += st; od += dens(p + s * (a - 0.5 * st), j < 3) * st; }
-        float sig = 0.026, e = od * sig, h = (p.y - B) / (T - B); float lit = (0.72 * exp(-e) + 0.22 * exp(-0.28 * e) + 0.10 * exp(-0.07 * e)) * (0.35 + 0.65 * (1.0 - exp(-k * 9.0)));       // light finds its way round inside a cloud
-        vec3 c = sunC * lit * (0.74 + 5.2 * ph) * 0.80 + mix(hz * 0.42 + vec3(0.03, 0.05, 0.08), up * 1.4 + hz * 0.30, clamp(h * 1.2, 0.0, 1.0)) * 0.60;
+        float sig = 0.026, e = od * sig, h = (p.y - B) / (T - B); float lit = (0.76 * exp(-1.25 * e) + 0.22 * exp(-0.30 * e) + 0.09 * exp(-0.07 * e)) * (0.35 + 0.65 * (1.0 - exp(-k * 9.0)));       // light finds its way round inside a cloud
+        vec3 c = sunC * lit * (0.74 + 5.2 * ph) * 0.68 + mix(hz * 0.42 + vec3(0.03, 0.05, 0.08), up * 1.4 + hz * 0.30, clamp(h * 1.2, 0.0, 1.0)) * 0.60;
         float dt = min(ds, 260.0), b = exp(-k * sig * dt * 1.2); acc += tr * (1.0 - b) * c; where += tr * (1.0 - b) * t; wsum += tr * (1.0 - b); tr *= b; if (tr < 0.01) break;
       }
       t += ds;
@@ -69,9 +71,12 @@ void main() {
 }`;
   }
   // the picture on screen, plus the sun itself
-  const scene = `in vec2 q; uniform vec3 uF, uX, uY, uSun, uSunC; out vec4 o;
-void main() { vec3 d = normalize(uF + uX * q.x + uY * q.y); vec3 c = skyLook(d, 0.0); float a = dot(d, uSun);
-  float haze = clamp(dot(c, vec3(0.33)) * 0.30, 0.0, 1.0); c += uSunC * 26.0 * smoothstep(0.99985, 0.99993, a) * (1.0 - haze); o = vec4(c, 1.0); }`;
+  const scene = `in vec2 q; uniform vec3 uF, uX, uY, uSun, uSunC; uniform highp sampler3D uCloud; out vec4 o;
+void main() { vec3 d = normalize(uF + uX * q.x + uY * q.y); float a = dot(d, uSun);
+  // the sky picture is coarser than the screen: nudging where it is read by fine noise frays the cloud edges, and leaves plain sky alone
+  vec2 u = envUV(d), e = vec2(u.x * 4.0, u.y); vec2 w = textureLod(uCloud, vec3(e * 17.0, 0.2), 0.0).rg + 0.6 * textureLod(uCloud, vec3(e.yx * 47.0, 0.7), 0.0).gr - vec2(0.70, 0.76);
+  vec3 c = textureLod(uEnv, u + w * vec2(0.0027, 0.0095) * smoothstep(0.03, 0.30, d.y), 0.0).rgb;
+  float haze = clamp(dot(c, vec3(0.33)) * 0.30, 0.0, 1.0); c += uSunC * (40.0 * smoothstep(0.99991, 0.99995, a) + 0.9 * exp((a - 1.0) * 5000.0)) * (1.0 - haze); o = vec4(c, 1.0); }`;
   const API = { glsl, scene, get pano() { return pano(); } };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).sky = API;
 })(typeof window !== 'undefined' ? window : globalThis);
