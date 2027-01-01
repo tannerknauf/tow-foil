@@ -534,7 +534,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     const ms = now - last; last = now; if (paused || document.hidden) return;
-    Q.frame(ms); if (Q.changed || Q.fresh) { Q.fresh = false; E.setGrid(Q.gridN); E.setDetail(Q.tier); }
+    Q.frame(ms); if (Q.changed || Q.fresh) { Q.fresh = false; E.setGrid(Q.gridN); E.setDetail(Q.tier); dots.limit = Q.particleMax; }
     let dt = clamp(ms / 1000, 0, 0.05); { const air = playing && (g.rider.air || g.mode === 'solo' && g.ski.fly && g.ski.fly.on); tempo += ((air ? 0.8 : 1) - tempo) * Math.min(1, dt * 6); if (playing) dt *= tempo; }   // time stretches a little in the air
     try { if (inLocker) { g.t += dt; drawLocker(dt); } else if (!playing) { g.t += dt; drawHome(dt); touch.update('down', false); } else { update(dt); draw(dt); }
       if (Q.probe) { let best = 1e9; const done = () => E.gl.readPixels(0, 0, 1, 1, E.gl.RGBA, E.gl.UNSIGNED_BYTE, px1); done(); for (let i = 0; i < (best > 200 ? 1 : 3) && (i === 0 || best < 60); i++) { const t = performance.now(); if (inLocker) drawLocker(0); else if (!playing) drawHome(0); else draw(0); done(); best = Math.min(best, performance.now() - t); } Q.report(best); last = performance.now(); } } catch (e) { if (!err) { err = e; console.error(e); screens.showError('Something broke: ' + e.message); } }

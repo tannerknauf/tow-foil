@@ -7,7 +7,7 @@
   const G = 9.81, GAP = 0.5, BREAK = 6, HULL = 2.6, STERN = 1.2;
   const NSKI = 200, NRID = 128, MAXV = ((NSKI - 1) * 3 + NRID - 1) * 6;   // 4344
   const LIFE = 6, CUT = 2.5, SCUFF = 4;                                   // seconds
-  const X = 0, Z = 1, NX = 2, NZ = 3, BORN = 4, STR = 5, A = 6, LINK = 7, JIT = 8, N = 9;
+  const X = 0, Z = 1, NX = 2, NZ = 3, BORN = 4, STR = 5, A = 6, LINK = 7, JIT = 8, PAT = 9, N = 10;
 
   // Half-angle of a boat's V: Kelvin's 19.47 deg when slow, narrowing once it planes (Rabaud & Moisy 2013).
   function wakeAngle(V) {
@@ -26,6 +26,7 @@
       const o = head * N;
       d[o + X] = x; d[o + Z] = z; d[o + NX] = nx; d[o + NZ] = nz; d[o + BORN] = now; d[o + STR] = str; d[o + A] = a;
       d[o + LINK] = link; const h = sin(++seq * 12.9898) * 43758.5453; d[o + JIT] = (h - Math.floor(h)) * 2 - 1;
+      d[o + PAT] = 0.5 + 0.32 * sin(seq * 0.83 + 1.9 * sin(seq * 0.29)) + 0.18 * sin(seq * 2.1 + 1);      // water breaks in patches, never in an even line
     }
     return {
       d, at, size: () => n, clear() { n = 0; },
@@ -59,18 +60,20 @@
 
     // shapes: fill e for the sample at offset o, aged t
     function churn(d, o, t) {                                             // turbulent wake: widens as time^(1/3)
-      e[0] = 0; e[1] = 0.4 * cbrt(1 + t / 0.3) * (1 + 0.12 * d[o + JIT] * min(1, t));
-      e[2] = 0.9 * d[o + STR] * max(0, 1 - t / LIFE) ** 1.4 * step(0.12, 0.75, t);      // comes out from under the sled
+      e[0] = 0.10 * d[o + JIT] * min(1, t); e[1] = 0.46 * cbrt(1 + t / 0.22) * (0.90 + 0.22 * d[o + PAT] + 0.10 * d[o + JIT] * min(1, t));
+      e[2] = d[o + STR] * (0.72 + 0.38 * d[o + PAT]) * max(0, 1 - t / LIFE) ** 1.3 * step(0.08, 0.55, t);      // comes out from under the sled
     }
+    const ARM = 3.2;                                                      // the arms of the V are waves: only their tops crumble, close to the hull
     const arm = side => (d, o, t) => {
-      e[0] = side * (0.5 + d[o + A] * t); e[1] = 0.13 + 0.07 * t;
-      e[2] = 0.65 * d[o + STR] * step(0.33, 1, d[o + A]) * max(0, 1 - t / LIFE) ** 1.2;
+      const p = step(0.30, 0.85, side > 0 ? d[o + PAT] : 1 - d[o + PAT]);
+      e[0] = side * (0.55 + d[o + A] * t) + 0.07 * d[o + JIT]; e[1] = 0.12 + 0.20 * t;
+      e[2] = 0.62 * d[o + STR] * step(0.33, 1, d[o + A]) * (0.25 + 0.75 * p) * max(0, 1 - t / ARM) ** 1.5;
     };
     const armL = arm(-1), armR = arm(1);
     function slit(d, o, t) {                                              // A = 0 mast only .. 1 board flat on the water
       const w = d[o + A];
-      e[0] = 0; e[1] = (0.06 + 0.22 * w) * (1 + 0.25 * t);
-      e[2] = (0.5 + 0.3 * w) * d[o + STR] * max(0, 1 - t / (CUT + (SCUFF - CUT) * w)) ** 1.3;
+      e[0] = 0.03 * (1 - w) * d[o + JIT]; e[1] = (0.045 + 0.23 * w) * (1 + (0.9 - 0.5 * w) * t);
+      e[2] = ((0.26 + 0.36 * d[o + PAT]) * (1 - w) + 0.85 * w) * d[o + STR] * max(0, 1 - t / (CUT + (SCUFF - CUT) * w)) ** 1.3;      // thin bubbles off the mast
     }
 
     function put(x, z, a, s) { const i = c++ * 4; verts[i] = x; verts[i + 1] = z; verts[i + 2] = a; verts[i + 3] = s; }
@@ -101,8 +104,8 @@
       const k = clamp(r.clr, 0, 0.8) / max(0.3, cf * cos(r.th));
       const x = r.x + k * (cf * st * sp + sf * cp), z = r.z + k * (cf * st * cp - sf * sp);
       const wet = clamp(r.wet, 0, 1), V = hypot(r.vx, r.vz);
-      // no line if the foil is out of the water; after a fall the splash is someone else's job
-      rid.push(x, z, r.psi, now, down ? 0 : step(0.8, 3.5, V) * max(wet, step(0, 0.06, r.dep)), wet);
+      // the higher he flies the less of the mast is in the water, and the fainter the line; none once the foil is out; after a fall the splash is someone else's job
+      rid.push(x, z, r.psi, now, down ? 0 : step(0.8, 3.5, V) * max(wet, step(0.03, 0.30, r.dep)), wet);
     }
 
     const w = {
