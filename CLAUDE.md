@@ -46,6 +46,9 @@ Plain JavaScript and WebGL2. No libraries, no build step. Open `index.html` in a
 | `mod/tricks.js` | Names each trick and gives it points, for the foil and for the ski |
 | `mod/judge.js` | The score out of ten: the five things judges look for, and what the ending does to it. `leave` in `physics.js` decides what a clean pull-out is |
 | `mod/campaign.js` `mod/tutorial.js` | Missions, shells, prices, saved progress, and the lessons |
+| `mod/shop.js` | The shop page (gear, sponsors, trips) and the shells line on the result card. Prices of gear and boat upgrades are in `mod/campaign.js`, looks in `mod/style.js` |
+| `mod/sponsors.js` `mod/trips.js` | What each made-up sponsor asks and pays, and the swell trips |
+| `tests/economy.js` | Three made-up players, to see how fast shells come in. Run it after changing any price or pay |
 | `mod/lobby.js` `mod/scoreboard.js` | Campaign, Tour and Free Play boxes, today's challenge, and the wave scores and points on screen |
 | `mod/rivals.js` `mod/tour.js` | The seven other surfers, how a heat is scored, and the seasons of the tour |
 | `mod/field.js` `mod/podium.js` | A rival riding the wave in front, and the look at him that opens a heat |
