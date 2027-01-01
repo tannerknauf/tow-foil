@@ -41,7 +41,7 @@ WaveP waveParts(vec2 xz, float t) {
   float age = max(-d, 0.0) / V;
   float gone = smoothstep(${f(W.B0 - 1)}, ${f(W.B0 + 5 * k)}, zp) * age / sqrt(0.19 * H1);
   float q = gone * smoothstep(0.6, 1.0, on);
-  float q2 = 0.8 + 1.7 * hol;
+  float q2 = 0.8 + 1.7 * hol * (0.68 + 0.32 * cos(0.1 * zp / WK + 4.0 * ph));
   float tail = 4.0 * (s - s0);
   float c = max(smoothstep(q2, q2 + 0.9, gone) * on, smoothstep(${f(W.ZS - 36 * k)}, ${f(W.ZS - 17 * k)}, zp + tail));
   float old = smoothstep(1.0, 15.0, age / ${f(Math.sqrt(k))});
