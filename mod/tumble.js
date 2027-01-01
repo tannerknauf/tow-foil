@@ -16,6 +16,7 @@
   const HD = 0, LS = 1, RS = 2, LH = 3, RH = 4, LE = 5, LW = 6, RE = 7, RW = 8, LK = 9, LF = 10, RK = 11, RF = 12, N = 13;
   const IM = [1.1, .8, .8, .7, .7, 1.4, 1.8, 1.4, 1.8, 1, 1.4, 1, 1.4];                  // inverse masses
   const UARM = .29, FARM = .28, THIGH = .43, SHIN = .43;
+  const NAMES = ['hc', 'shL', 'shR', 'hipL', 'hipR', 'elL', 'wrL', 'elR', 'wrR', 'knL', 'anL', 'knR', 'anR'];      // the same points in a posed skeleton
   // body frame, origin between the hips: +x body's left, +y towards the head, +z the way the chest faces
   const TORSO = [[0, .75, .02], [.19, .52, 0], [-.19, .52, 0], [.11, 0, 0], [-.11, 0, 0]];
   const LINK = [];
@@ -56,7 +57,7 @@
     sink:  { f: -.35, s: .5, up: .3,  spin: 1.0, keep: .7,  bk: 1,   bu: .2,  bth: .2 },
   };
   const kindOf = why => { const w = String(why || '').toLowerCase();
-    return /rolled the ski/.test(w) ? 'foam' : /lip|barrel/.test(w) ? 'lip' : /breach|nose first/.test(w) ? 'face' : /nose high/.test(w) ? 'back' : /all the way|spun|off balance|landed/.test(w) ? 'twist' : /boat/.test(w) ? 'back' : /whip|yank|rope/.test(w) ? 'rope' : /edge/.test(w) ? 'edge' : /tipped|side|turned/.test(w) ? 'side' : /high|back/.test(w) ? 'back'
+    return /rolled the ski/.test(w) ? 'foam' : /ski landed/.test(w) ? 'rope' : /lip|barrel/.test(w) ? 'lip' : /breach|nose first/.test(w) ? 'face' : /nose high/.test(w) ? 'back' : /all the way|spun|off balance|landed/.test(w) ? 'twist' : /boat/.test(w) ? 'back' : /whip|yank|rope/.test(w) ? 'rope' : /edge/.test(w) ? 'edge' : /tipped|side|turned/.test(w) ? 'side' : /high|back/.test(w) ? 'back'
       : /slow|ran out|sank/.test(w) ? 'sink' : /launch|bump/.test(w) ? 'bump' : /whitewater|foam/.test(w) ? 'foam' : 'nose'; };
 
   // o.suit: [r,g,b] of the wetsuit panel, coral if left out
@@ -66,9 +67,9 @@
     for (let i = 0; i < N; i++) { P.push([0, 0, 0]); V.push([0, 0, 0]); Q.push([0, 0, 0]); acc.push([0, 0, 0]); }
     const B = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, psi: 0, th: 0, ph: 0, wp: 0, wt: 0, wr: 0, side: 1, skips: 0, wet: 0 };
     const events = [], good = [0, 0, 0];
-    let roll = [0, 0, 0], hard = 1, on = false, age = 0, wetT = 0, rec = 0, yaw = 0, kind = 'nose';
-    let foamAt = null, held = 0, boil = 0;
-    const me = { events, look: null, start, step, pose, get active() { return on; }, get held() { return held > 0; }, hold(s) { held = s; wetT = 0; }, get kind() { return kind; }, get floating() { return rec > .95; } };
+    let roll = [0, 0, 0], turnIn = 0, hard = 1, on = false, age = 0, wetT = 0, rec = 0, yaw = 0, kind = 'nose';
+    let foamAt = null, held = 0, boil = 0, whole = 1, drag = null, weak = 0, limp = false;      // drag: [x, z] speed of the broken water that has him; weak 0..1, limp: he has passed out
+    const me = { events, look: null, start, step, pose, get active() { return on; }, get held() { return held > 0; }, hold(s, w) { held = whole = s; wetT = 0; drag = w || null; }, get weak() { return weak; }, set weak(v) { weak = v; }, limp() { limp = true; held = min(held, .5); }, get kind() { return kind; }, get floating() { return rec > .95; } };
 
     function splash(x, y, z, power) {
       power = clamp(power, 0, 1); if (power < .08) return;
@@ -83,12 +84,13 @@
 
     // carried along by something else, such as an arm through the strap of a drifting ski
     me.tug = (x, z) => { for (const p of P) { p[0] += x; p[2] += z; } good[0] += x; good[2] += z; };
-    function start(r, why, ropeDir) {
+    function start(r, why, ropeDir, from) {                          // from: his joints as he was riding, in the world, so the fall begins with the body he had
       const n = (v, d) => Number.isFinite(v) ? v : d || 0;
       const x = n(r.x), y = n(r.y), z = n(r.z), psi = n(r.psi), th = n(r.th), ph = n(r.ph), st = clamp(n(r.stand, 1), 0, 1);
       let vel = [clamp(n(r.vx), -16, 16), clamp(n(r.vy), -10, 7), clamp(n(r.vz), -16, 16)];
       kind = kindOf(why); const K = KIND[kind];
-      on = true; age = wetT = rec = held = 0; hard = clamp(hypot(vel[0], vel[2]) / 8, .45, 1.6) * (1 + .06 * max(0, -vel[1]));   // faster falls throw him harder events.length = 0; cool.fill(0); was.fill(0);
+      on = true; turnIn = random() * 6; age = wetT = rec = held = weak = 0; limp = false; drag = null; hard = clamp(hypot(vel[0], vel[2]) / 8, .45, 1.6) * (1 + .06 * max(0, -vel[1]));   // faster falls throw him harder
+      events.length = 0; cool.fill(0); was.fill(0);
 
       // same board axes as the physics: forward, up out of the deck, right
       const sp = sin(psi), cp = cos(psi), F = [cos(th) * sp, sin(th), cos(th) * cp], n0 = [-sin(th) * sp, cos(th), -sin(th) * cp], R0 = [-cp, 0, sp];
@@ -98,6 +100,7 @@
       const o = add([x, y, z], U, hip);
       for (let i = 0; i < N; i++) P[i] = goofy ? put(o, F.map(v => -v), U, R.map(v => -v), s[i]) : put(o, F, U, R, s[i]);
 
+      if (from) for (let i = 0; i < N; i++) { const q = from[NAMES[i]]; if (q && Number.isFinite(q[0] + q[1] + q[2]) && hypot(q[0] - x, q[1] - y, q[2] - z) < 2.5) for (let e = 0; e < 3; e++) P[i][e] = q[e]; }
       // the throw
       const lean = abs(ph) > .06 ? sign(ph) : random() < .5 ? -1 : 1, rnd = () => mix(.88, 1.12, random());
       let fx = sp, fz = cp;
@@ -119,11 +122,14 @@
 
     // treading water; the right arm comes up and waves
     function floatPose() {
-      const k = age * 4.2, wv = ease(2, 2.6, age), a = sin(age * 6.5);
+      const k = age * 4.2, wv = ease(2, 2.6, age) * (1 - .8 * weak), a = sin(age * (6.5 - 3 * weak));
       const rest = [-.5, .46 + .03 * sin(k + 1), .24 - .12 * sin(k)], up = [-.27 + .17 * a, 1.03 - .03 * a * a, .1];
       return shape([.5, .46 + .03 * sin(k), .24 + .12 * sin(k)], rest.map((v, i) => mix(v, up[i], wv)),
         [.2 + .06 * cos(k), -.74 + .05 * sin(k), -.04 + .16 * sin(k)], [-.2 + .06 * cos(k), -.74 - .05 * sin(k), -.04 - .16 * sin(k)], [.8, -.5, -.2]);
     }
+
+    // passed out: flat on his back, arms wide, only the water moving him
+    function drift() { const a = .05 * sin(age * 1.6); return shape([.62, .34 + a, -.04], [-.62, .34 - a, -.04], [.2, -.8, -.06 + a], [-.24, -.78, -.06 - a], [.3, -.4, -.6]); }
 
     function step(dt, t, heightFn, foamFn) {
       foamAt = foamFn;
@@ -158,6 +164,7 @@
       }
       const white = foamAt && rec < .3 ? clamp(foamAt(c[0], c[2], t) || 0, 0, 1) : 0;            // caught in the white part: rolled over and over
       if ((white > .25 && age < 3.6) || (rec === 0 && age < 2.6 && hypot(cv[0], cv[2]) > 3 + hc)) wetT = min(wetT, .5);   // still going too fast to get his head up
+      const tow = held > 0 && drag ? min(1, 2.2 * held / whole) : 0, dx = tow * (drag ? drag[0] : 0), dz = tow * (drag ? drag[1] : 0);      // swept along with the wave, and let go of as it runs out
       if (held <= 0 && (wetT > .55 || age > 3.8 && wetT > .1)) rec = min(1, rec + dt / .75);
       if (me.look && rec > .5) { const a = atan2(me.look[0] - c[0], me.look[1] - c[2]) - yaw; if (Number.isFinite(a)) yaw += clamp(atan2(sin(a), cos(a)), -1, 1) * 1.6 * dt; }
       const g = rec * rec * (3 - 2 * rec);
@@ -166,11 +173,14 @@
       let T, o, L, U, F, k, d;
       if (rec > 0) {
         T = floatPose(); L = [cos(yaw), 0, -sin(yaw)]; U = [0, 1, 0]; F = [sin(yaw), 0, cos(yaw)];
-        o = [c[0], hc - .47, c[2]]; k = 110 * g; d = 17 * g;
+        o = [c[0], hc - .47 - .05 * weak, c[2]]; k = 110 * g; d = 17 * g;
+        if (limp) { T = drift(); U = [sin(yaw), 0, cos(yaw)]; F = [0, 1, 0]; L = [-cos(yaw), 0, sin(yaw)]; o = [c[0] - .12 * U[0], hc - .1, c[2] - .12 * U[2]]; k = 60 * g; d = 13 * g; }
       } else {
-        const a = age * 11, s = sin(a), q = cos(a * .83);
-        T = shape([.6, .72 + .2 * s, .12 + .2 * q], [-.6, .72 - .2 * q, .12 + .2 * s], [.36, -.62 + .1 * q, .15 + .22 * s], [-.36, -.62 - .1 * s, .15 - .22 * s], [.1, -.4, -1]);
-        o = fr.h; L = fr.L; U = fr.U; F = fr.F; k = 34; d = 2.4;
+        // first his arms go out to catch himself; once the water has him he folds up, hands round his head
+        const a = age * 9 + turnIn, s = sin(a), q = cos(a * .83), b = max(ease(.35, 1.0, age) * .55, ease(.05, .35, wetT), held > 0 ? 1 : 0), loose = 1 - .6 * b, m = (x, y) => mix(x, y, b);
+        T = shape([m(.44, .17), m(.70 + .16 * s, .70 + .05 * q), m(.26 + .14 * q, .24)], [m(-.50, -.15), m(.50 - .16 * q, .76 - .05 * s), m(.18 + .16 * s, .22)],
+          [m(.20, .15), m(-.66 + .09 * q, -.50 + .07 * s), m(.10 + .16 * s * loose, .24)], [m(-.26, -.13), m(-.52 - .10 * s, -.42 - .08 * q), m(.24 - .16 * s * loose, .30)], [.5, -.5, -.6]);
+        o = fr.h; L = fr.L; U = fr.U; F = fr.F; k = 42 * ease(0, .18, age) + 6; d = 4.2;
       }
       const m = [0, 0, 0];
       for (let i = 0; i < N; i++) {
@@ -181,8 +191,8 @@
       }
       for (let i = 0; i < N; i++) {
         const p = P[i], v = V[i], A = acc[i], h = H(p[0], p[2], t), w = clamp((h - H(p[0], p[2], t - dt)) / dt, -7, 7), s = clamp((h - p[1]) / .2 + .5, 0, 1);
-        const u = 6.5 * max(h, 0) / (4.3 + max(h, 0)) + 2.6 * white * (held > 0 ? 1 : .5);               // water carried along by the wave, and faster in the white part
-        const rx = v[0], ry = v[1] - w * s, rz = v[2] - u, sp = hypot(rx, ry, rz);
+        const u = 6.5 * max(h, 0) / (4.3 + max(h, 0)) + 2.6 * white * (held > 0 ? 1 : .5), uz = max(u, dz);               // water carried along by the wave, and faster in the white part
+        const rx = v[0] - dx, ry = v[1] - w * s, rz = v[2] - uz, sp = hypot(rx, ry, rz);
         cool[i] -= dt;
         if (s > .5 && !was[i]) { if (rec < .3 && cool[i] <= 0 && w - v[1] > .8) { splash(p[0], h, p[2], (w - v[1] + .25 * hypot(rx, rz)) / 8 * (i < 5 ? 1 : .5)); } cool[i] = .3; }
         was[i] = s > .5 ? 1 : 0;
@@ -199,12 +209,23 @@
         const S = hypot(v[0], v[1], v[2]), lim = S > 16 ? 16 / S : 1;
         for (let j = 0; j < 3; j++) { v[j] *= lim; Q[i][j] = p[j]; p[j] += v[j] * dt; }
       }
+      if (age < .9) offBoard(dt);
       for (let it = 0; it < 4; it++) {
         for (const l of LINK) pull(l, false);
         for (const l of APART) pull(l, true);
       }
       for (let i = 0; i < N; i++) for (let j = 0; j < 3; j++) V[i][j] = (P[i][j] - Q[i][j]) / dt;
       stepBoard(dt, t, H, c);
+    }
+    // his legs come off the top of the board, never down through it
+    function offBoard(dt) {
+      const sp = sin(B.psi), cp = cos(B.psi), st = sin(B.th), ct = cos(B.th), sf = sin(B.ph), cf = cos(B.ph), nx = -st * sp, nz = -st * cp, ux = cf * nx - sf * cp, uy = cf * ct, uz = cf * nz + sf * sp;
+      for (let i = LH; i < N; i++) {
+        if (i > RH && i < LK) continue; const p = P[i], q = Q[i], x = p[0] - B.x, y = p[1] - B.y, z = p[2] - B.z, h = x * ux + y * uy + z * uz, f = x * ct * sp + y * st + z * ct * cp, w2 = x * x + y * y + z * z - h * h - f * f, gap = (i === LF || i === RF ? .18 : .10) - h;
+        if (gap <= 0 || gap > .42 || abs(f) > .78 || w2 > .09) continue;
+        const vn = ((p[0] - q[0]) * ux + (p[1] - q[1]) * uy + (p[2] - q[2]) * uz) / dt, vb = B.vx * ux + B.vy * uy + B.vz * uz, k = max(0, vb - vn) * dt, g = min(gap, 4 * dt);      // eased out, not shot out
+        p[0] += ux * (g + k); p[1] += uy * (g + k); p[2] += uz * (g + k); q[0] += ux * g; q[1] += uy * g; q[2] += uz * g; B.vy -= .5 * max(0, vb - vn) * .3; B.wr += (random() - .5) * .3;
+      }
     }
     function pull(l, apart) {
       const a = P[l[0]], b = P[l[1]], wa = IM[l[0]], wb = IM[l[1]];
@@ -230,6 +251,7 @@
       const q = s * (1 - exp(-(.6 + .9 * B.wet + .4 * V) * dt)); B.vx -= B.vx * q; B.vz -= (B.vz - u) * q;
       const dx = B.x - c[0], dz = B.z - c[2], D = hypot(dx, dz) + 1e-3, away = clamp(1.9 - D, 0, 1) * 5;
       B.vx += dx / D * away * dt; B.vz += dz / D * away * dt;
+      if (D > 2.6 && age > 1) { const k = min(1, 3 * dt) * (D - 2.6) / D; B.x -= dx * k; B.z -= dz * k; }      // the leash: it goes where he goes
       const wantR = B.side * (1.32 + .07 * sin(age * 1.9)), wantT = .06 * sin(age * 1.4 + 1);
       const kr = B.wet * 16, dr = .4 + B.wet * 5;
       B.wr += (kr * (wantR - B.ph) - dr * B.wr) * dt; B.wt += ((3 + kr) * (wantT - B.th) - (.8 + B.wet * 6) * B.wt) * dt; B.wp -= B.wp * (.3 + 1.6 * B.wet) * dt;
@@ -257,6 +279,10 @@
       for (const [k, kn, an, el, w] of [['L', LK, LF, LE, LW], ['R', RK, RF, RE, RW]]) { const n = norm(sub(p[an], p[kn]), [0, -1, 0]); J['toe' + k] = add(add(p[an], norm(add(add(F, n, -dot(F, n)), n, .55), F), .19), n, .02); J['ha' + k] = add(p[w], norm(sub(p[w], p[el]), F), .12); }
       return { body: { limbs, balls, j: J, fingers: [] }, board: { x: B.x, y: B.y, z: B.z, psi: B.psi, th: B.th, ph: B.ph }, head: hd.slice(), eye: { p: add(add(hd, F, .1), U, .03), f: F, u: U } };
     }
+    // for the replays: where every joint and the board are, as 45 numbers in a row, and back again
+    me.save = (a, o) => { for (let i = 0; i < N; i++) { a[o++] = P[i][0]; a[o++] = P[i][1]; a[o++] = P[i][2]; } a[o++] = B.x; a[o++] = B.y; a[o++] = B.z; a[o++] = B.psi; a[o++] = B.th; a[o] = B.ph; };
+    me.load = (a, o) => { for (let i = 0; i < N; i++) { P[i][0] = a[o++]; P[i][1] = a[o++]; P[i][2] = a[o++]; } B.x = a[o++]; B.y = a[o++]; B.z = a[o++]; B.psi = a[o++]; B.th = a[o++]; B.ph = a[o]; };
+    Object.defineProperty(me, 'hips', { get: () => mid(P[LH], P[RH]) });
     return me;
   }
 

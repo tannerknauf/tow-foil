@@ -2,8 +2,7 @@
 (function (root) {
   'use strict';
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
-  const WHITE = hex('#f7f5ef'), SHADE = hex('#dcdfd9'), CORAL = hex('#ff5a3c'), INK = hex('#17323c'), MAT = hex('#2f4e59'),
-    STEEL = hex('#9fb0b3'), GLASS = hex('#2b6677'), SKIN = hex('#c98d63'), SHORTS = hex('#1f8a94'), DARK = hex('#0e2129'), YEL = hex('#ffc72b'), RED = hex('#e2332b'), LIME = hex('#c9f227'), NIGHT = hex('#1b2230');
+  const WHITE = hex('#f7f5ef'), CORAL = hex('#ff5a3c'), INK = hex('#17323c'), RED = hex('#e2332b'), YEL = hex('#ffc72b'), LIME = hex('#c9f227'), NIGHT = hex('#1b2230'), SKIN = hex('#c98d63'), SHORTS = hex('#1f8a94'), DARK = hex('#0e2129');
   const num = (v, d) => (Number.isFinite(v) ? v : d), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   /* ---------- mesh helpers: triangles are counter-clockwise from outside ---------- */
@@ -46,7 +45,47 @@
     return r;
   }
 
-  /* ---------- the ski: modelled in Blender (blender/ski.py), painted and stretched here ---------- */
+  /* ---------- the stand-up: short, narrow, a tray to stand in and a pole to hang on to ---------- */
+  function standHull(skin) {
+    const COBALT = skin.body, ORANGE = skin.accent, STRIPE = skin.panel, SHADE = skin.hull, INK = hex('#25272a'), MAT = hex('#26292c'), STEEL = hex('#a9b1b6'), DARK = hex('#0a0b0c');
+    const m = mesh();
+    // z | keel | chine x,y | rail x,y | gunwale x,y | top outer x,y | top inner x,y | floor x,y | middle y
+    const R = [
+      [1.30, .300, .04, .315, .075, .345, .065, .385, .050, .400, .035, .408, .02, .412, .414],
+      [1.20, .120, .13, .200, .200, .320, .180, .400, .150, .440, .105, .468, .06, .482, .488],
+      [1.00, -.050, .22, .090, .300, .300, .275, .420, .230, .490, .165, .540, .09, .565, .575],
+      [.70, -.170, .285, .010, .350, .280, .325, .425, .275, .520, .195, .590, .10, .625, .640],
+      [.35, -.210, .310, -.030, .372, .265, .348, .415, .300, .515, .215, .590, .11, .630, .645],
+      [.10, -.215, .318, -.040, .378, .258, .355, .400, .312, .470, .230, .520, .12, .545, .552],
+      [-.04, -.215, .320, -.040, .380, .255, .358, .390, .318, .400, .245, .250, .12, .170, .165],
+      [-.20, -.215, .320, -.040, .380, .252, .358, .385, .320, .385, .262, .120, .13, .095, .095],
+      [-.75, -.215, .320, -.040, .378, .246, .356, .370, .320, .368, .265, .105, .13, .090, .090],
+      [-1.14, -.215, .312, -.040, .370, .240, .348, .325, .312, .318, .260, .105, .13, .090, .090],
+      [-1.28, -.200, .300, -.030, .355, .232, .330, .250, .295, .235, .245, .112, .13, .096, .096],
+    ];
+    const rings = R.map(s => mirror([[0, s[1]], [s[2], s[3]], [s[4] - .025, s[5] - .04], [s[4], s[5] - .02], [s[4], s[5] + .015], [s[4] - .02, s[5] + .03], [s[6], s[7]], [s[8], s[9]], [s[10], s[11]], [s[12], s[13]], [0, s[14]]], s[0])), N = rings[0].length;
+    loft(m, rings, (i, j) => {
+      const s = j < N / 2 ? j : N - 1 - j, z = (R[i][0] + R[i + 1][0]) / 2;
+      if (s === 0) return SHADE; if (s === 1) return COBALT; if (s <= 4) return INK; if (s === 5) return ORANGE;
+      if (z > .02) return s === 6 ? COBALT : s === 7 ? STRIPE : s === 8 ? COBALT : z > .3 && z < 1.1 ? ORANGE : COBALT;
+      return s === 6 ? ORANGE : s === 7 ? INK : MAT;
+    }, COBALT, INK);
+    // pole: hinged on the hood, padded, running back to the bars
+    tube(m, [[-.10, .60, .40, .045], [.10, .60, .40, .045]], 8, STEEL);
+    tube(m, [[0, .61, .42, .050], [0, .68, .28, .062], [0, .92, -.28, .055], [0, .985, -.42, .050]], 8, i => (i === 1 ? ORANGE : INK));
+    loft(m, [[.02, .80, .05], [-.05, .84, .085], [-.30, .955, .085], [-.38, .985, .05]].map(([z, y, w]) => mirror([[0, y], [w, y], [w, y + .045], [w * .6, y + .07], [0, y + .075]], z)), () => INK, INK);
+    for (const s of [1, -1]) {
+      tube(m, [[s * .13, .10, -.62, .020], [s * .15, .185, -.60, .024], [s * .255, .185, -.60, .024], [s * .272, .11, -.62, .020]], 6, ORANGE);       // foot holds
+      loft(m, [[-.70, .02], [-.80, .055], [-1.12, .055], [-1.20, .03]].map(([z, h]) => { const r = [[s * .33, .15 - h, z], [s * .405, .15 - h, z], [s * .395, .15 + h * .5, z], [s * .33, .15 + h * .5, z]]; return s > 0 ? r : r.reverse(); }), () => INK, INK);
+    }
+    tube(m, [[-.05, .22, -1.25, .014], [-.045, .36, -1.27, .014], [.045, .36, -1.27, .014], [.05, .22, -1.25, .014]], 5, STEEL);      // tow eye
+    const ring = (z, r) => Array.from({ length: 10 }, (_, j) => [Math.cos(j * Math.PI / 5) * r, -.075 + Math.sin(j * Math.PI / 5) * r, z]);
+    loft(m, [ring(-1.22, .105), ring(-1.33, .10), ring(-1.34, .075), ring(-1.40, .066), ring(-1.40, .048), ring(-1.35, .04)], i => (i < 1 ? INK : i < 4 ? STEEL : DARK), INK, DARK);
+    const MADEOF = [[INK, [.60, 0, .06]], [MAT, [.95, 0, 0]], [STEEL, [.24, 1, 0]], [DARK, [.62, 0, 0]], [SHADE, [.42, 0, .35]], [STRIPE, [.4, 0, .5]], [ORANGE, [.34, 0, .7]]]; m.m = [];
+    for (let i = 0; i < m.c.length; i += 3) { const q = MADEOF.find(e => e[0][0] === m.c[i] && e[0][1] === m.c[i + 1] && e[0][2] === m.c[i + 2]); m.m.push(...(q ? q[1] : [.24, 0, 1])); }
+    m.kind = 1; m.round = 1; m.tint = skin.accent; return m;
+  }
+  /* ---------- the others: modelled in Blender (blender/ski.py), painted and stretched here ---------- */
   // what each face is made of, in the order blender/ski.py numbers them: colour (or which of the picked colours) and [roughness, metal, clear coat]
   const MADE = [['body', [.24, 0, 1]], ['hull', [.42, 0, .35]], [hex('#25272a'), [.60, 0, .06]], [hex('#1c1e21'), [.72, 0, 0]], ['panel', [.62, 0, 0]], [hex('#26292c'), [.95, 0, 0]],
     [hex('#a9b1b6'), [.24, 1, 0]], [hex('#17191b'), [.76, 0, 0]], ['accent', [.34, 0, .7]], [hex('#c8d3da'), [.05, 1, 0]], [hex('#0a0b0c'), [.62, 0, 0]], [hex('#0c2c3c'), [.07, 0, 1]]];
@@ -72,51 +111,10 @@
     }
     return { ready: true, v: out, i: new Uint16Array(idx), kind: 1, tint: skin.accent };
   }
-  const hull = (id, skin) => { if (id === 'stand') return finish(standHull()); const q = MODEL[id] || MODEL.tow; return painted(q.groups, q.warp, skin); };
-
-  /* ---------- the stand-up: short, narrow, a tray to stand in and a pole to hang on to ---------- */
-  // It keeps its own colours. finish: gives the flat shapes their materials and rounded edges
-  const finish = m => root.Foil.look.finish('stand', m, 1);
-  const COBALT = hex('#1f4fd6'), ORANGE = hex('#ff7a1f');
-  function standHull() {
-    const m = mesh();
-    // z | keel | chine x,y | rail x,y | gunwale x,y | top outer x,y | top inner x,y | floor x,y | middle y
-    const R = [
-      [1.30, .300, .04, .315, .075, .345, .065, .385, .050, .400, .035, .408, .02, .412, .414],
-      [1.20, .120, .13, .200, .200, .320, .180, .400, .150, .440, .105, .468, .06, .482, .488],
-      [1.00, -.050, .22, .090, .300, .300, .275, .420, .230, .490, .165, .540, .09, .565, .575],
-      [.70, -.170, .285, .010, .350, .280, .325, .425, .275, .520, .195, .590, .10, .625, .640],
-      [.35, -.210, .310, -.030, .372, .265, .348, .415, .300, .515, .215, .590, .11, .630, .645],
-      [.10, -.215, .318, -.040, .378, .258, .355, .400, .312, .470, .230, .520, .12, .545, .552],
-      [-.04, -.215, .320, -.040, .380, .255, .358, .390, .318, .400, .245, .250, .12, .170, .165],
-      [-.20, -.215, .320, -.040, .380, .252, .358, .385, .320, .385, .262, .120, .13, .095, .095],
-      [-.75, -.215, .320, -.040, .378, .246, .356, .370, .320, .368, .265, .105, .13, .090, .090],
-      [-1.14, -.215, .312, -.040, .370, .240, .348, .325, .312, .318, .260, .105, .13, .090, .090],
-      [-1.28, -.200, .300, -.030, .355, .232, .330, .250, .295, .235, .245, .112, .13, .096, .096],
-    ];
-    const rings = R.map(s => mirror([[0, s[1]], [s[2], s[3]], [s[4] - .025, s[5] - .04], [s[4], s[5] - .02], [s[4], s[5] + .015], [s[4] - .02, s[5] + .03], [s[6], s[7]], [s[8], s[9]], [s[10], s[11]], [s[12], s[13]], [0, s[14]]], s[0])), N = rings[0].length;
-    loft(m, rings, (i, j) => {
-      const s = j < N / 2 ? j : N - 1 - j, z = (R[i][0] + R[i + 1][0]) / 2;
-      if (s === 0) return SHADE; if (s === 1) return COBALT; if (s <= 4) return INK; if (s === 5) return ORANGE;
-      if (z > .02) return s === 6 ? COBALT : s === 7 ? WHITE : s === 8 ? COBALT : z > .3 && z < 1.1 ? ORANGE : COBALT;
-      return s === 6 ? ORANGE : s === 7 ? INK : MAT;
-    }, COBALT, INK);
-    // pole: hinged on the hood, padded, running back to the bars
-    tube(m, [[-.10, .60, .40, .045], [.10, .60, .40, .045]], 8, STEEL);
-    tube(m, [[0, .61, .42, .050], [0, .68, .28, .062], [0, .92, -.28, .055], [0, .985, -.42, .050]], 8, i => (i === 1 ? ORANGE : INK));
-    loft(m, [[.02, .80, .05], [-.05, .84, .085], [-.30, .955, .085], [-.38, .985, .05]].map(([z, y, w]) => mirror([[0, y], [w, y], [w, y + .045], [w * .6, y + .07], [0, y + .075]], z)), () => INK, INK);
-    for (const s of [1, -1]) {
-      tube(m, [[s * .13, .10, -.62, .020], [s * .15, .185, -.60, .024], [s * .255, .185, -.60, .024], [s * .272, .11, -.62, .020]], 6, ORANGE);       // foot holds
-      loft(m, [[-.70, .02], [-.80, .055], [-1.12, .055], [-1.20, .03]].map(([z, h]) => { const r = [[s * .33, .15 - h, z], [s * .405, .15 - h, z], [s * .395, .15 + h * .5, z], [s * .33, .15 + h * .5, z]]; return s > 0 ? r : r.reverse(); }), () => INK, INK);
-    }
-    tube(m, [[-.05, .22, -1.25, .014], [-.045, .36, -1.27, .014], [.045, .36, -1.27, .014], [.05, .22, -1.25, .014]], 5, STEEL);      // tow eye
-    const ring = (z, r) => Array.from({ length: 10 }, (_, j) => [Math.cos(j * Math.PI / 5) * r, -.075 + Math.sin(j * Math.PI / 5) * r, z]);
-    loft(m, [ring(-1.22, .105), ring(-1.33, .10), ring(-1.34, .075), ring(-1.40, .066), ring(-1.40, .048), ring(-1.35, .04)], i => (i < 1 ? INK : i < 4 ? STEEL : DARK), INK, DARK);
-    return m;
-  }
+  const hull = (id, skin) => { if (id === 'stand') return standHull(skin); const q = MODEL[id] || MODEL.tow; return painted(q.groups, q.warp, skin); };
 
   /* ---------- rescue sled: a thick inflatable mat hooked to the stern. Local origin: where it hooks on; it runs back along -z ---------- */
-  const SLEDS = { tow: [CORAL, WHITE, INK], sport: [NIGHT, LIME, DARK], rescue: [RED, YEL, INK], stand: [hex('#1f4fd6'), hex('#ff7a1f'), INK] };
+  const SLEDS = { tow: [CORAL, WHITE, INK], sport: [NIGHT, LIME, DARK], rescue: [RED, YEL, INK], stand: [NIGHT, WHITE, DARK] };
   function sled(id, s) {
     const m = mesh(), [A, B, G] = SLEDS[id] || SLEDS.tow, L = s.len, H = s.half, N = 14, T = .15;
     const rings = [];
@@ -136,100 +134,77 @@
   }
 
   /* ---------- handlebars ---------- */
-  const PIVOT = [0, .85, .40], PIVOT2 = [0, 1.02, -.44], pivot = id => (id === 'stand' ? PIVOT2 : PIVOT), GRIP = [.335, .045, -.115], TURN = .5;       // full lock is about 29 degrees
+  const PIVOT = [0, .85, .40], PIVOT2 = [0, 1.02, -.44], pivot = id => (id === 'stand' ? PIVOT2 : PIVOT), GRIP = [.335, .045, -.115], TURN = .5;       // where they turn, the same as in blender/ski.py; full lock is about 29 degrees
   const steerOf = k => clamp(num(k.st, num(k.steer, 0)), -1, 1);
   const barsAngle = k => -TURN * steerOf(k);                               // rotation about +y; steer + is right
-  const bars = (id, skin) => (id === 'stand' ? finish(standBars()) : painted(['bars'], p => p, skin));      // PIVOT is the same in blender/ski.py
-  function standBars() {
-    const m = mesh();
-    tube(m, [[0, -.17, .06, .06], [0, -.02, .01, .045], [0, .03, 0, .05]], 7, INK);
-    tube(m, [[.24, .045, -.07, .017], [.1, .02, 0, .02], [-.1, .02, 0, .02], [-.24, .045, -.07, .017]], 6, STEEL);
-    loft(m, [[.05, .8], [.03, 1], [-.045, 1], [-.06, .8]].map(([z, q]) => mirror([[0, .0], [.1 * q, .005], [.105 * q, .05], [.07 * q, .075], [0, .08]], z)),
-      (i, j) => (j === 2 || j === 5 ? CORAL : INK), CORAL, INK);
-    for (const s of [1, -1]) {
-      tube(m, [[s * .24, .045, -.07, .027], [s * .425, .045, -.158, .025], [s * .43, .045, -.161, .034], [s * .45, .045, -.17, .032]], 7, i => (i === 0 ? DARK : CORAL));
-      tube(m, [[s * .22, .05, -.03, .012], [s * .37, .04, -.055, .009]], 4, STEEL);
-    }
-    return m;
-  }
+  const bars = skin => painted(['bars'], p => p, skin);
 
   /* ---------- driver ---------- */
+  // vectors out of a ring that is used over and over, so a pose leaves nothing to clean up (see mod/rider.js)
+  const RING = Array.from({ length: 1024 }, () => [0, 0, 0]); let ri = 0;
+  const V3 = (x, y, z) => { const v = RING[ri = (ri + 1) & 1023]; v[0] = x; v[1] = y; v[2] = z; return v; };
+  const spin = (v, a) => V3(v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], v[2] * Math.cos(a) - v[0] * Math.sin(a));
+  const add = (a, b, k = 1) => V3(a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   // two-bone joint between a and b, bent towards pole; stretches rather than letting go
-  function joint(a, b, l1, l2, pole) {
-    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const L = Math.hypot(...d) || 1e-6; d = d.map(v => v / L);
-    const k = Math.max(1, L / (l1 + l2)), u = l1 * k, w = l2 * k;
-    const x = clamp((L * L + u * u - w * w) / (2 * L), -u, u), h = Math.sqrt(Math.max(0, u * u - x * x));
-    const dot = pole[0] * d[0] + pole[1] * d[1] + pole[2] * d[2];
-    const p = pole.map((v, i) => v - d[i] * dot), lp = Math.hypot(...p) || 1;
-    return a.map((v, i) => v + d[i] * x + p[i] / lp * h);
+  function joint(a, b, l1, l2, px, py, pz) {
+    const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], L = Math.hypot(x, y, z) || 1e-6, dx = x / L, dy = y / L, dz = z / L;
+    const k = Math.max(1, L / (l1 + l2)), u = l1 * k, w = l2 * k, m = clamp((L * L + u * u - w * w) / (2 * L), -u, u), h = Math.sqrt(Math.max(0, u * u - m * m)), t = px * dx + py * dy + pz * dz;
+    const qx = px - dx * t, qy = py - dy * t, qz = pz - dz * t, l = Math.hypot(qx, qy, qz) || 1; return V3(a[0] + dx * m + qx / l * h, a[1] + dy * m + qy / l * h, a[2] + dz * m + qz / l * h);
   }
-  const spin = (v, a) => [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], v[2] * Math.cos(a) - v[0] * Math.sin(a)];
-  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
-  const SEAT = .665;                                                       // how high his hips are
-  function driverPose(k, t, lookBack, id) {
-    const on = id === 'stand', PIVOT = pivot(id), tuck = clamp(k && k.trick ? .55 + .45 * num(k.trick.u, 0) : 0, 0, 1) * Math.min(1, k && k.trick ? k.trick.t / .15 : 0);
-    k = k || {}; t = num(t, 0);
-    const look = clamp(num(lookBack, 0), 0, 1), V = Math.max(0, num(k.V, 0)), air = clamp(num(k.air, 0), 0, 1), st = steerOf(k);
-    const lean = st * (.3 + .7 * Math.min(1, V / 4.5)), fast = Math.min(1, V / 8), up = (on ? .03 : .13) * air - (on ? .24 : .12) * tuck;
-    const buzz = .006 * fast * (1 - air) * Math.sin(t * 17), breath = .004 * Math.sin(t * 1.9);
-    const limbs = [], balls = [];
-    const limb = (a, b, r0, r1, c) => limbs.push({ a, b, r0, r1, c: c.slice() }), ball = (p, r, c) => balls.push({ p, r, c: c.slice() });
-
-    const hip = on ? [-.11 * lean, .885 + up + buzz - .03 * fast, -1.0 - .05 * tuck - .03 * fast] : [-.05 * lean, SEAT + up + buzz, -.15 + .05 * air];
-    const twist = -.18 * st + .5 * look;                                     // looks over the left shoulder, right hand stays on the throttle
-    const chest = [-.17 * lean + .02 * look, hip[1] + .37 - .02 * fast - .02 * Math.abs(lean) + breath, hip[2] + .13 + .05 * fast + .03 * air - .05 * look + (on ? .07 + .06 * fast : 0)];
-    const footAt = s => on ? [s * .165, .135, s > 0 ? -.74 : -.98] : [s * .335, .172, 0], knees = s => on ? [s * .30, .1, 1] : [s * .55, .25, 1];
-    const body = v => add(chest, spin(v, twist));
-
-    // vest: two side panels make a chest that is wider than it is deep
-    for (const s of [1, -1]) {
-      limb(add(hip, [s * .055, .06, .005]), body([s * .075, .015, 0]), .115, .118, CORAL);
-      limb(body([s * .085, .092, -.06]), body([s * .08, .092, .06]), .045, .045, INK);        // shoulder straps
+  const SEAT = .665, FOOT = .0;                                            // how high his hips are, and how far forward his feet
+  /* His weight, on springs, pushed about by what the hull does. S keeps it from frame to frame.
+     y: hips off the seat, or legs bent when he stands; x, z: sideways and fore and aft; tx, tz: the lean of his back; yaw: where he looks.
+     e: { id, look: 0 to 1 he looks for the foiler, mate: which way that is from the nose (rad, + is left) } */
+  const VEL = { y: 'yv', x: 'xv', z: 'zv', tx: 'txv', tz: 'tzv', yaw: 'yawv' }, go = (s, n, to, w, z, h, f) => { const v = VEL[n]; s[v] += (w * w * (to - s[n]) - 2 * z * w * s[v] + (f || 0)) * h; s[n] += s[v] * h; };
+  function feel(S, k, dt, e) {
+    const on = e && e.id === 'stand', A = k.fly, st = steerOf(k), V = Math.max(0, num(k.V, 0)), pit = A ? 0 : clamp(num(k.pit, 0), -.9, .9), rol = A ? 0 : clamp(num(k.rol, 0), -.8, .8), air = clamp(num(k.air, 0), 0, 1), fast = Math.min(1, V / 11), vy = num(k.vy, 0);
+    const fresh = S.y === undefined || !(dt >= 0) || dt > .25; if (fresh) Object.assign(S, { yv: 0, xv: 0, zv: 0, txv: 0, tzv: 0, yawv: 0, stv: 0, ay: 0, af: 0, vy, V, chop: 0, t: 0 });
+    else if (dt > 0) { const m = 1 - Math.exp(-dt / .03), n = 1 - Math.exp(-dt / .10); S.ay += (clamp((vy - S.vy) / dt, -30, 45) - S.ay) * m; S.af += (clamp((V - S.V) / dt, -9, 9) - S.af) * n; S.chop += (Math.min(1, Math.abs(S.ay) / 9) - S.chop) * (1 - Math.exp(-dt / (Math.abs(S.ay) / 9 > S.chop ? .15 : 1.4))); S.t += dt; }
+    S.vy = vy; S.V = V; S.dt = fresh ? -1 : dt;
+    const tuck = A ? num(A.tuck, 0) : 0, coil = A ? 0 : clamp(Math.abs(num(k.wind, 0)), 0, 1), lean = clamp(st * (.25 + .75 * Math.min(1, V / 4.5)) * .6 + .4 * clamp(num(k.rate, 0) * V / 7, -1, 1), -1, 1), rough = S.chop * Math.min(1, V / 5);
+    // over chop and in the air he is up off the seat, on his legs; before a trick he coils, in it he folds up small. The landing goes into his knees
+    const y = on ? -.05 * fast - .05 * rough - .05 * Math.abs(lean) + .02 * air - .24 * tuck - .16 * coil : .075 * rough + .05 * Math.abs(lean) * fast + .10 * air - .06 * tuck - .05 * coil;
+    const x = (on ? -.15 : -.085) * lean + .10 * Math.sin(rol), z = -.05 * coil - .04 * tuck + .10 * Math.sin(pit) + (on ? -.02 * fast - .05 * Math.abs(lean) : .03 * air);
+    const tx = -.42 * lean + .38 * Math.sin(rol), tz = .30 + .12 * fast + .15 * rough + .50 * Math.sin(pit) + .12 * air + (on ? .12 : .35) * tuck + (on ? .06 : .15) * coil + .16 * Math.abs(lean);
+    const look = clamp(num(e && e.look, 0), 0, 1) * (1 - .7 * Math.abs(st)), mate = clamp(num(e && e.mate, 1.9), -1.95, 1.95), yaw = mate * look + (1 - look) * (-.55 * st - .10 * clamp(num(k.rate, 0), -1.5, 1.5));      // where he turns, or back at the foiler
+    if (fresh) Object.assign(S, { y, x, z, tx, tz, yaw, st });
+    else for (let n = Math.ceil(dt / .006), h = n ? dt / n : 0; n > 0; n--) {
+      go(S, 'y', y, on ? 10 : 11, .62, h, -.55 * S.ay); go(S, 'x', x, 7, .85, h); go(S, 'z', z, 8, .85, h, -.35 * S.af); go(S, 'tx', tx, 6.5, .75, h); go(S, 'tz', tz, 7, .72, h, -.9 * S.af + .25 * Math.min(0, S.yv)); go(S, 'yaw', yaw, 8, .9, h);
+      const lo = on ? -.29 : -.012, hi = on ? .05 : .20; if (S.y < lo) { S.y = lo; S.yv = Math.max(S.yv, -.12 * S.yv); } if (S.y > hi) { S.y = hi; S.yv = Math.min(S.yv, 0); }      // the seat, and the length of his legs
     }
-    const mid = f => [0, 1, 2].map(i => hip[i] + (chest[i] - hip[i]) * f);
-    for (const f of [.42, .72]) {                                                            // belts
-      const c = mid(f), a = twist * f; limb(add(c, spin([-.115, .02, .098], a)), add(c, spin([.115, .02, .098], a)), .028, .028, INK);
-    }
-    limb(add(hip, [-.07, 0, 0]), add(hip, [.07, 0, 0]), .118, .118, SHORTS);
-
-    // legs: feet stay planted in the footwells, knees grip the seat and soak up the air time
-    for (const s of [1, -1]) {
-      const h = add(hip, [s * .09, -.02, .01]), foot = footAt(s), knee = joint(h, foot, .43, .43, knees(s));
-      const cuff = h.map((v, i) => v + (knee[i] - v) * .68);
-      limb(h, cuff, .092, .088, SHORTS); limb(cuff, knee, .068, .056, SKIN); limb(knee, foot, .056, .038, SKIN);
-      limb([foot[0], foot[1] - .037, foot[2] - .05], [foot[0] + s * .012, foot[1] - .047, foot[2] + .15], .045, .036, INK);
-    }
-    // arms: the hands ride on the grips as the bars turn
-    const ang = barsAngle(k);
-    for (const s of [1, -1]) {
-      const sh = body([s * .19, .055, 0]), hand = add(PIVOT, spin([s * GRIP[0], GRIP[1], GRIP[2]], ang));
-      const wrist = add(hand, spin([s * .005, .022, -.045], ang)), el = joint(sh, wrist, .29, .26, [s * .9, -.55, -.35]);
-      const slv = sh.map((v, i) => v + (el[i] - v) * .42);
-      limb(sh, slv, .062, .056, WHITE); limb(slv, el, .047, .041, SKIN); limb(el, wrist, .042, .031, SKIN);
-      ball(hand, .042, SKIN);
-    }
-    // head: eyes level, turning much further than the chest
-    const yaw = twist + 1.75 * look - .22 * st * (1 - look), tilt = -.05 * lean;
-    const nl = limbs.length, nb = balls.length;
-    const neck = body([0, .10, .005]), head = add(neck, [tilt * .5 + .02 * look, .155, .03 - .02 * look]), at = v => add(head, spin(v, yaw));
-    limb(neck, add(head, [0, -.05, -.01]), .052, .05, SKIN);
-    ball(head, .102, SKIN); ball(at([0, -.045, .035]), .068, SKIN); ball(at([0, -.012, .104]), .018, SKIN);
-    limb(at([-.062, .014, .072]), at([.062, .014, .072]), .026, .026, DARK);                  // sunglasses
-    ball(at([0, .036, -.012]), .106, WHITE);                                                 // cap
-    limb(at([-.035, .055, .085]), at([-.03, .042, .175]), .026, .018, CORAL); limb(at([.035, .055, .085]), at([.03, .042, .175]), .026, .018, CORAL);
-    limb(at([0, .052, .085]), at([0, .042, .185]), .026, .018, CORAL);
-    for (let i = limbs.length - 3; i < limbs.length; i++) limbs[i].peak = true;
-    for (let i = nl; i < limbs.length; i++) limbs[i].head = true; for (let i = nb; i < balls.length; i++) balls[i].head = true;      // left out when the view is from his eyes
-    const j = { P: hip, nk: neck, hc: head, hu: sub3(head, neck), look: spin([0, 0, 1], yaw), Lh: [1, 0, 0], Lc: spin([1, 0, 0], twist) };
-    for (const s of [1, -1]) {
-      const k = s > 0 ? 'L' : 'R', sh = body([s * .18, .045, -.01]), hand = add(PIVOT, spin([s * GRIP[0], GRIP[1], GRIP[2]], ang)), wrist = add(hand, spin([s * .005, .036, -.074], ang)), foot = footAt(s), h = add(hip, [s * .095, -.02, .01]);
-      j['sh' + k] = sh; j['wr' + k] = wrist; j['el' + k] = joint(sh, wrist, .29, .26, [s * .9, -.55, -.35]); j['ha' + k] = add(hand, spin([s * .010, .010, .02], ang)); j['bar' + k] = spin([-s, 0, 0], ang); j['hip' + k] = h; j['an' + k] = foot; j['kn' + k] = joint(h, foot, .43, .43, knees(s)); j['toe' + k] = [foot[0] + s * .02, foot[1] - .05, foot[2] + .19];
-    }
-    return { limbs, balls, j, grip: 1, fingers: [] };
+    return S;
   }
-  const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const calm = {}, one = {};
+  // elbows swing round to where they want to be, they do not flick across
+  function elbow(e, S, sh, w, x, y, z) { const k = S.dt >= 0 && (e[0] || e[1] || e[2]) ? 1 - Math.exp(-S.dt * 9) : 1, a = joint(sh, w, .29, .26, e[0] + (x - e[0]) * k, e[1] + (y - e[1]) * k, e[2] + (z - e[2]) * k); let l = 0; for (let i = 0; i < 3; i++) l += (e[i] = a[i] - (sh[i] + w[i]) / 2) ** 2; l = Math.sqrt(l) || 1; for (let i = 0; i < 3; i++) e[i] /= l; return a; }
+  function driverPose(k, t, lookBack, id, S) {
+    const on = id === 'stand', PIVOT = pivot(id); k = k || {}; t = num(t, 0);
+    if (!S || S.y === undefined) { S = calm; S.y = undefined; one.id = id; one.look = clamp(num(lookBack, 0), 0, 1); feel(S, k, NaN, one); }
+    const V = Math.max(0, num(k.V, 0)), buzz = .004 * Math.min(1, V / 8) * (1 - clamp(num(k.air, 0), 0, 1)) * Math.sin(t * 17), breath = .004 * Math.sin(t * 1.9), ang = barsAngle(k), twist = clamp(.36 * S.yaw * (1 - .85 * Math.abs(steerOf(k))) + .55 * ang, -.62, .62);      // shoulders turn with the bars, and with his head
+    let hip = V3(S.x, (on ? .885 : SEAT) + S.y + buzz, (on ? -1.0 + .62 * Math.min(0, S.y) : -.15) + S.z), T; const j = {}, fold = on ? Math.max(0, -S.y) * .45 : 0;
+    { const l = Math.hypot(S.tx, 1, S.tz + fold); T = V3(S.tx / l, 1 / l, (S.tz + fold) / l); }
+    const UPR = .425, side = V3(1, 0, 0), grips = [0, 0], sh = [0, 0];
+    for (let i = 0; i < 2; i++) { const s = i ? -1 : 1; grips[i] = add(PIVOT, spin(V3(s * GRIP[0], GRIP[1], GRIP[2]), ang)); }
+    const wrist = i => add(grips[i], spin(V3((i ? -1 : 1) * .005, .036, -.074), ang)), chest = () => { const c = add(hip, T, UPR), q = spin(side, twist), d = q[0] * T[0] + q[1] * T[1] + q[2] * T[2], x = q[0] - T[0] * d, y = q[1] - T[1] * d, z = q[2] - T[2] * d, l = Math.hypot(x, y, z); j.Lc = V3(x / l, y / l, z / l); sh[0] = add(c, j.Lc, .18); sh[1] = add(c, j.Lc, -.18); };
+    // his hands never leave the grips: too far off and his back and hips go to them, too close and he sits back
+    for (let n = 0; n < 6; n++) { chest(); let far = 0; for (let i = 0; i < 2; i++) { const w = wrist(i), q0 = dist(w, sh[i]), e = q0 > .54 ? q0 - .54 : q0 < .27 && n < 3 ? (q0 - .27) * .4 : 0; if (!e) continue; far = 1; const l = e / q0 * .75, d = V3((w[0] - sh[i][0]) * l, (w[1] - sh[i][1]) * l, (w[2] - sh[i][2]) * l), nk = add(add(hip, T, UPR), d); hip = add(hip, d, .3); const q = add(nk, hip, -1), m = Math.hypot(q[0], q[1], q[2]); T = V3(q[0] / m, q[1] / m, q[2] / m); } if (!far) break; }
+    chest(); const front = V3(j.Lc[1] * T[2] - j.Lc[2] * T[1], j.Lc[2] * T[0] - j.Lc[0] * T[2], j.Lc[0] * T[1] - j.Lc[1] * T[0]);
+    j.P = hip; j.nk = add(add(hip, T, .478 + breath), front, -.005); j.Lh = V3(Math.cos(twist * .35), -.10 * S.tx, -Math.sin(twist * .35));
+    // the head stays level and turns much further than the chest
+    const sr = k.fly ? 0 : Math.sin(clamp(num(k.rol, 0), -.8, .8)), sp = k.fly ? 0 : Math.sin(clamp(num(k.pit, 0), -.9, .9)), hx = T[0] * .35 + sr * .55, hy = 1, hz = T[2] * .30 + sp * .55, hl = Math.hypot(hx, hy, hz); j.hu = V3(hx / hl, hy / hl, hz / hl);
+    const yaw = clamp(S.yaw, twist - 1.3, twist + 1.3), lx = Math.sin(yaw), ly = -.05, lz = Math.cos(yaw), d = lx * j.hu[0] + ly * j.hu[1] + lz * j.hu[2], l = Math.hypot(lx - d * j.hu[0], ly - d * j.hu[1], lz - d * j.hu[2]); j.look = V3((lx - d * j.hu[0]) / l, (ly - d * j.hu[1]) / l, (lz - d * j.hu[2]) / l); j.hc = add(add(j.nk, j.hu, .155), j.look, .02);
+    // arms: elbows out and down, the hands turn with the bars. Legs: feet planted, knees round the seat or over the toes
+    for (let i = 0; i < 2; i++) {
+      const s = i ? -1 : 1, n = i ? 'R' : 'L', w = wrist(i), h = add(add(hip, j.Lh, s * .095), V3(0, -.02, .01)), foot = on ? V3(s * .165, .135, s > 0 ? -.74 : -.98) : V3(s * .335, .172, FOOT);
+      j['sh' + n] = sh[i]; j['wr' + n] = w; j['el' + n] = elbow(S['e' + n] || (S['e' + n] = [0, 0, 0]), S, sh[i], w, s * j.Lc[0], s * j.Lc[1] - .55, s * j.Lc[2] - .45); j['ha' + n] = add(grips[i], spin(V3(s * .010, .010, .02), ang)); j['bar' + n] = spin(V3(-s, 0, 0), ang);
+      j['hip' + n] = h; j['an' + n] = foot; j['kn' + n] = on ? joint(h, foot, .43, .43, s * .30 - .25 * S.tx, .1, 1) : joint(h, foot, .43, .43, s * .55, .25, 1); j['toe' + n] = V3(foot[0] + s * .02, foot[1] - .05, foot[2] + .19);
+    }
+    const out = S.j || (S.j = {}); for (const n in j) { const v = j[n], q = out[n] || (out[n] = [0, 0, 0]); q[0] = v[0]; q[1] = v[1]; q[2] = v[2]; }
+    return { limbs: NONE, balls: NONE, j: out, grip: 1, fingers: NONE };
+  }
+  const NONE = [];
 
-  const API = { hull, sled, MADE, MODEL, bars, driverPose, barsAngle, PIVOT, pivot, TOW: [0, .75, -1.3] };
+  const API = { hull, sled, MADE, MODEL, bars, driverPose, feel, barsAngle, PIVOT, pivot, TOW: [0, .75, -1.3] };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).jetski = API;
 })(typeof window !== 'undefined' ? window : globalThis);

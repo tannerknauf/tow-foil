@@ -41,7 +41,7 @@ WaveP waveParts(vec2 xz, float t) {
   float age = max(-d, 0.0) / V;
   float gone = smoothstep(${f(W.B0 - 1)}, ${f(W.B0 + 5 * k)}, zp) * age / sqrt(0.19 * H1);
   float q = gone * smoothstep(0.6, 1.0, on);
-  float q2 = 0.8 + 1.7 * hol;
+  float q2 = 0.8 + 1.7 * hol * (0.68 + 0.32 * cos(0.1 * zp / WK + 4.0 * ph));
   float tail = 4.0 * (s - s0);
   float c = max(smoothstep(q2, q2 + 0.9, gone) * on, smoothstep(${f(W.ZS - 36 * k)}, ${f(W.ZS - 17 * k)}, zp + tail));
   float old = smoothstep(1.0, 15.0, age / ${f(Math.sqrt(k))});
@@ -115,6 +115,7 @@ float foldFront(WaveP p) { return 6.0 * WK + 2.6 * p.H; }
   }
 
   // The folded surface. v runs 0..1 up the back, 1..2 out along the top of the lip, 2..3 back along its underside, 3..4 down the face.
+  // Inside, 2..4 is one curve: from the tip along the ceiling, round the back of the tube (its deepest place, where the two halves meet upright) and out onto the floor.
   const fold = `
 float foldNoise(vec2 p) { vec2 i = floor(p), f = p - i; vec4 h = texelFetch(uNoise, ivec2(i) & 63, 0); f = f * f * (3.0 - 2.0 * f); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 // m: x = metres in front of the crest, y = foam, z = how thin the water is (0 solid .. 1 lip edge), w = distance along the water's own skin
@@ -122,24 +123,27 @@ vec3 waveFold(WaveP p, float x, float v, float cz, float t, out vec4 m) {       
   float wob = p.s, live = 1.0 - p.c, L = waveReach(p), rag = foldNoise(vec2(x * 0.9 / sqrt(WK), 3.0 + p.ph * 5.0));
   float tau = min(p.q, 1.0) * (1.0 - 0.16 * rag * live * smoothstep(0.05, 0.4, p.q) * (1.0 - smoothstep(0.85, 1.05, p.q)));
   tau *= 1.0 - smoothstep(0.35, 0.95, p.c);
-  float th = p.H * (0.10 + 0.13 * p.hol) * min(1.0, p.q * 3.0) * live, open = smoothstep(0.02, 0.35, p.q) * live;
+  float th = p.H * (0.10 + 0.13 * p.hol) * min(1.0, p.q * 3.0) * live, open = smoothstep(0.0, 0.75, p.q) * live;
   float s, y, foam = 0.0, thin = 0.0, arc, yw = waveProf(p, p.w), a0 = p.w - 1.04 * length(vec2(p.w, p.H - yw));
+  float b0 = 0.20 * p.w * open * smoothstep(0.1, 0.5, p.hol), deepIn = b0 + 0.12 * p.H * p.hol * open, yB = waveProf(p, b0), arcB = p.w - 1.04 * length(vec2(p.w - b0, yB - yw));      // the back of the tube: how far down the wall, how far in
   if (v < 1.0) {
     float sb = foldBack(p); s = -sb * (1.0 - v) * (1.0 - 0.25 * v); y = waveProf(p, s); arc = s + a0 * (1.0 + s / sb);
     foam = waveFoamOf(p, s);
   } else if (v < 3.0) {
-    bool top = v < 2.0; float f = (top ? v - 1.0 : 3.0 - v) * tau, g = f / max(tau, 0.001);
-    s = L * f; y = p.H * (1.0 - 0.93 * f * f); float t1 = th * (1.0 - 0.8 * f);
-    if (!top) { y -= t1; s -= 0.28 * t1; }
-    y = mix(y, waveProf(p, s) + 0.02, p.c); arc = a0 - 1.15 * L * f;
-    thin = mix(0.35, 1.0, g) * live * smoothstep(0.0, 0.1, p.q);
+    bool top = v < 2.0; float g = top ? v - 1.0 : 3.0 - v; if (!top) g *= g * (2.0 - g); float f = g * tau;
+    s = L * f; y = p.H * (1.0 - 0.93 * f * f); float t1 = th * (1.0 - 0.8 * f) * (1.0 - smoothstep(0.20, 0.86, g));      // it thins to nothing at the edge, or there would be a gap between its top and its underside
+    if (!top) {
+      float in1 = 1.0 - g, bend = 1.0 - min(f / max(min(tau, 0.55), 0.001), 1.0);
+      s -= 0.28 * t1 * (1.0 - in1 * in1); s += (b0 - deepIn) * in1 * in1; y -= t1 + (p.H - th - yB) * (1.0 - sqrt(max(0.0, 1.0 - bend * bend)));
+    }
+    y = mix(y, waveProf(p, s) + 0.02, p.c); arc = (top ? a0 : mix(arcB, a0, g)) - 1.15 * L * f;
+    thin = mix(0.35, 1.0, g) * smoothstep(0.0, 0.55, g) * live * smoothstep(0.0, 0.1, p.q);      // no light comes through where it is still part of the wave
     float torn = foldNoise(vec2(x * 2.1, arc * 0.5 + 1.7 * t));
     foam = max(p.c * 0.95, live * smoothstep(0.10, 0.35, p.q) * (smoothstep(0.80, 1.0, g + 0.22 * (torn - 0.5)) + (top ? 0.55 : 0.10) * smoothstep(0.55, 1.0, g) * smoothstep(0.45, 0.8, torn)));
     foam = max(foam, live * (1.0 - smoothstep(0.18, 0.42, p.hol)) * smoothstep(0.05, 0.5, p.q));      // a soft wave crumbles instead of throwing
   } else {
-    float u = v - 3.0, b = foldFront(p) * u * mix(u, 1.0, 0.18), yy = clamp(waveProf(p, b) / max(p.H, 0.1), 0.0, 1.0);
-    float rec = 0.34 * p.H * p.hol * open * 4.0 * yy * (1.0 - yy) * smoothstep(0.10, 0.5, yy);       // the wall is scooped out behind the lip
-    y = waveProf(p, b) - th * exp(-b / (0.16 * p.H + 0.05)); s = b - rec - 0.28 * th * exp(-b / (0.2 * p.H + 0.05));
+    float u = v - 3.0, b = b0 + (foldFront(p) - b0) * u * mix(u, 1.0, 0.18), run = 0.26 * p.w, h = min((b - b0) / run, 1.0), i = 1.0 - h;
+    y = waveProf(p, b); s = b - deepIn * i * i * (1.0 + 2.0 * h) - open * run * h * i * i;       // leaves the back wall upright and is the plain face again further down
     arc = b > p.w ? b : p.w - 1.04 * length(vec2(p.w - b, waveProf(p, b) - yw)); foam = waveFoamOf(p, b);
   }
   // whitewater is lumps of foam tumbling over each other, not a smooth hill
@@ -148,7 +152,7 @@ vec3 waveFold(WaveP p, float x, float v, float cz, float t, out vec4 m) {       
   if (amp > 0.001) {
     float roll = 1.2 * t * sqrt(p.H + 0.5), a = (s > 0.0 ? s - y : s + y - 2.0 * p.H);                      // distance down the front of the bore: it tumbles down it
     float n1 = foldNoise(vec2(x, a - roll) * sc + p.ph * 9.0), n2 = foldNoise(vec2(x * 0.38 + 31.0, a * 0.45 - roll * 0.35) * sc), n3 = foldNoise(vec2(x + 5.0, a - 1.4 * roll) * sc * 2.6);
-    float lump = 1.05 * sqrt(abs(2.0 * n2 - 1.0) + 0.02) + 0.55 * sqrt(abs(2.0 * n1 - 1.0) + 0.02) + 0.10 * n3 - 0.88;      // round tops, narrow creases
+    float lump = 0.60 * sqrt(abs(2.0 * n2 - 1.0) + 0.02) + 0.70 * n1 + 0.42 * n3 - 0.88;      // round tops, narrow creases
     float up = clamp(0.5 - 0.5 * s / (0.6 * p.H + 0.4), 0.25, 1.0);                                     // swells upward on top, outward on the front
     y += amp * lump * 1.9 * up; s += amp * lump * 1.5 * (1.0 - 0.7 * up);
     if (v > 3.0) y += live * foam * foam * fade * p.H * 0.13 * smoothstep(0.25, 0.8, 0.6 * n2 + 0.4 * n1);       // the splash that jumps up where the lip lands

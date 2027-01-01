@@ -1,4 +1,4 @@
-// On-screen touch controls: steer pads (bottom left), gas pads and "Let go" (bottom right) on the tow; "Recentre" on the ride.
+// On-screen touch controls: steer pads (bottom left), gas pads and "Let go" (bottom right) on the tow; "Recenter" on the ride.
 (function (root) {
   const CSS = `
 .tch-root{position:absolute;inset:0;z-index:30;pointer-events:none;display:none;font:600 15px/1.15 Archivo,'Helvetica Neue',Arial,sans-serif;color:#fff}
@@ -15,7 +15,7 @@
 .tch-pad.tch-down{background:#fff;border-color:#fff;color:#0d2b36}
 .tch-btn{font:inherit;margin:0;pointer-events:auto;cursor:pointer;-webkit-appearance:none;appearance:none}
 .tch-go[hidden]{display:none}
-.is-down .tch-root{display:none}
+.is-down .tch-root,.is-tv .tch-root{display:none}
 .tch-go{width:100%;margin-bottom:8px;font-size:18px;color:rgba(255,255,255,.62)}
 .tch-go.tch-lit{background:#ff5c2b;border-color:#fff;color:#0d2b36}
 .tch-rec{min-width:88px;padding:0 14px;font-size:14px}
@@ -94,7 +94,7 @@
     const dropSteer = pads(left, 'touchSteer', steerAt, [{ name: 'Steer left', svg: arrow('M15 5l-7 7 7 7') }, { name: 'Steer right', svg: arrow('M9 5l7 7-7 7') }]);
     const dropGas = pads(right, 'touchGas', gasAt, [{ name: 'Less gas', text: 'Less gas' }, { name: 'More gas', text: 'More gas' }]);
     button(ride, 'tch-pump', 'Pump', () => { if (mode === 'ride' && cb.pump) cb.pump(); });
-    button(ride, 'tch-rec', 'Recentre', () => { if (mode === 'ride' && cb.recentre) cb.recentre(); });
+    button(ride, 'tch-rec', 'Recenter', () => { if (mode === 'ride' && cb.recentre) cb.recentre(); });
 
     const drop = () => { dropSteer(); dropGas(); };
     function show() {

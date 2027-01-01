@@ -31,9 +31,9 @@
   // The jet skis. Each tows its own rescue sled. phys goes to physics.js; the rest is the look.
   PARTS.ski = [
     { id: 'tow', name: 'Tow 3-seat', good: 'Smoothest tow by far: he can hold on for ages.', bad: 'Average speed, turns and whitewater.', phys: {}, sled: { len: 2.0, half: 0.50 } },
-    { id: 'sport', name: 'Sport 2-seat', good: 'Fastest, quickest and turns tightest.', bad: 'Jerks the rope, rolls easily, tiny sled.', phys: { M: 335, THRUST: 8900, TURN: 1.28, TAIL: 1.3, PLOW: 0.7, JERK: 1.6, REST: 0.9, REACH: 2.9, FLIP: 5.5, POP: 1.1 }, sled: { len: 1.75, half: 0.45 } },
-    { id: 'rescue', name: 'Rescue XL', good: 'Beats whitewater. Easiest pick-ups.', bad: 'Slowest, turns wide, throws a bumpy wake.', phys: { M: 520, THRUST: 8200, TURN: 0.78, TAIL: 1.56, PLOW: 2.1, DRAG: 1.32, JERK: 1.2, REST: 0.8, WAKE: 0.6, REACH: 4.8, FLIP: 3.9, POP: 0.3 }, sled: { len: 2.3, half: 0.57 } },
-    { id: 'stand', name: 'Stand-up', good: 'Made for tricks: pops high and goes round fast.', bad: 'Weakest tow, small sled, poor in whitewater.', phys: { M: 290, THRUST: 6100, TURN: 1.34, TAIL: 1.15, PLOW: 0.55, JERK: 1.5, REST: 0.95, REACH: 2.7, FLIP: 7.6, POP: 2.4, TIE: 0.40, MID: 0.6 }, sled: { len: 1.6, half: 0.42 } },
+    { id: 'sport', name: 'Sport 2-seat', good: 'Quick off the line and turns tight.', bad: 'Jerks the rope, rolls easily, tiny sled.', phys: { M: 335, THRUST: 8900, TURN: 1.28, TAIL: 1.3, PLOW: 0.7, JERK: 1.6, REST: 0.9, REACH: 2.9, FLIP: 2.4, SPIN: 3.0, POP: 0.4, SHIFT: 3.0, HOP: 1.46 }, sled: { len: 1.75, half: 0.45 } },
+    { id: 'rescue', name: 'Rescue XL', good: 'Beats whitewater. Easiest pick-ups.', bad: 'Slowest, turns wide, throws a bumpy wake.', phys: { M: 520, THRUST: 8200, TURN: 0.78, TAIL: 1.56, PLOW: 2.1, DRAG: 1.32, JERK: 1.2, REST: 0.8, WAKE: 0.6, REACH: 4.8, FLIP: 1.2, SPIN: 1.5, POP: 0.1, SHIFT: 1.6, HOP: 1.27 }, sled: { len: 2.3, half: 0.57 } },
+    { id: 'stand', name: 'Stand-up', good: 'Stupidly fast, and made for flips.', bad: 'Yanks the rope, small sled, poor in whitewater.', phys: { M: 290, THRUST: 11500, DRAG: 0.38, CARVE: 21, TURN: 1.34, TAIL: 1.15, PLOW: 0.55, JERK: 1.5, REST: 0.95, REACH: 2.7, FLIP: 3.5, SPIN: 4.3, POP: 0.7, SHIFT: 4.6, HOP: 1.72, TIE: 0.40, MID: 0.6 }, sled: { len: 1.6, half: 0.42 } },
   ];
   const COLOURS = [
     { id: 'sun', name: 'Sunflower', a: [1, 0.81, 0.2], b: [1, 0.35, 0.24] }, { id: 'coral', name: 'Coral', a: [1, 0.35, 0.24], b: [1, 0.96, 0.9] },
@@ -46,10 +46,20 @@
     skin('gold', 'Black and gold', '#121214', '#1a1b1d', '#33343a', '#d9a441'), skin('red', 'Black and red', '#121214', '#1a1b1d', '#2c2d31', '#e0262f'), skin('grey', 'Black and grey', '#121214', '#1a1b1d', '#8d9096', '#e4e6e8'),
     skin('white', 'White and blue', '#f2f4f3', '#23272b', '#4b545d', '#1467c8'), skin('blue', 'Blue', '#0f4fc0', '#15181c', '#223a66', '#ffffff'), skin('racing', 'Red', '#c4141d', '#17181a', '#5b1a1e', '#ffffff'),
     skin('lime', 'Lime', '#a6dd1f', '#17181a', '#3e4a24', '#101214'), skin('orange', 'Orange', '#ff6a1c', '#17181a', '#5c3420', '#101214'), skin('yellow', 'Lifeguard yellow', '#ffc72b', '#26282b', '#3a3c40', '#d8261f'),
+    { ...skin('pearl', 'Pearl', '#e9e4dc', '#3a3f47', '#b9aebb', '#7c5f8c'), price: 1200 }, { ...skin('copper', 'Copper', '#a8552c', '#1b1512', '#5a2f1c', '#ffd2a6'), price: 3000 },
+    skin('champ', 'Champion gold', '#c8962e', '#17181a', '#2a2417', '#fff3d0'), skin('world', 'World champion', '#f4efe2', '#8a6420', '#c8962e', '#8a6420'),      // prizes: see PRIZES in mod/campaign.js
   ];
+  // The support boat's paint. a: hull and tubes, b: the bands. The first is how it always looked
+  const HULLS = [['navy', 'Navy and coral', 0, '#17323c', '#ff5a3c'], ['sand', 'Sand and sky', 600, '#c9b48c', '#2b8fb8'], ['kelp', 'Kelp green', 1200, '#1f4a35', '#e8d28a'], ['red', 'Rescue red', 2500, '#a81d22', '#f5f1e6'], ['black', 'Black and brass', 5000, '#15161a', '#c9a14a'], ['pearl', 'Pearl and gold', 12000, '#e8e3d8', '#d3a02c']].map(([id, name, price, a, b]) => ({ id, name, price, a: ink(a), b: ink(b), note: id === 'navy' ? 'How she came from the yard.' : 'A full respray of the support boat.' }));
   const RIDERS = [{ id: 'grayson', name: 'Grayson' }, { id: 'tanner', name: 'Tanner' }, { id: 'caitlin', name: 'Caitlin' }];
-  const FITS = [{ id: 'classic', name: 'Wetsuit' }, { id: 'blackout', name: 'Blackout' }, { id: 'outlaw', name: 'Outlaw' }, { id: 'ronin', name: 'Ronin' }, { id: 'street', name: 'Street' }];      // the pieces of each are listed in blender/clothes.py
+  const FITS = [{ id: 'classic', name: 'Wetsuit' }, { id: 'shorty', name: 'Shorty' }, { id: 'rash', name: 'Rash guard' }, { id: 'rashvest', name: 'Rash guard and vest' }];      // the pieces of each are listed in blender/surf.py
   const DEFAULT = { rider: 'tanner', board: 'tow', wing: 'allround', mast: 'm80', tail: 'mid', ski: 'tow', skin: 'gold', colour: 'sun', suit: 'coral' };
+  // Looks: what he wears and what is painted on things. The lists are in mod/style.js, the sponsors in mod/brands.js. They change nothing about the ride.
+  const nd = typeof module !== 'undefined', LOOKS = { vest: ['VESTS', 'slim'], top: ['TOPS', 'block'], shorts: ['SHORTS', 'stripe'], helmet: ['HELMETS', 'none'], art: ['ARTS', 'plain'], wrap: ['WRAPS', 'none'] }, NONE = { id: '', name: '', price: 0, note: '', n: 0 };
+  const optional = (f, k) => { if (!nd) return (root.Foil || {})[k]; try { return require(f); } catch (e) { return null; } };
+  // everything there is of one kind, in order
+  const list = k => PARTS[k] || (k === 'skin' ? SKINS : k === 'hull' ? HULLS : k === 'colour' || k === 'suit' ? COLOURS : LOOKS[k] ? (optional('./mod/style.js', 'style') || {})[LOOKS[k][0]] || [] : k === 'sponsor' ? (optional('./mod/brands.js', 'brands') || {}).LIST || [] : []);
+  for (const k in LOOKS) DEFAULT[k] = LOOKS[k][1]; DEFAULT.sponsor = ''; DEFAULT.hull = 'navy';
   // The best board, wing, mast and tail for each spot and difficulty: 'board wing mast tail'. Found by riding the kits that suit each
   // skill on that spot's waves with a simulated rider of that skill. Easy goes by how long the rides last, Hard mostly by how far and fast they go.
   const OPTIMAL = {
@@ -59,8 +69,9 @@
   };
   const optimal = (spot, level) => { const v = ((OPTIMAL[spot] || OPTIMAL.napali)[level] || '').split(' '); return { board: v[0], wing: v[1], mast: v[2], tail: v[3] }; };
   const find = (list, id, d) => list.find(p => p.id === id) || list.find(p => p.id === d);
-  const clean = s => { s = s || {}; const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k], DEFAULT[k]).id; for (const k of ['colour', 'suit']) o[k] = find(COLOURS, s[k], DEFAULT[k]).id; o.skin = find(SKINS, s.skin, DEFAULT.skin).id; o.rider = find(RIDERS, s.rider, DEFAULT.rider).id; o.fits = {}; for (const r of RIDERS) o.fits[r.id] = find(FITS, (s.fits || {})[r.id], 'classic').id; return o; };
-  const parts = s => { s = clean(s); const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k]); o.colour = find(COLOURS, s.colour); o.suit = find(COLOURS, s.suit); o.skin = find(SKINS, s.skin); o.rider = find(RIDERS, s.rider); return o; };
+  // fits and hues: what each of the three wears, and in which colour
+  const clean = s => { s = s || {}; const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k], DEFAULT[k]).id; for (const k of ['colour', 'suit']) o[k] = find(COLOURS, s[k], DEFAULT[k]).id; o.skin = find(SKINS, s.skin, DEFAULT.skin).id; o.rider = find(RIDERS, s.rider, DEFAULT.rider).id; o.hull = find(HULLS, s.hull, 'navy').id; o.fits = {}; o.hues = {}; for (const r of RIDERS) { const f = (s.fits || {})[r.id]; o.fits[r.id] = find(FITS, f === 'boards' ? 'rash' : f, 'classic').id; o.hues[r.id] = find(COLOURS, (s.hues || {})[r.id] || (r.id === o.rider ? s.suit : ''), 'coral').id; } o.suit = o.hues[o.rider]; for (const k in LOOKS) o[k] = (find(list(k), s[k], DEFAULT[k]) || { id: DEFAULT[k] }).id; o.sponsor = (find(list('sponsor'), s.sponsor) || NONE).id; return o; };
+  const parts = s => { s = clean(s); const o = {}; for (const k in PARTS) o[k] = find(PARTS[k], s[k]); o.colour = find(COLOURS, s.colour); o.suit = find(COLOURS, s.suit); o.skin = find(SKINS, s.skin); o.rider = find(RIDERS, s.rider); o.hull = find(HULLS, s.hull); for (const k in LOOKS) o[k] = find(list(k), s[k]) || NONE; o.sponsor = find(list('sponsor'), s.sponsor) || NONE; return o; };
 
   function derive(sel) {
     const p = parts(sel), S = p.wing.cm2 / 1e4, AR = p.wing.ar, M = 85 + p.board.mass, B = P.BASE;
@@ -114,9 +125,9 @@
     const s = { ...P.SKI0, ...k.phys }; let v = 0; for (let i = 0; i < 60; i++) v = 0.5 * v + 0.5 * sqrt(max(0, (s.THRUST / s.DRAG - 28 * v) / 24));
     const n = (x, a, b) => max(0.05, min(1, (x - a) / (b - a)));
     return { pull: { label: 'Acceleration', v: n(s.THRUST / s.M, 12, 27.5) }, top: { label: 'Top speed', v: n(v, 12.5, 19.5), num: Math.round(v * P.MPH), unit: 'mph' }, bite: { label: 'Turning', v: n(s.TURN, 0.55, 1.35) },
-      rope: { label: 'Smooth rope', v: n(sqrt(s.REST / s.JERK) - 0.3 * s.WAKE, 0.1, 1.85) }, plow: { label: 'In whitewater', v: n(sqrt(s.PLOW), 0.45, 1.55) }, bed: { label: 'Sled', v: n(s.REACH, 2.2, 5.1), num: Math.round(k.sled.len * 3.281 * 10) / 10, unit: 'ft' }, trick: { label: 'Tricks', v: n(s.FLIP + 0.5 * s.POP, 2.8, 9) } };
+      rope: { label: 'Smooth rope', v: n(sqrt(s.REST / s.JERK) - 0.3 * s.WAKE, 0.1, 1.85) }, plow: { label: 'In whitewater', v: n(sqrt(s.PLOW), 0.45, 1.55) }, bed: { label: 'Sled', v: n(s.REACH, 2.2, 5.1), num: Math.round(k.sled.len * 3.281 * 10) / 10, unit: 'ft' }, trick: { label: 'Tricks', v: n(s.FLIP + 0.5 * s.POP, 0.6, 4.2) } };
   }
   function use(sel) { const p = parts(sel); P.setGear(derive(sel)); P.setSki(p.ski.phys); return p; }
-  const API = { PARTS, COLOURS, SKINS, RIDERS, FITS, DEFAULT, OPTIMAL, optimal, clean, parts, derive, stats, use };
+  const API = { PARTS, COLOURS, SKINS, RIDERS, FITS, LOOKS, list, hue: (s, id) => find(COLOURS, (s.hues || {})[id], 'coral').a, DEFAULT, OPTIMAL, optimal, clean, parts, derive, stats, use };
   if (typeof module !== 'undefined') module.exports = API; else (root.Foil = root.Foil || {}).gear = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -16,7 +16,8 @@
   // Wave push: what the wave gives against what he needs to keep gliding. Half full is just enough; past that the wave carries him and the bar turns green.
   const share = p => { const v = max(0, num(p, 0)); return v / (1 + v); };
   const makeBars = () => ({
-    speed: { label: 'Speed', on: 'tow ride solo', lo: 0, hi: 12 * P.W.SPEED, zones: [[P.BAND[0], P.BAND[1], 'good towonly']],
+    health: { label: 'Health', on: 'rescue', lo: 0, hi: 1, zones: [[0, 0.35, 'bad']], marks: [], text: v => v > 0 && v < 0.01 ? '1%' : round(v * 100) + '%' },      // the one in the water, while the ski is on its way to him
+    speed: { label: 'Speed', on: 'tow ride solo rescue', lo: 0, hi: 12 * P.W.SPEED, zones: [[P.BAND[0], P.BAND[1], 'good towonly']],
       marks: [[P.BAND[0], mph(P.BAND[0]), 'towonly'], [P.BAND[1], mph(P.BAND[1]), 'towonly'], [P.JUMP.V, 'jump', 'line rideonly'], ...(P.F.VWOB < 11.6 * P.W.SPEED ? [[P.F.VWOB, 'wobble', 'line rideonly']] : [])], text: v => mph(v) + '<small>mph</small>' },
     grip: { label: 'Grip', on: 'tow', lo: 0, hi: 1, zones: [[0, 0.3, 'bad']], marks: [], text: v => v > 0.8 ? 'Good' : v > 0.3 ? 'Slipping' : 'Going' },
     next: { label: 'Next wave', on: 'tow solo', lo: 0, hi: 1, zones: [], marks: [[1 - 12 * P.W.k / P.W.L, '', 'line']], text: v => { const d = (1 - v) * P.W.L; return d < 12 * P.W.k ? 'Here' : round(d * 0.3281) * 10 + ' ft'; } },
@@ -30,7 +31,9 @@
 .hud-panel{position:absolute;left:clamp(16px,2.6vw,38px);bottom:clamp(14px,3.4vh,30px)}
 .hud-bars{display:flex;align-items:flex-end;gap:clamp(12px,1.7vw,24px)}
 .hud-cell{display:none;min-width:60px}
-.hud-tow .hud-in-tow,.hud-ride .hud-in-ride,.hud-solo .hud-in-solo{display:block}.hud-solo .hud-towonly,.hud-solo .hud-rideonly{display:none}
+.hud-tow .hud-in-tow,.hud-ride .hud-in-ride,.hud-solo .hud-in-solo,.hud-rescue .hud-in-rescue{display:block}.hud-solo .hud-towonly,.hud-solo .hud-rideonly,.hud-rescue .hud-towonly,.hud-rescue .hud-rideonly{display:none}
+.hud-k-health{min-width:76px}.hud-k-health .hud-val{font-size:clamp(28px,3.2vw,42px);line-height:1;font-stretch:112%;letter-spacing:-.02em}.hud-k-health .hud-track{width:13px}
+.touch .hud-k-health .hud-val{font-size:28px}
 .hud-lab{white-space:nowrap;font-size:14px;font-weight:600}
 .hud-val{font-weight:700;font-size:17px;line-height:20px;white-space:nowrap}
 .hud-track{position:relative;height:var(--h);width:9px;margin:9px 0 8px 2px}
@@ -42,15 +45,16 @@
 .hud-tick.hud-line{background:var(--hot,#ff5c2b)}
 .hud-mark{position:absolute;left:17px;font-size:13px;line-height:14px;white-space:nowrap;transform:translateY(50%)}
 .hud-k-speed{min-width:92px}
-.hud-k-speed .hud-val{font-size:clamp(40px,5vw,66px);line-height:.92;font-stretch:112%;letter-spacing:-.035em}
+.hud-k-speed .hud-val{min-width:1.98em;font-size:clamp(40px,5vw,66px);line-height:.92;font-stretch:112%;letter-spacing:-.035em}
 .hud-k-speed .hud-val small{font-size:.28em;font-weight:600;letter-spacing:0;font-stretch:88%;margin-left:.35em}
 .hud-k-speed .hud-track{width:13px}.hud-k-speed .hud-mark{left:23px}.hud-k-speed .hud-tick{width:21px}
 .hud-k-speed .hud-zone.hud-good{left:-5px;right:-5px;border:solid #fff;border-width:2px 0}
 .hud-ride .hud-towonly{display:none}.hud-tow .hud-rideonly{display:none}
-.hud-carried .hud-k-push .hud-fill{background:#a6f0b8}.hud-carried .hud-k-push .hud-val{color:#c4f7d0}
-.hud-k-push{min-width:84px}
+.hud-carried .hud-k-push .hud-fill{background:var(--ok)}.hud-carried .hud-k-push .hud-val{color:var(--ok)}
+.hud-k-push{min-width:84px}.hud-k-grip,.hud-k-next{min-width:70px}      /* wide enough for their longest word, so nothing shuffles sideways */
+.hud-fast .hud-fill{background:var(--ok)}.hud-fast .hud-tick.hud-jump{background:var(--ok)}.hud-fast .hud-word-jump{color:var(--ok);font-weight:700}
 .hud-alert .hud-fill{background:var(--hot,#ff5c2b)}
-.hud-alert .hud-val,.hud-alert .hud-lab{color:#ff9a78}
+.hud-alert .hud-val,.hud-alert .hud-lab{color:var(--warn)}
 .hud-cause{position:absolute;left:0;bottom:100%;margin-bottom:16px;padding:4px 12px 5px;border-radius:3px;background:var(--hot,#ff5c2b);text-shadow:none;font-weight:700;font-size:17px;line-height:22px;white-space:nowrap;visibility:hidden}
 .hud-cause.hud-show{visibility:visible}
 .hud-pad{position:absolute;left:50%;bottom:clamp(14px,3.4vh,30px);width:150px;height:96px;margin-left:-75px;border-radius:50px;border:1.5px solid rgba(255,255,255,.75);background:rgba(4,16,24,.24);display:none}
@@ -71,7 +75,7 @@
 @media (min-width:560px){.touch .hud-panel{top:14px;left:76px}}
 @media (max-width:900px){.touch .hud-pad{left:50%;right:auto;bottom:14px;margin-left:-75px}}
 @media (max-width:600px){.touch .hud-pad{left:14px;right:auto;margin:0}}
-@media (max-width:480px){.touch .hud-bars{gap:4px}.touch .hud-cell{min-width:50px}.touch .hud-k-speed{min-width:68px}.touch .hud-k-push{min-width:62px}.touch .hud-lab{font-size:12px}}
+@media (max-width:480px){.touch .hud-bars{gap:4px}.touch .hud-cell{min-width:50px}.touch .hud-k-speed{min-width:68px}.touch .hud-k-push{min-width:62px}.touch .hud-k-grip,.touch .hud-k-next{min-width:54px}.touch .hud-lab{font-size:12px}}
 .is-down .hud-panel,.is-down .hud-cause{visibility:hidden}
 `;
 
@@ -93,8 +97,8 @@
         at(el('hud-zone' + cls(kind), well), from, to);
       }
       for (const [v, words, kind] of b.marks) {
-        if (!b.zones.some(z => z[2].startsWith('good')) || /ride/.test(kind)) at(el('hud-tick' + cls(kind), track), v);
-        const m = el('hud-mark' + cls(/only/.test(kind) ? kind.replace('line ', '') : ''), track); at(m, v); m.textContent = words;
+        if (!b.zones.some(z => z[2].startsWith('good')) || /ride/.test(kind)) at(el('hud-tick' + cls(kind) + (words === 'jump' ? ' hud-jump' : ''), track), v);
+        const m = el('hud-mark' + cls(/only/.test(kind) ? kind.replace('line ', '') : ''), track); at(m, v); m.textContent = words; if (words === 'jump') m.classList.add('hud-word-jump');
       }
       el('hud-lab', cell).textContent = b.label;
       cells[key] = { b, base, cell, val, fill, v: b.lo, sent: -1, words: '', alert: false };
@@ -109,7 +113,7 @@
     let ry = 0, rw = 1, ringSent = '';
 
     let mode = 'tow', game = null, last = 0, textAt = -1e9, visible = true;
-    let causeOn = null, padOn = '', dx = 0, dy = 0, dotSent = '', stress = null, stressAt = -1e9, carried = false, wob = false;
+    let causeOn = null, padOn = '', dx = 0, dy = 0, dotSent = '', stress = null, stressAt = -1e9, carried = false, wob = false, quick = false;
 
     function show(key, target, k, words, alert) {
       const c = cells[key], b = c.b;
@@ -125,18 +129,20 @@
       const on = cells.push.v > (carried ? 0.47 : 0.5); if (on !== carried) { carried = on; bars.classList.toggle('hud-carried', on); }
     }
 
-    function update(g, input, push) {
+    function update(g, input, push, well) {
       if (!visible || !g || !g.rider) return;
       const now = performance.now(), dt = clamp((now - last) / 1000, 0, 0.1); last = now;
       const fresh = g !== game, k = fresh ? 1 : 1 - exp(-dt / 0.11);       // a new game snaps straight to its values
       game = g;
-      const r = g.rider, ride = g.mode === 'ride' || (g.mode === 'down' && !!g.wasRide), m = ride ? 'ride' : g.mode === 'solo' ? 'solo' : 'tow'; cells.speed.b.hi = m === 'solo' ? 19 : 12 * P.W.SPEED;
+      const r = g.rider, ride = g.mode === 'ride' || (g.mode === 'down' && !!g.wasRide), m = ride ? 'ride' : g.mode === 'solo' || g.mode === 'rescue' ? g.mode : 'tow'; cells.speed.b.hi = m === 'solo' || m === 'rescue' ? 1.05 * Math.sqrt(P.SKI.THRUST / P.SKI.DRAG / 24) : 12 * P.W.SPEED;
       const words = fresh || m !== mode || now - textAt >= 100;
       if (words) textAt = now;
-      if (m !== mode) { mode = m; panel.className = 'hud-panel hud-' + m; }
+      const was = mode; if (m !== mode) { mode = m; panel.className = 'hud-panel hud-' + m; quick = false; }
 
       show('speed', num(r.V, 0), k, words, !ride && (g.stress === 'slow' || g.stress === 'fast') && g.mode === 'tow');
-      if (ride) {
+      { const q = m === 'ride' && !r.air && num(r.V, 0) > P.JUMP.V * (quick ? 0.98 : 1); if (q !== quick) { quick = q; panel.classList.toggle('hud-fast', q); } }      // past the jump mark: the bar says so
+      if (m === 'rescue') { show('health', well, m !== was ? 1 : k, words, num(well, 1) < 0.35); stress = null; }
+      else if (ride) {
         pushes(push, fresh, dt, words);
         show('wind', num(g.wind, 1), k, words, false);
       } else {
