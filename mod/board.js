@@ -96,6 +96,8 @@
       const r = i < 6 ? i : 11 - i;           // 0 bottom, 1 bevel, 2 low rail, 3 rail, 4 deck edge, 5 deck
       return r < 3 ? WHITE : k === 8 ? ACCENT : MAIN;
     });
+m.skin = []; m.tint = ACCENT;      // for the graphics in mod/look.js: how far each corner is to the edge and to the nose, and which part it is (1 deck, 2 nose band, 0 underneath)
+    for (let i = 0; i < m.p.length; i += 3) { const band = m.c[i] === ACCENT[0] && m.c[i + 1] === ACCENT[1] && m.c[i + 2] === ACCENT[2], under = !band && m.c[i] === WHITE[0] && m.c[i + 1] === WHITE[1] && m.c[i + 2] === WHITE[2]; m.skin.push((m.p[i + 2] - tail) / len, min(1, abs(m.p[i]) / half(m.p[i + 2])), band ? 2 : under ? 0 : 1); if (band) for (let k = 0; k < 3; k++) m.c[i + k] = MAIN[k]; }
     // traction pad: three grooved slabs and a tail kick, following the deck
     const slab = (z0, z1, w0, w1, h0, h1, c) => {
       const R = [];

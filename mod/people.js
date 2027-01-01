@@ -65,7 +65,7 @@
   const others = id => Object.keys(who).filter(k => k !== id);
 
   const glsl = `
-in vec3 P, N, Q, vT; in vec4 vC, vK; uniform float uHide, uWet; uniform vec3 uSuit, uEl, uKn, uNk; uniform sampler2D uFoam;
+in vec3 P, N, Q, vT; in vec4 vC, vK; uniform float uHide, uWet; uniform vec3 uSuit, uEl, uKn, uNk; uniform sampler2D uFoam; uniform ivec4 uWear;      // uWear: vest, rash guard, board shorts, helmet (the n of each in mod/style.js)
 float ln(float d, float w) { float a = fwidth(d) + 1e-5; return 1.0 - smoothstep(w, w + a, abs(d)); }
 float vn(float x) { float i = floor(x), f = fract(x); return mix(fract(sin(i * 127.1) * 43758.5453), fract(sin((i + 1.0) * 127.1) * 43758.5453), f * f * (3.0 - 2.0 * f)); }
 int kind; float cover, strand;
@@ -73,10 +73,74 @@ int kind; float cover, strand;
 vec3 raised(vec3 n, float h) { vec3 X = dFdx(P), Y = dFdy(P), a = cross(Y, n), b = cross(n, X); float d = dot(X, a); return normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b) + n * 1e-12); }
 // drops of water standing on skin or neoprene: one in each little cell, some cells dry
 float beads(vec3 q, float f) { vec3 g = q * f, i = floor(g), r = fract(sin(vec3(dot(i, vec3(127.1, 311.7, 74.7)), dot(i, vec3(269.5, 183.3, 246.1)), dot(i, vec3(113.5, 271.9, 124.6)))) * 43758.5453), d = fract(g) - 0.5 - (r - 0.5) * 0.45; float s = 0.05 + 0.20 * r.x * r.y; return max(0.0, s * s - dot(d, d)) / s * step(0.35, r.z); }
+const vec3 NAVY = vec3(0.010, 0.020, 0.060), INK = vec3(0.0135, 0.0150, 0.0170), BONE = vec3(0.70, 0.67, 0.60);
+// what a logo is printed in on cloth in the rider's color: ink on a light one, bone on a dark one
+vec3 mono(vec3 own) { return dot(own, vec3(0.3, 0.6, 0.1)) > 0.26 ? INK : BONE; }
+// round a leg or the chest: metres, starting at the middle of the front, plus towards his left
+float around(vec3 q, float cx, float r) { return atan(q.x - cx, q.z) * r; }
+void rashguard(vec3 q, vec3 own, inout vec3 c, inout vec3 m) {
+  float ax = abs(q.x), h = q.y - uNk.y, seam = mix(0.140, 0.062, smoothstep(-0.19, 0.02, h)) * uEl.x / 0.312 + 0.004 - ax, r = length(vec2(ax - 0.172, h + 0.060)); bool arm = ax > 0.172 + max(0.0, -h - 0.15) * 0.42; vec2 u = arm ? vec2((q.z + 0.35 * (ax - 0.2)) * 1.1, -r) : vec2(around(q, 0.0, 0.15), h);
+  float side = q.z > 0.0 ? 1.0 : -1.0, x = q.x * side; int k = uWear.y;
+  if (k == 1) { float t = arm ? -r - 0.060 : h; c = mix(NAVY, own, soft(0.034 - abs(t + 0.150))); c = mix(c, BONE, soft(0.0075 - abs(t + 0.199))); }
+  else if (k == 2) { c = mix(own, BONE, soft(seam)); c = mix(c, NAVY, soft(0.0022 - abs(seam)) + soft(h + 0.012)); }
+  else if (k == 3) c = mix(NAVY, own, bars((-(arm ? -r - 0.03 : h) - 0.130) / 0.200, 9.0));
+  else if (k == 4) c = mix(NAVY, mix(own, BONE, 0.35), 0.80 * depths(u, 0.050, 0.0010));
+  else if (k == 5) { c = NAVY; if (!arm) { float a = h + 0.62 * x; c = mix(c, own, soft(min(0.046 - abs(a + 0.250), x + 0.13 + 0.35 * h))); c = mix(c, BONE, soft(min(0.011 - abs(a + 0.316), x + 0.08 + 0.35 * h))); c = mix(c, own * 0.38, soft(min(-0.336 - a, 0.10 - x - 0.25 * h))); } else c = mix(c, own, soft(r - 0.300) * soft(0.420 - r)); c = mix(c, NAVY, soft(-0.0006 + 0.0012 - abs(seam)) * 0.6); }
+  else { vec2 p = u * 2.6; vec4 l = textureGrad(uGear, p, dFdx(q.xy) * 2.6, dFdy(q.xy) * 2.6); vec3 sea = mix(NAVY * 0.7, own * 0.10, 0.35); c = mix(mix(sea, mix(sea, own, 0.38), l.a), own, l.g); }
+  c *= 1.0 - 0.45 * soft(0.0009 - abs(seam)) * float(k != 2);
+  m = vec3(vK.x, 0.0, 0.0);
+}
+void boardshorts(vec3 q, vec3 own, inout vec3 c) {
+  float ax = abs(q.x), sg = q.x < 0.0 ? -1.0 : 1.0, h = q.y - uKn.y - 0.055, a = atan(ax - mix(0.128, 0.088, clamp(h / 0.45, 0.0, 1.0)), q.z), w = a * 0.088; vec2 u = vec2(w * sg + (sg < 0.0 ? 0.61 : 0.0), h); int k = uWear.z;
+  if (k == 1) { vec2 g = abs(fract(u / 0.036) - 0.5) - 0.25, e = fwidth(u / 0.036) + 1e-5; g = mix(smoothstep(-e, e, g), vec2(0.5), smoothstep(0.4, 1.2, e)); vec2 f = 1.0 - smoothstep(vec2(0.0012), vec2(0.0012) + fwidth(u), abs(fract(u / 0.072 + 0.125) - 0.5) * 0.072); c = mix(BONE, mix(own, vec3(dot(own, vec3(0.33))), 0.18), 0.12 + 0.44 * (g.x + g.y)); c = mix(c, NAVY * 1.6, max(f.x, f.y) * 0.75); }
+  else if (k == 2) { vec4 l = textureGrad(uGear, u * 3.1, dFdx(q.xy + q.zz * vec2(0.7, 0.0)) * 3.1, dFdy(q.xy + q.zz * vec2(0.7, 0.0)) * 3.1); vec3 sea = mix(NAVY, own * 0.12, 0.4); c = mix(mix(sea, own * 0.36, l.a), mix(own, BONE, 0.12), l.g); }
+  else if (k == 3) { float t = clamp(h / 0.40, 0.0, 1.0); c = mix(vec3(0.92, 0.50, 0.12), vec3(0.78, 0.16, 0.055), smoothstep(0.02, 0.30, t)); c = mix(c, vec3(0.22, 0.035, 0.10), smoothstep(0.26, 0.62, t)); c = mix(c, NAVY, smoothstep(0.55, 0.92, t)); c = mix(c, NAVY, soft(0.0030 - abs(h - 0.030)) + soft(0.0018 - abs(h - 0.041)) + soft(0.0009 - abs(h - 0.050))); }
+  else if (k == 4) { float d = 0.024 + 0.055 * smoothstep(0.26, -0.01, h) - abs(w - 0.138); c = mix(NAVY, own, soft(d)); c = mix(c, BONE, soft(0.0030 - abs(d - 0.001))); c = mix(c, BONE, soft(0.0030 - abs(h - 0.012)) * soft(-d)); }
+  else if (k == 5) c = mix(NAVY, mix(own, BONE, 0.30), 0.85 * depths(u + vec2(0.0, 0.7), 0.046, 0.0010));
+  else c = tiles(u / vec2(0.042, 0.042), own, NAVY, mix(own, BONE, 0.72));
+  c = mix(c, c * 0.55, soft(0.0008 - abs(h - 0.008)) + soft(0.0008 - abs(ax - 0.0009)));      // hem and middle seam
+}
+void sponsorOn(vec3 q, vec3 own, inout vec3 c, bool shorts) {
+  float ax = abs(q.x), sg = q.x < 0.0 ? -1.0 : 1.0;
+  if (shorts) { if (ax < uKn.x + 0.025) return; int k = uWear.z; vec2 p = vec2(-sg * (q.z + 0.004), q.y - uKn.y - 0.146); bool label = k == 1 || k == 2 || k == 6; if (label) { vec2 b = abs(p) - vec2(0.040, 0.030); c = mix(c, NAVY * 0.8, soft(0.003 - length(max(b, 0.0)) - min(max(b.x, b.y), 0.0))); }      // a busy print gets a woven label
+    c = mix(c, k == 3 ? BONE : k == 4 ? mono(own) : uBa, 0.95 * max(brandWord((p + vec2(0.0, 0.018)) / vec2(label ? 0.070 : 0.096, label ? 0.00875 : 0.0120)), brandMark((p - vec2(0.0, 0.008)) / (label ? 0.030 : 0.038)))); return; }
+  if (ax > 0.150) return; int k = uWear.y; float h = q.y - uNk.y, t; bool big = q.z < 0.0 && (k == 0 || k == 2 || k == 4 || k == 6); vec2 p = vec2(q.z > 0.0 ? q.x : -q.x, h);
+  if (big) t = max(brandWord((p + vec2(0.0, 0.200)) / vec2(0.224, 0.0280)), brandMark((p + vec2(0.0, 0.118)) / 0.092)); else t = max(brandWord((p + vec2(0.0, 0.150)) / vec2(0.208, 0.0260)), brandMark((p + vec2(0.0, 0.094)) / 0.050));
+  c = mix(c, k == 2 ? INK : k == 4 || k == 5 || k == 0 && q.z < 0.0 && ax > 0.2 ? uBa : mono(own), 0.95 * t);
+}
+// the vest's sponsor: small on his right chest, big on the back, clear of belts and stripes
+void vestLogo(vec3 q, float h, inout vec3 c) {
+  int k = uWear.x; float t; bool foam = k == 2 || k == 3;
+  if (q.z > 0.0) { float dy = k == 5 ? -0.070 : 0.0, x = q.x + 0.076; t = max(brandWord(vec2(x, h + 0.152 - dy) / vec2(0.086, 0.01075)), k == 5 ? 0.0 : brandMark(vec2(x, h + 0.118) / 0.040)); }
+  else if (foam || k == 5) t = max(brandWord(vec2(-q.x, h + (foam ? 0.145 : 0.222)) / vec2(0.200, 0.0250)), brandMark(vec2(-q.x, h + 0.084) / 0.064)); else t = max(brandWord(vec2(-q.x, h + 0.180) / vec2(0.200, 0.0250)), brandMark(vec2(-q.x, h + 0.112) / 0.078));
+  c = mix(c, k == 2 || k == 4 ? BONE : k == 3 || k == 6 ? INK : uBa, 0.95 * t);
+}
+// the vests you can buy. The panels are where the inflatable one has its bladders; pan: metres inside the edge of a panel
+void vests(vec3 q, vec3 own, float h, float pan, float grain, float vis, inout vec3 c, inout vec3 m, inout vec3 n) {
+  float ax = abs(q.x), x = around(q, 0.0, 0.15); bool front = q.z > 0.0; int k = uWear.x; float in1 = soft(pan), pipe = soft(0.0024 - abs(pan)), dark = 0.0, metal = 0.0, rough = 0.62;
+  if (k == 1) {                                                      // inflatable, the good one: quilted, stitched, strapped
+    c = mix(vec3(0.0100, 0.0112, 0.0130), vec3(0.026, 0.029, 0.033) * (1.0 + 0.25 * grain), in1); float row = abs(fract((h - 0.004) / 0.034) - 0.5) * 0.034, dash = mix(0.6, step(0.35, fract((front ? ax : x) * 190.0)), vis);
+    n = normalize(n + vec3(0.0, (fract((h - 0.004) / 0.034) - 0.5) * 0.55 * in1 * soft(pan - 0.006), 0.0)); c = mix(c, vec3(0.16), soft(0.0007 - abs(pan - 0.0065)) * dash); c *= 1.0 - 0.5 * soft(row - 0.0157) * in1; c = mix(c, own, soft(0.0013 - abs(pan)) + (front ? 0.0 : in1 * soft(0.0035 - abs(h + 0.052 + 0.18 * ax)))); rough = mix(0.74, 0.46, in1);
+  } else if (k == 2 || k == 3) {                                     // foam in blocks, cut so it bends
+    vec3 base = k == 2 ? vec3(0.52, 0.0115, 0.0135) : vec3(0.83, 0.60, 0.012); float f = fract((h + 0.012) / 0.054), g = min(f, 1.0 - f) * 0.054, up = abs(abs(x) - 0.118); g = min(g, up); c = base * mix(0.32, 1.0, smoothstep(0.0, 0.0065, g)); n = normalize(n + vec3(0.0, sign(f - 0.5) * 0.9 * smoothstep(0.011, 0.0, min(f, 1.0 - f) * 0.054), 0.0)); rough = 0.52;
+    c = mix(c, INK, soft(ax - 0.128 - 0.25 * max(0.0, -h - 0.13)) * soft(h + 0.235) * float(k == 3));
+  } else if (k == 4) { vec2 b = bed(vec2(x, h), 0.034); c = mix(mix(vec3(0.115, 0.105, 0.045), vec3(0.040, 0.058, 0.030), b.x), vec3(0.011, 0.018, 0.015), b.y); c = mix(c, INK, pipe); dark = 1.0; }
+  else if (k == 5) { float t = h + 0.150; c = mix(INK, vec3(0.026, 0.029, 0.033), in1); c = mix(c, own, soft(0.0165 - abs(t - 0.022))); c = mix(c, BONE, soft(0.0060 - abs(t + 0.0085))); c = mix(c, own * 0.42, soft(0.0110 - abs(t + 0.0295))); c = mix(c, INK, pipe); }
+  else { vec2 d = vec2(x + h, x - h) / 0.036, e = abs(fract(d) - 0.5) * 0.036; c = BONE * 1.08; float quilt = in1 * soft(pan - 0.007) * (soft(0.0008 - min(e.x, e.y))); c *= 1.0 - 0.28 * quilt; float gold = max(pipe, front ? 0.0 : in1 * soft(0.0045 - abs(h + 0.052 + 0.18 * ax))); gold = max(gold, soft(h - 0.012)); c = mix(c, vec3(0.62, 0.36, 0.075), gold); metal = gold * 0.75; rough = mix(0.50, 0.30, gold); }
+  if (k < 4) {                                                       // belts and buckles
+    float t = k == 1 ? abs(h + 0.214) : min(abs(h + 0.185), abs(h + 0.296)), belt = soft(0.0125 - t); vec3 web = INK * (1.0 + 0.8 * vis * step(0.5, fract(q.y * 330.0)));
+    if (k == 3) { c = mix(c, INK, soft(h + 0.046)); float band = soft(0.016 - abs(h + 0.241)); c = mix(c, vec3(0.62, 0.64, 0.66), band); rough = mix(rough, 0.34, band); metal = band * 0.35; }
+    c = mix(c, web, belt); if (front) { vec2 b = abs(vec2(q.x, k == 1 ? h + 0.214 : h + 0.185 < -0.055 ? h + 0.296 : h + 0.185)) - vec2(0.021, 0.0135); float bk = soft(0.003 - length(max(b, 0.0)) - min(max(b.x, b.y), 0.0)); c = mix(c, vec3(0.020), bk); c = mix(c, vec3(0.10), bk * soft(0.0010 - abs(ax - 0.007))); rough = mix(rough, 0.32, bk); belt = max(belt, bk); } dark = belt;
+  }
+  if (ax < 0.0050 && front && dark < 0.5) { c = mix(vec3(0.030), k == 6 ? vec3(0.62, 0.36, 0.075) : vec3(0.14), step(0.45, fract(q.y * 260.0)) * vis); rough = 0.36; metal = 0.5; }      // zip
+  m = vec3(rough, metal, 0.0);
+}
 // q: place on the resting body in metres. cover: how much of the pixel this piece fills (loose hair ends)
 void person(vec3 q, inout vec3 n, out vec3 c, out vec3 m, inout float occ) {
   kind = int(vK.w * 255.0 + 0.5); cover = 1.0; float ax = abs(q.x), y = q.y;
   if (uHide > 0.5 && ((kind > 3 && kind < 8) || kind == 12 || (y > uNk.y - 0.05 && ax < 0.15) || ((kind == 8 || kind == 9) && (!gl_FrontFacing || (y > uNk.y - 0.30 && ax < 0.235))))) discard;                       // his own head is not in his way
+  if (uWear.w > 0 && (kind == 4 || kind == 7)) { vec2 d = vec2(q.x, q.z - 0.038); if (y > uNk.y + 0.199 + mix(-0.050, 0.040, smoothstep(0.30, 0.80, d.y / (length(d) + 1e-4)))) discard; }      // hair tucked under a helmet: see helmet() in mod/style.js
+  if (kind == 3 && uWear.x > 1 && uWear.x < 4) discard;               // foam has nothing to pull
   c = vC.rgb * vC.rgb; m = vK.rgb; occ = vC.a; vec4 f0 = texture(uFoam, vec2(q.x + q.z * 0.7, y) * 3.1), f1 = texture(uFoam, vec2(q.z - q.x * 0.6, y) * 11.0);
   vec3 a = vec3(ax, q.yz); float el = length(a - uEl), kn = length(a - uKn), bendy = exp(-pow(el / 0.075, 2.0)) + exp(-pow(kn / 0.095, 2.0)) + 0.6 * exp(-pow((y - uKn.y - 0.44) / 0.06, 2.0)), cr = sin((y + 0.35 * q.z + 0.03 * f0.b) * 230.0) * bendy * smoothstep(0.35, 0.65, f0.b);
   float nv = max(dot(n, normalize(uCam - P)), 0.0), px = length(fwidth(q)), close = 1.0 - smoothstep(0.0008, 0.0024, px), drop = 0.0; strand = 0.5;
@@ -89,14 +153,16 @@ void person(vec3 q, inout vec3 n, out vec3 c, out vec3 m, inout float occ) {
     float pit = exp(-(pow(ax - uEl.x * 0.50, 2.0) + pow(y - uNk.y + 0.19, 2.0)) / 0.0060), ply = cr + sin((y - 1.5 * ax + 0.05 * f0.b) * 170.0) * pit * smoothstep(0.30, 0.65, f0.b); n = raised(n, 0.00070 * ply + 0.0030 * f0.b * smoothstep(0.004, 0.001, px)); n = normalize(n + (f1.bab - 0.5) * 0.06); occ *= 1.0 - 0.22 * clamp(-ply, 0.0, 1.0);
     c *= 0.92 + 0.2 * f0.b; float side = smoothstep(0.004, 0.0, abs(q.z + 0.004) - 0.022 * smoothstep(uKn.y + 0.40, uKn.y + 0.22, y)) * step(0.10, ax) * step(y, uKn.y + 0.40); c = mix(c, vec3(0.040, 0.045, 0.050), side);
     float seam = max(ln(y - uKn.y - 0.13, 0.0012), ln(y - uKn.y + 0.13, 0.0012)); c = mix(c, vec3(0.045), seam * step(y, uKn.y + 0.3)); if (y > uEl.y && el > 0.120 && el < 0.136 && ax > 0.19) c = uSuit * uSuit * 0.8;
-    m.x = mix(m.x + 0.08 * f1.a, 0.60, uWet * 0.8);
+    if (uWear.z > 0) { boardshorts(q, uSuit * uSuit * 0.85, c); c *= 0.90 + 0.2 * f0.b; }      // Caitlin's shorts are neoprene: same designs
+    if (uBrand > 0 && uWear.z >= 0) sponsorOn(q, uSuit * uSuit * 0.85, c, true); m.x = mix(m.x + 0.08 * f1.a, 0.60, uWet * 0.8);
   } else if (kind == 2) {                                                                                          // the inflatable vest: black neoprene, air bladders under tight ripstop, piping and a yoke in the colour from the locker. The panels are the ones in blender/vest.py
     float h = y - uNk.y; vec2 e = q.z > 0.0 ? abs(vec2(ax - 0.074, h + 0.165)) - vec2(0.018, 0.075) : abs(vec2(ax, h + 0.135)) - vec2(0.067, 0.080); float pan = (q.z > 0.0 ? 0.030 : 0.045) - length(max(e, 0.0)) - min(max(e.x, e.y), 0.0);
     float aw = fwidth(pan) + 1e-5, in1 = smoothstep(-aw, aw, pan), pipe = 1.0 - smoothstep(0.0022, 0.0022 + aw, abs(pan)), vis = 1.0 - smoothstep(0.0006, 0.0022, length(fwidth(q)));
     vec3 own = uSuit * uSuit * 0.85; c = mix(vec3(0.0135, 0.0150, 0.0170), vec3(0.030, 0.033, 0.037) * (1.0 + 0.25 * vis * step(0.86, max(fract(q.x * 170.0), fract(y * 170.0)))), in1) * (0.86 + 0.28 * f0.b);
     float yoke = (q.z > 0.0 ? 0.0 : in1) * smoothstep(0.0, 0.0012 + aw, h + 0.052 + 0.18 * ax) + step(0.0, h - 0.004) * 0.0; c = mix(c, own * (0.88 + 0.24 * f0.b), max(pipe, yoke));
-    if (q.z < 0.0) c = mix(c, vec3(0.0135), ln(h + 0.150, 0.0011) * in1); m = vec3(mix(0.74, 0.50, in1), 0.0, 0.0); n = normalize(n + (f1.bab - 0.5) * 0.10 + vec3(0.0, cr * 0.10, 0.0));
-    if (ax < 0.0048 && q.z > 0.0) { c = vec3(0.022 + 0.02 * step(0.5, fract(y * 260.0)) * vis); m = vec3(0.38, 0.5, 0.0); } m.x = mix(m.x, m.x * 0.68, uWet);
+    if (q.z < 0.0) c = mix(c, vec3(0.0135), ln(h + 0.150, 0.0011) * in1); if (uBrand > 0 && uWear.x == 0) vestLogo(q, h, c); m = vec3(mix(0.74, 0.50, in1), 0.0, 0.0); n = normalize(n + (f1.bab - 0.5) * 0.10 + vec3(0.0, cr * 0.10, 0.0));
+    if (ax < 0.0048 && q.z > 0.0) { c = vec3(0.022 + 0.02 * step(0.5, fract(y * 260.0)) * vis); m = vec3(0.38, 0.5, 0.0); }
+    if (uWear.x > 0) { vests(q, own, h, pan, vis * step(0.86, max(fract(q.x * 170.0), fract(y * 170.0))), vis, c, m, n); c *= 0.88 + 0.24 * f0.b; if (uBrand > 0) vestLogo(q, h, c); } m.x = mix(m.x, m.x * 0.68, uWet);
   } else if (kind == 4) {                                                                                          // hair: fine strands cut out of a wide strip, thinning towards the tips
     float s = vK.x, u = vK.y, v = vK.z, e = abs(u * 2.0 - 1.0), scalp = step(abs(s - 0.50196), 0.001), far = 1.0 - smoothstep(0.35, 1.3, fwidth(u) * 30.0); strand = mix(0.5, vn(u * 30.0 + s * 310.0), far); float tuft = vn(u * 7.0 + s * 970.0);
     float d = 0.58 * tuft + 0.42 * strand - mix(0.10 + pow(v, 2.0) * 0.80 + e * e * e * 0.42 + 0.30 * smoothstep(0.09, 0.0, v), 0.02 + pow(v, 2.6) * 0.95, scalp); cover = clamp(d / max(fwidth(d) * 1.3, 0.04) + 0.5, 0.0, 1.0); if (cover < 0.06) discard;
@@ -114,7 +180,7 @@ void person(vec3 q, inout vec3 n, out vec3 c, out vec3 m, inout float occ) {
   else if (kind == 10) { n = normalize(n + (f1.bab - 0.5) * 0.05); c *= 0.85 + 0.30 * f1.b; m.x += 0.12 * f0.b; }                                    // armour plate, metal
   else if (kind == 11 && vK.y > 0.2 && vK.y < 0.8) {                                                                 // the rash guard and the board shorts (marks from blender/dress.py): navy, with the front or a stripe in the colour from the locker
     float d, w; if (vK.y < 0.45) { float s = uEl.x / 0.312; d = mix(0.140, 0.062, smoothstep(uNk.y - 0.19, uNk.y + 0.02, y)) * s + 0.016 * s * smoothstep(0.12, 0.0, abs(y - uNk.y + 0.20)) - ax; } else { float h = y - uKn.y - 0.055; d = min(h - 0.024, 0.060 - h); }
-    w = fwidth(d) + 1e-5; float k = smoothstep(-w, w, d), seam = 1.0 - smoothstep(0.0009, 0.0009 + w, abs(d)); vec3 navy = vec3(0.010, 0.020, 0.060), own = uSuit * uSuit * 0.85; c = mix(navy, own, k) * (0.90 + 0.2 * f0.b); c *= 1.0 - 0.45 * seam;
+    w = fwidth(d) + 1e-5; float k = smoothstep(-w, w, d), seam = 1.0 - smoothstep(0.0009, 0.0009 + w, abs(d)); vec3 navy = vec3(0.010, 0.020, 0.060), own = uSuit * uSuit * 0.85; c = mix(navy, own, k); c *= 1.0 - 0.45 * seam; bool low = vK.y > 0.45; if (low ? uWear.z > 0 : uWear.y > 0) { if (low) boardshorts(q, own, c); else rashguard(q, own, c, m); } if (uBrand > 0) sponsorOn(q, own, c, low); c *= 0.90 + 0.2 * f0.b;
     float loose = step(0.45, vK.y) * smoothstep(uNk.y - 0.46, uKn.y + 0.10, y), ply = sin(q.z * 62.0 + ax * 38.0 + y * 13.0 + 5.0 * f0.b) * loose + 0.45 * cr * step(vK.y, 0.45); n = raised(n, 0.0021 * ply * (0.4 + 0.6 * f0.a) * smoothstep(0.004, 0.001, px)); occ *= 1.0 - 0.25 * clamp(-ply, 0.0, 1.0);      // board shorts hang in soft folds, lycra creases where it bends
     n = normalize(n + (f1.bab - 0.5) * 0.10); m = vec3(mix(vK.x, 0.56, uWet * 0.7), 0.0, 0.0); c *= mix(1.0, 0.84, uWet);
   }

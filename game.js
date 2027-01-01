@@ -67,7 +67,7 @@
   const cast = () => { const id = kitParts.rider.id, o = F.people.others(id); return { rider: id, driver: alone() ? id : o[0], boat: o[1] }; }, tall = id => F.people.get(id).tall;
   // your own head is only left out once the first person camera has glided up to it
   const near = (b, mat) => { const h = mat ? E.at(mat, b.j.hc) : b.j.hc, c = cam.pos; return Math.hypot(h[0] - c[0], h[1] - c[1], h[2] - c[2]) < 0.9; };
-  const human = (b, mat, o) => E.person(b, mat, { ...o, hide: o.hide && near(b, mat), fit: kit.fits[o.id] }), stretch = (m, s) => { for (let i = 0; i < 11; i++) if (i % 4 < 3) m[i] *= s; return m; };
+  const human = (b, mat, o) => E.person(b, mat, { look: o.id === kit.rider ? dressed : null, ...o, hide: o.hide && near(b, mat), fit: kit.fits[o.id] }), stretch = (m, s) => { for (let i = 0; i < 11; i++) if (i % 4 < 3) m[i] *= s; return m; };
   // long hair: hangs down, streams back with speed and flutters
   const windy = (V, t) => { const k = Math.min(1.1, V / 11); return [0.10 * k * Math.sin(t * 7.1), -1, -k * (0.9 + 0.16 * Math.sin(t * 11.3) + 0.10 * Math.sin(t * 17.9))]; };
   const sc = F.scenery.meshes(); for (const n in sc) M[n] = E.makeMesh(n === 'boat' ? F.look.finish('boat', sc[n]) : sc[n]);
@@ -85,11 +85,13 @@
   let kit; try { kit = F.gear.clean(JSON.parse(store.get('kit', 'null'))); } catch (e) { kit = F.gear.clean(null); }
   // who he rides as, and in what, is the same in the campaign and in free play
   let me = null; try { me = JSON.parse(store.get('me', 'null')); } catch (e) { /* first visit */ } var mine = k => ({ ...k, ...me });
+  let dressed = null;                                                // what he bought to wear and to put on the board and the ski: numbers from mod/style.js
   let skiId = null, kitParts, inLocker = null, spin = 0;
   function useKit(sel) {
     kit = F.gear.clean(sel); me = { rider: kit.rider, fits: kit.fits, hues: kit.hues }; store.set('me', JSON.stringify(me)); kitParts = F.gear.use(kit); if (!campaign) store.set('kit', JSON.stringify(kit));
     for (const n of ['board', 'foil']) { if (M[n]) E.dropMesh(M[n]); M[n] = E.makeMesh(F.look.finish(n, F.board[n](kitParts), 1)); }
     const id = kitParts.ski.id, skin = kitParts.skin; if (skiId !== id + skin.id) { skiId = id + skin.id; for (const n of ['hull', 'bars', 'sled']) if (M[n]) E.dropMesh(M[n]); M.hull = E.makeMesh(F.jetski.hull(id, skin)); M.bars = E.makeMesh(F.jetski.bars(skin)); M.sled = E.makeMesh(F.look.finish('sled', F.jetski.sled(id, kitParts.ski.sled), 1)); }
+    dressed = F.style.look(kit); Object.assign(M.board, { art: dressed.art, brand: dressed.brand }); Object.assign(M.hull, { art: dressed.wrap, brand: dressed.brand });
   }
   useKit(mine(kit));
   // Ski day and the ski challenges are ridden on a borrowed Stand-up. It goes back the moment he leaves
@@ -494,7 +496,7 @@
   function rival() {
     const o = playing && field.rider; if (!o) { if (tagged) { tagged = false; screens.marks([]); } return; }
     const r = o.r, far = Math.hypot(r.x - cam.pos[0], r.z - cam.pos[2]), who = cast(), id = o.body !== who.rider || o.body === 'caitlin' ? o.body : o.body === 'tanner' ? 'grayson' : 'tanner', deck = kitParts.board.thick + 0.007;
-    if (show || far < 420) { E.matrix(m4, r.x, r.y, r.z, r.psi, r.th, r.ph); E.draw(M.board, m4); E.draw(M.foil, m4, true); const b = F.rider.ride(o.body2 || (o.body2 = {}), { rider: r, t: g.t, mode: 'field' }, {}); b.hair = windy(r.V, g.t); E.matrix(m5, m4[12] + m4[4] * deck, m4[13] + m4[5] * deck, m4[14] + m4[6] * deck, r.psi, r.th, r.ph, tall(id)); human(b, m5, { id, wet: 1, suit: o.suit }); }
+    if (show || far < 420) { E.matrix(m4, r.x, r.y, r.z, r.psi, r.th, r.ph); E.draw({ ...M.board, art: 0, brand: 0 }, m4); E.draw(M.foil, m4, true); const b = F.rider.ride(o.body2 || (o.body2 = {}), { rider: r, t: g.t, mode: 'field' }, {}); b.hair = windy(r.V, g.t); E.matrix(m5, m4[12] + m4[4] * deck, m4[13] + m4[5] * deck, m4[14] + m4[6] * deck, r.psi, r.th, r.ph, tall(id)); human(b, m5, { id, wet: 1, suit: o.suit, look: null }); }
     if (show) { screens.marks([]); return; } const w = canvas.clientWidth, h = canvas.clientHeight, q = E.project([r.x, r.y + 2.3 + far * 0.012, r.z]); tagged = true; screens.marks(q && q[0] > 0.05 && q[0] < 0.95 && q[1] > 0.08 && q[1] < 0.8 ? [{ id: 'foe', x: q[0] * w, y: q[1] * h, text: o.score.toFixed(1), sub: o.foe.name }] : []);
   }
   // How he stands, crouches or hangs off the rope right now. Returns where his eyes are.
